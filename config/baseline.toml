@@ -1,0 +1,20 @@
+# Baseline method choices.
+# The station and its years are in site.toml. The rules follow the BC
+# guideline (section 8.1.4), its NO2 guidance (section 3.3.2 and Appendix C)
+# and the national guidance for the CAAQS achievement statistics.
+
+[parameters]
+fetched = ["NO2", "PM25", "O3"]      # archive files fetched for each baseline year
+statistics = ["NO2", "PM25"]         # parameters with baseline statistics; O3 serves the ozone-limiting method only
+
+[capture]
+min_quarter_pct = 75.0               # %, lowest data capture in any calendar quarter of a baseline year (BC guideline 8.1.4)
+
+[year]
+rule = "latest"                      # baseline year: the most recent one (BC guideline 8.1.4); 1-hour NO2 uses the mean of all years
+
+[ozone]
+# Month-by-hour ozone for the ozone-limiting method (NO2 guidance Appendix C).
+rank = 2                             # second highest value of each month and hour ...
+rank_min_years = 3                   # ... when at least this many years are used ...
+rank_fewer_years = 1                 # ... and the highest when fewer are

@@ -1,0 +1,52 @@
+# Download sources for the fetch step.
+# The model archives are pinned by SHA-256: the values are those of the
+# archives the results in this repository were made with. A newer program
+# version posted under the same address fails the comparison, because it can
+# change the results. To accept it, replace the value here and expect the
+# tables to differ.
+
+[http]
+user_agent = "{name} data fetch"   # {name} is project.name in site.toml
+timeout_s = 600                    # s, per request
+
+[programs]
+scram = "https://gaftp.epa.gov/Air/aqmg/SCRAM/models"   # US EPA Support Center for Regulatory Atmospheric Modeling
+
+# One table per archive: path under the SCRAM address, SHA-256 of the archive,
+# and the folder under _tools it is unpacked into (every member is extracted).
+[[programs.archive]]
+name = "aermod_exe.zip"
+path = "preferred/aermod/aermod_exe.zip"
+sha256 = "0ccf49702109637e665c8567891e365b4585a62a560faae35ce0194048683a24"
+folder = "aermod"
+
+[[programs.archive]]
+name = "aermet_exe.zip"
+path = "met/aermet/aermet_exe.zip"
+sha256 = "7381594fc65283556aa8a2647cd3ebc635efc4456f0a1de30ad57037d87a8880"
+folder = "aermet"
+
+[[programs.archive]]
+name = "aerscreen_code.zip"
+path = "screening/aerscreen/aerscreen_code.zip"
+sha256 = "0b0b4ee94067c0f2cdb2da9b1bdc791418ee3c2386a64429531c52df69f98734"
+folder = "aerscreen"
+
+[[programs.archive]]
+name = "makemet_code.zip"
+path = "screening/aerscreen/makemet_code.zip"
+sha256 = "c9f3be6b44d82681168b41673a96c31b6c8ac78de36a0627b5473c60360a9f62"
+folder = "aerscreen"
+
+[[programs.archive]]
+name = "bpipprime.zip"
+path = "related/bpip/bpipprime.zip"
+sha256 = "a51a93fc8c306065830ded33772ad473fed9d10114dd5b317026c5616b21ed6f"
+folder = "bpip"
+
+[noaa]
+isd_url = "https://www.ncei.noaa.gov/pub/data/noaa/{year}/{station}-{year}.gz"   # Integrated Surface Database, one file per station and UTC year
+igra_url = "https://www.ncei.noaa.gov/data/integrated-global-radiosonde-archive/access/data-por/{station}-data.txt.zip"   # IGRA 2, full period of record
+
+[bc_air]
+archive_url = "ftp://ftp.env.gov.bc.ca/pub/outgoing/AIR/AnnualSummary/{year}/binary/{parameter}.parquet"   # BC air data archive, validated hourly data of every station

@@ -1,0 +1,25 @@
+# plumeTrace NO2 conversion and the statistics of the modelled results.
+# The in-stack ratios of the sources, the ARM2 station category and the
+# objectives are case values and stay in site.toml.
+
+[arm2]
+# Tier 2, the second version of the ambient ratio method (ARM2), BC NO2 guidance (July 2022).
+ratio_bounds = [0.2, 0.9]             # lowest and highest NO2/NOx ratio of the BC curves
+us_epa_ratio_bounds = [0.5, 0.9]      # the same for the US EPA default curve, drawn in the ARM2 figure only
+floor_search_ug_m3 = [0.0, 3000.0, 1.0]   # NOx start, stop (excluded) and step of the search for the first crossing of the lower bound
+
+[arm2.coefficients]
+# BC NO2 guidance (July 2022), Table A-2: sixth-order polynomials of the
+# NO2/NOx ratio in total NOx (ug/m3), coefficients c0 to c6. The "us_epa"
+# row is the US EPA default curve, not part of the table.
+all = [1.4217e+00, -9.0043e-03, 2.8689e-05, -5.1310e-08, 6.2556e-11, -5.5299e-14, 2.4169e-17]
+urban = [1.4081e+00, -8.4309e-03, 2.2008e-05, -1.8692e-08, -1.4082e-11, 2.9761e-14, -1.1526e-17]
+rural = [7.0908e-01, 1.8014e-02, -4.0219e-04, 3.1248e-06, -1.1639e-08, 2.0910e-11, -1.4534e-14]
+industrial = [9.7054e-01, 2.7563e-03, -8.0316e-05, 4.4204e-07, -1.0885e-09, 1.2663e-12, -5.6578e-16]
+coastal = [1.4097e+00, -8.6617e-03, 2.6443e-05, -5.9049e-08, 1.3159e-10, -2.0684e-13, 1.3132e-16]
+us_epa = [1.2441e+00, -2.7383e-03, -5.6062e-06, 3.4555e-08, -5.8345e-11, 4.2795e-14, -1.1723e-17]
+
+[olm]
+# Tier 3, the ozone-limiting method of the same guidance.
+equilibrium_ratio = 0.9               # highest NO2/NOx ratio after conversion, the default of section 3.2.1.3.1
+combined_isr = "max"                  # in-stack ratio of combined plumes: the highest of the sources in the plume

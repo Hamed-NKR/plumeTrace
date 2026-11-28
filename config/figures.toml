@@ -1,0 +1,78 @@
+# Figure settings, read by plumetrace/plots.py.
+# Extents, windows, class bounds, contour levels and axis ranges of each
+# figure, and the file each figure is saved to (PNG, under figures/). Values
+# that describe the case (stack and building heights, the test window, the
+# objectives, the stations) are read from site.toml and the result tables, not
+# from here. Colours and type sizes are a block of constants at the top of
+# plots.py.
+
+[common]
+disclaimer = "Hypothetical site, not a compliance demonstration"   # appended to the titles of the concentration maps
+
+[site_plan]
+file = "site_plan"
+window_half_m = [150.0, 140.0]      # receptors drawn within this distance of the receptor centre, m east and north
+xlim_m = [-115.0, 175.0]            # plot extent, m east of the building's south-west corner
+ylim_m = [-108.0, 164.0]            # plot extent, m north of the same corner
+building_label_offset_m = 7.0       # building label, m north of the building's south wall
+scale_bar_m = 50.0
+
+[wind_rose]
+file = "wind_rose"
+sectors = 16                        # direction sectors of 22.5 degrees, the first centred on north
+speed_bins_m_s = [0.0, 2.0, 4.0, 6.0, 8.0, 100.0]   # class edges, m/s; the last edge stands for "and over"
+radial_ticks_pct = [5, 10, 15]      # share of all hours in the panel, percent
+
+[completeness]
+file = "met_completeness"
+class_bounds_pct = [0.0, 90.0, 95.0, 99.0, 100.01]  # colour classes of monthly data recovery, percent; 100.01 keeps 100 in the top class
+
+# Concentration maps around the receptor centre. The domain map spans the
+# outer receptor grid of site.toml, so it has no width of its own here.
+[map_near]
+file = "map_no2_test_bound_near"
+half_width_m = 300.0
+levels_ug_m3 = [0, 100, 200, 300, 400, 500, 600, 750]   # filled contour edges; the top edge rises to cover the highest value
+scale_bar_m = 100.0
+mask_property = true                # blank the area inside the property line, which has no receptors
+small_markers = false
+
+[map_domain]
+file = "map_no2_test_bound_domain"
+levels_ug_m3 = [0, 2, 5, 10, 20, 40, 80, 150]
+scale_bar_m = 1000.0
+mask_property = false               # the property is too small at this scale to mask
+small_markers = true
+
+[screening_by_load]
+file = "screening_by_load"
+
+[evidence_comparison]
+file = "evidence_comparison"
+xlim_g_per_bhp_h = [0.0, 12.2]
+
+[no2_budget]
+file = "no2_budget"
+xlim_ug_m3 = [30.0, 6000.0]         # log axis
+xticks_ug_m3 = [50, 100, 200, 500, 1000, 2000, 5000]
+
+[arm2_curves]
+file = "arm2_curves"
+nox_range_ug_m3 = [1.0, 1500.0, 1.0]   # start, stop (excluded) and step of the NOx axis
+ratio_ylim = 1.0
+no2_ylim_ug_m3 = 800.0
+
+[location_map]
+file = "location_map"
+centre_deg = [49.175, -123.135]     # latitude and longitude of the map origin
+window_lat_deg = [49.105, 49.245]   # land cover window fetched for the map
+window_lon_deg = [-123.30, -122.99]
+xlim_km = [-11.5, 10.5]             # plot extent about the map origin
+ylim_km = [-7.4, 7.4]
+scale_bar_km = 5.0
+min_legend_share = 0.004            # land cover classes below this fraction of the cells are left out of the legend
+
+[calpuff_quantiles]
+file = "calpuff_quantiles"
+axis_ug_m3 = [1.0, 6000.0]          # both log axes
+ticks_ug_m3 = [1, 10, 100, 1000]

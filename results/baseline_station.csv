@@ -1,0 +1,7 @@
+parameter,year,unit,validation,capture_pct,lowest_quarter_capture_pct,valid_days,p98_rank,p98_daily_max_1h,p98_daily_mean,annual_mean,max_1h
+NO2,2021,ug/m3,Level 2,99.5,99.4,364,8,67.12,44.55,18.97,84.8
+NO2,2022,ug/m3,Level 2,99.3,98.9,365,8,65.09,44.87,19.64,72.4
+NO2,2023,ug/m3,Level 2,98.3,96.0,359,8,66.38,41.83,18.39,73.44
+PM25,2021,ug/m3,Level 2,98.8,97.0,358,8,28.36,11.51,4.7,124.39
+PM25,2022,ug/m3,Level 2,99.3,98.9,363,8,28.85,16.5,5.29,124.1
+PM25,2023,ug/m3,Level 2,98.9,97.9,360,8,26.46,10.95,4.74,42.47

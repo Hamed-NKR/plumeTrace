@@ -1,0 +1,34 @@
+# plumeTrace AERMOD settings: the refined unit-rate run and the files it writes.
+# The sources, their positions and the receptor layout are case values and stay
+# in site.toml. Release parameters come from the inventory step.
+
+[run]
+title_two = "hypothetical site, modelled increment, not a compliance demonstration"   # TITLETWO of every input file
+modelopt = "DFAULT CONC"     # regulatory default options, concentration output; OLM and NOMINO3 are appended when asked for
+unit_pollutant = "OTHER"     # POLLUTID of the unit run: a passive tracer, so no pollutant-specific processing
+unit_averaging = "1"         # AVERTIME of the unit run, h; every statistic is formed later from the hourly output
+unit_rate_g_per_s = 1.0      # emission rate of every source in the unit run
+
+[loads]
+# Generator loads, % of the standby rating.
+refined_percent = [100, 50]                           # load cases of the unit run: full load governs NOx, half load has the highest PM rate (screening_by_load.csv)
+governing_percent = { NOx = 100, "PM2.5" = 50 }       # load of one engine on test, by modelled pollutant
+emergency_percent = { NOx = [100], "PM2.5" = [100, 50] }   # loads of the emergency bound; with two, each hour and receptor takes the higher
+
+[pollutants]
+rate_from = { NOx = "NOx", "PM2.5" = "PM" }           # inventory pollutant whose rate each modelled pollutant takes; all primary PM is taken as PM2.5
+
+[sources]
+id_format = "G{number}L{load:03d}"   # AERMOD source id of a generator case; number is the position in [[generator.unit]], from 1
+
+[elevations]
+# AERMOD runs in elevated-terrain mode (no FLAT keyword) with every source and
+# receptor at the same datum, so only heights relative to that datum matter.
+# The datum is 0.0 m, not site.base_elevation_m (3.0 m, used by BPIPPRM only):
+# moving every elevation to 3.0 m would change the input files and not the
+# concentrations.
+datum_elevation_m = 0.0      # base elevation of every source and receptor, m
+hill_height_m = 0.0          # DISCCART hill height scale of every receptor, m
+
+[receptors]
+edge_tolerance_m = 0.5       # a grid point this close to the property line counts as on it and is dropped, m

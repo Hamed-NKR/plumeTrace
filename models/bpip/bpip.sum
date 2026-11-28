@@ -1,0 +1,1454 @@
+ plumeTrace: one building, five stacks                                         
+
+                              BPIP (Dated: 04274)
+ DATE : 11/28/2026
+ TIME :  2: 5: 6
+ plumeTrace: one building, five stacks                                         
+
+ ============================
+ BPIP PROCESSING INFORMATION:
+ ============================
+
+   The P  flag has been set for preparing downwash related data
+          for a model run utilizing the PRIME algorithm.
+
+   Inputs entered in METERS     will be converted to meters using 
+    a conversion factor of    1.0000.  Output will be in meters.
+
+   UTMP is set to UTMN.  The input is assumed to be in a local
+    X-Y coordinate system as opposed to a UTM coordinate system.
+    True North is in the positive Y direction.
+
+   Plant north is set to   0.00 degrees with respect to True North.  
+
+
+
+
+ ==============
+ INPUT SUMMARY:
+ ==============
+
+
+ Number of buildings to be processed :   1
+
+
+ BLDG     has 1 tier(s) with a base elevation of    3.00 METERS    
+ BUILDING  TIER  BLDG-TIER  TIER   NO. OF      CORNER   COORDINATES
+   NAME   NUMBER   NUMBER  HEIGHT  CORNERS        X           Y
+
+ BLDG        1        1     10.00     4
+                                                  0.00        0.00 meters
+                                                 60.00        0.00 meters
+                                                 60.00       40.00 meters
+                                                  0.00       40.00 meters
+
+ Number of stacks to be processed :   5
+
+                    STACK            STACK   COORDINATES
+  STACK NAME     BASE  HEIGHT          X           Y
+
+  GEN1           3.00   12.00 METERS    
+                                       9.00       46.00 meters
+  GEN2           3.00   12.00 METERS    
+                                      23.00       46.00 meters
+  GEN3           3.00   12.00 METERS    
+                                      37.00       46.00 meters
+  GEN4           3.00   12.00 METERS    
+                                      51.00       46.00 meters
+  BOIL           3.00   13.50 METERS    
+                                      30.00       20.00 meters
+
+
+ The following lists the stacks that have been identified
+ as being atop the noted building-tiers.
+
+          STACK            BUILDING         TIER
+          NAME      NO.    NAME        NO.  NO.
+          BOIL       5     BLDG         1     1
+
+
+                     Overall GEP Summary Table
+                          (Units: meters)
+
+
+ StkNo:  1  Stk Name:GEN1     Stk Ht:  12.00 Prelim. GEP Stk.Ht:   65.00
+            GEP:  BH:  10.00  PBW:   47.01             *Eqn1 Ht:   25.00
+          *adjusted for a Stack-Building elevation difference of    0.00
+  No. of Tiers affecting Stk:  1  Direction occurred:  277.00
+   Bldg-Tier nos. contributing to GEP:   1
+
+
+ StkNo:  2  Stk Name:GEN2     Stk Ht:  12.00 Prelim. GEP Stk.Ht:   65.00
+            GEP:  BH:  10.00  PBW:   49.12             *Eqn1 Ht:   25.00
+          *adjusted for a Stack-Building elevation difference of    0.00
+  No. of Tiers affecting Stk:  1  Direction occurred:  279.25
+   Bldg-Tier nos. contributing to GEP:   1
+
+
+ StkNo:  3  Stk Name:GEN3     Stk Ht:  12.00 Prelim. GEP Stk.Ht:   65.00
+            GEP:  BH:  10.00  PBW:   49.12             *Eqn1 Ht:   25.00
+          *adjusted for a Stack-Building elevation difference of    0.00
+  No. of Tiers affecting Stk:  1  Direction occurred:   80.75
+   Bldg-Tier nos. contributing to GEP:   1
+
+
+ StkNo:  4  Stk Name:GEN4     Stk Ht:  12.00 Prelim. GEP Stk.Ht:   65.00
+            GEP:  BH:  10.00  PBW:   47.01             *Eqn1 Ht:   25.00
+          *adjusted for a Stack-Building elevation difference of    0.00
+  No. of Tiers affecting Stk:  1  Direction occurred:   83.00
+   Bldg-Tier nos. contributing to GEP:   1
+
+
+ StkNo:  5  Stk Name:BOIL     Stk Ht:  13.50 Prelim. GEP Stk.Ht:   65.00
+            GEP:  BH:  10.00  PBW:   40.00             *Eqn1 Ht:   25.00
+          *adjusted for a Stack-Building elevation difference of    0.00
+  No. of Tiers affecting Stk:  1  Direction occurred:   90.00
+   Bldg-Tier nos. contributing to GEP:   1
+
+
+
+
+                     Summary By Direction Table
+                          (Units:  meters)
+
+ Dominate stand alone tiers:
+
+
+ Drtcn:  10.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.86  YADJ:  -25.20
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -49.30  YADJ:  -11.41
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -51.73  YADJ:    2.38
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -54.16  YADJ:   16.17
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.91  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  20.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.30  YADJ:  -28.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -51.09  YADJ:  -15.47
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -55.88  YADJ:   -2.31
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -60.67  YADJ:   10.84
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -29.05  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  30.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -44.34  YADJ:  -31.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -51.34  YADJ:  -19.06
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -58.34  YADJ:   -6.94
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -65.34  YADJ:    5.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -32.32  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  40.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -41.02  YADJ:  -32.80
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -50.02  YADJ:  -22.07
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -59.02  YADJ:  -11.35
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -68.02  YADJ:   -0.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -34.60  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  50.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -36.46  YADJ:  -33.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -47.19  YADJ:  -24.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -57.91  YADJ:  -15.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -68.64  YADJ:   -6.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.84  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  60.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -30.79  YADJ:  -33.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -42.92  YADJ:  -26.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -55.04  YADJ:  -19.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -67.17  YADJ:  -12.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.98  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  70.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.19  YADJ:  -31.61
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -37.35  YADJ:  -26.83
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -50.50  YADJ:  -22.04
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -63.66  YADJ:  -17.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.03  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  80.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -16.85  YADJ:  -29.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -30.64  YADJ:  -26.82
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -44.43  YADJ:  -24.39
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -58.21  YADJ:  -21.96
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -33.02  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn:  90.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  40.00  PBL:  60.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -30.00  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 100.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -7.82  YADJ:  -21.96
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -21.61  YADJ:  -24.39
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.40  YADJ:  -26.82
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -49.18  YADJ:  -29.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -33.02  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 110.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -6.41  YADJ:  -17.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -19.56  YADJ:  -22.04
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -32.72  YADJ:  -26.83
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -45.87  YADJ:  -31.61
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.03  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 120.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -4.79  YADJ:  -12.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -16.92  YADJ:  -19.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -29.04  YADJ:  -26.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -41.17  YADJ:  -33.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.98  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 130.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -3.04  YADJ:   -6.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -13.76  YADJ:  -15.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.49  YADJ:  -24.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.21  YADJ:  -33.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.84  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 140.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -1.19  YADJ:   -0.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -10.19  YADJ:  -11.35
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -19.19  YADJ:  -22.07
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -28.19  YADJ:  -32.80
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -34.60  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 150.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    0.70  YADJ:    5.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -6.30  YADJ:   -6.94
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -13.30  YADJ:  -19.06
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -20.30  YADJ:  -31.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -32.32  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 160.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    2.56  YADJ:   10.84
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -2.23  YADJ:   -2.31
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -7.02  YADJ:  -15.47
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -11.80  YADJ:  -28.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -29.05  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 170.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    4.35  YADJ:   16.17
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    1.91  YADJ:    2.38
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -0.52  YADJ:  -11.41
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -2.95  YADJ:  -25.20
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.91  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 180.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    6.00  YADJ:   21.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    6.00  YADJ:    7.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    6.00  YADJ:   -7.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    6.00  YADJ:  -21.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -20.00  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 190.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -2.95  YADJ:   25.20
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -0.52  YADJ:   11.41
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    1.91  YADJ:   -2.38
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    4.35  YADJ:  -16.17
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.91  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 200.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -11.80  YADJ:   28.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -7.02  YADJ:   15.47
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -2.23  YADJ:    2.31
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    2.56  YADJ:  -10.84
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -29.05  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 210.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -20.30  YADJ:   31.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -13.30  YADJ:   19.06
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -6.30  YADJ:    6.94
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:    0.70  YADJ:   -5.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -32.32  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 220.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -28.19  YADJ:   32.80
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -19.19  YADJ:   22.07
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -10.19  YADJ:   11.35
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -1.19  YADJ:    0.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -34.60  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 230.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.21  YADJ:   33.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.49  YADJ:   24.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -13.76  YADJ:   15.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -3.04  YADJ:    6.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.84  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 240.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -41.17  YADJ:   33.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -29.04  YADJ:   26.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -16.92  YADJ:   19.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -4.79  YADJ:   12.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.98  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 250.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -45.87  YADJ:   31.61
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -32.72  YADJ:   26.83
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -19.56  YADJ:   22.04
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -6.41  YADJ:   17.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.03  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 260.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -49.18  YADJ:   29.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.40  YADJ:   26.82
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -21.61  YADJ:   24.39
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:   -7.82  YADJ:   21.96
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -33.02  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 270.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     No single tier affects this stack for this direction.
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  40.00  PBL:  60.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -30.00  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 280.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -58.21  YADJ:   21.96
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -44.43  YADJ:   24.39
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -30.64  YADJ:   26.82
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -16.85  YADJ:   29.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  49.81  PBL:  66.03  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -33.02  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 290.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -63.66  YADJ:   17.25
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -50.50  YADJ:   22.04
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -37.35  YADJ:   26.83
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.19  YADJ:   31.61
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  58.11  PBL:  70.06  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.03  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 300.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -67.17  YADJ:   12.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -55.04  YADJ:   19.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -42.92  YADJ:   26.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -30.79  YADJ:   33.02
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  64.64  PBL:  71.96  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.98  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 310.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -68.64  YADJ:    6.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -57.91  YADJ:   15.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -47.19  YADJ:   24.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -36.46  YADJ:   33.42
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  69.21  PBL:  71.67  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -35.84  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 320.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -68.02  YADJ:    0.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -59.02  YADJ:   11.35
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -50.02  YADJ:   22.07
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -41.02  YADJ:   32.80
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.67  PBL:  69.21  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -34.60  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 330.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -65.34  YADJ:   -5.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -58.34  YADJ:    6.94
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -51.34  YADJ:   19.06
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -44.34  YADJ:   31.19
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  71.96  PBL:  64.64  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -32.32  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 340.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -60.67  YADJ:  -10.84
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -55.88  YADJ:    2.31
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -51.09  YADJ:   15.47
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.30  YADJ:   28.63
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  70.06  PBL:  58.11  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -29.05  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 350.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -54.16  YADJ:  -16.17
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -51.73  YADJ:   -2.38
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -49.30  YADJ:   11.41
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.86  YADJ:   25.20
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  66.03  PBL:  49.81  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -24.91  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+ Drtcn: 360.00
+
+ StkNo:  1  Stk Name:GEN1                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.00  YADJ:  -21.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  2  Stk Name:GEN2                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.00  YADJ:   -7.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  3  Stk Name:GEN3                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  49.12   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.00  YADJ:    7.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  4  Stk Name:GEN4                              Stack Ht:   12.00
+                 GEP:  BH:  10.00  PBW:  47.01   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -46.00  YADJ:   21.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+ StkNo:  5  Stk Name:BOIL                              Stack Ht:   13.50
+                 GEP:  BH:  10.00  PBW:  40.00   *Equation 1 Ht:   25.00
+     Single tier MAX:  BH:  10.00  PBW:  60.00  PBL:  40.00  *Wake Effect Ht:   25.00
+     Relative Coordinates of Projected Width Mid-point: XADJ:  -20.00  YADJ:    0.00
+
+          *adjusted for a Stack-Building elevation difference of    0.00
+                BldNo:  1  Bld Name:BLDG      TierNo:  1
+
+
+ Dominant combined buildings:  None

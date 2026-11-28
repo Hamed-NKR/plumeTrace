@@ -1,0 +1,6 @@
+scenario,quantity,receptor,x_m,y_m,kind,distance_from_centre_m,year,value_ug_m3,date,hour_ending,wind_speed_m_s,wind_direction_deg,monin_obukhov_m,mixing_height_m,temperature_k
+T-bound,"NOx, eighth-highest daily maximum, engine 1 on test, boiler on",4,30.0,-40.0,boundary,68.0,2021,957.48,2021-11-18,16,3.1,337.0,111.7,257.0,278.1
+T-bound,"NOx, eighth-highest daily maximum, engine 1 on test, boiler on",4,30.0,-40.0,boundary,68.0,2022,700.13,2022-12-16,12,3.6,335.0,-90.0,402.0,277.1
+T-bound,"NOx, eighth-highest daily maximum, engine 4 on test, boiler on",4,30.0,-40.0,boundary,68.0,2023,738.02,2023-12-13,10,2.6,26.0,124.7,204.0,280.1
+T-bound,"NOx, highest hour, engine 1 on test, boiler on",4,30.0,-40.0,boundary,68.0,2021,1518.6,2021-12-16,17,2.6,342.0,9.3,183.0,275.1
+E-bound,"NOx, highest hour, four engines and the boiler",5,48.75,-40.0,boundary,70.5,2021,3266.65,2021-04-14,21,2.6,340.0,9.4,281.0,281.1

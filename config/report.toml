@@ -1,0 +1,18 @@
+# plumeTrace result tables in the pages, read by plumetrace/report.py.
+# Which pages carry table blocks and what the tables leave out. The numbers
+# themselves come from the result files.
+
+[pages]
+# Markdown pages, relative to the repository root, whose blocks between
+# <!-- table:name --> and <!-- /table --> the tables step rewrites.
+files = ["README.md", "docs/inventory.md", "docs/meteorology.md", "docs/screening.md",
+         "docs/refined_modelling.md", "docs/qa_and_limits.md", "docs/calpuff.md"]
+
+[annual]
+pollutants = ["NOx", "PM"]       # rows of annual_emissions.csv shown in the annual table
+
+[surface]
+min_land_share = 0.02            # land cover types below this fraction of the area are left out of the land cover lines
+
+[sensitivity]
+min_change_pct_shown = 0.5       # %, changes from the base case smaller than this are not printed beside the value

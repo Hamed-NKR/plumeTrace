@@ -1,0 +1,6 @@
+period,model,downwash,hours,highest_1h,statistic,mean,ratio_highest,ratio_statistic,ratio_mean,pairs_within_factor_2_pct,correlation_of_pairs,highest_in_calm_hours
+2021 to 2023,AERMOD,PRIME,24257,3266.6,2705.8,37.23,,,,,,
+2021 to 2023,CALPUFF,ISC-type,24257,2092.2,1966.5,19.59,0.64,0.73,0.53,37.5,0.354,54.4
+hours of 2021 that the PRIME runs completed,AERMOD,PRIME,7096,3077.3,2739.8,36.45,,,,,,
+hours of 2021 that the PRIME runs completed,CALPUFF,PRIME,7096,2780.4,2560.7,34.84,0.9,0.93,0.96,57.1,0.817,96.5
+hours of 2021 that the PRIME runs completed,CALPUFF,ISC-type,7096,2061.7,2002.0,20.57,0.67,0.73,0.56,38.3,0.373,44.5

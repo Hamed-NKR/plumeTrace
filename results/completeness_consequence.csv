@@ -1,0 +1,17 @@
+quantity,value,unit
+"statistic as modelled, highest receptor",798.55,ug/m3
+eighth-highest daily maximum of 2021 at that receptor,957.48,ug/m3
+eighth-highest daily maximum of 2022 at that receptor,700.13,ug/m3
+eighth-highest daily maximum of 2023 at that receptor,738.02,ug/m3
+scheduled test hours in the period,144,h
+"scheduled test hours that are calm or missing, so not modelled",7,h
+hours of 2021-02 that are calm or missing,144 of 672,h
+scheduled test hours of 2021-02 that are calm or missing,0 of 4,h
+days of 2021-02 among the eight highest days of 2021 at that receptor,1,days
+"statistic with 2021-02 replaced by the same month of 2022, highest receptor",765.87,ug/m3
+"statistic with 2021-02 replaced by the same month of 2023, highest receptor",798.55,ug/m3
+hours of 2023-07 that are calm or missing,72 of 744,h
+scheduled test hours of 2023-07 that are calm or missing,0 of 4,h
+days of 2023-07 among the eight highest days of 2023 at that receptor,1,days
+"statistic with 2023-07 replaced by the same month of 2021, highest receptor",771.86,ug/m3
+"statistic with 2023-07 replaced by the same month of 2022, highest receptor",771.86,ug/m3

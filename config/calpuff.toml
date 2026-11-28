@@ -1,0 +1,87 @@
+# plumeTrace CALPUFF comparison: the run layout, the control-file options set
+# for this case and the thresholds of the comparison with AERMOD.
+# The sources, rates, receptors and meteorology are those of the AERMOD
+# sensitivity base run. The keywords of [control] are those of the CALPUFF
+# 5.8.4 control file; its user's guide gives their full meaning.
+
+[grid]
+# A square of cells centred on receptors.centre_m. With one station no wind
+# varies over it, but the cell size is also the unit of the puff sampling step.
+cells = 20                   # NX = NY, cells each way: 20 x 0.5 km gives a 10 km square
+cell_km = 0.5                # DGRIDKM, km
+
+[species]
+name = "NOX"                 # CSPEC, the one species modelled: NOx as a passive tracer
+
+[runs]
+# ISC-type downwash runs one year per run. PRIME downwash runs one month per
+# run, because this release can stop with a numerical error in its PRIME plume
+# rise routine and a month is then the most that is lost.
+prime_year_index = 0                                    # PRIME runs cover this modelled year, 0 = the first of meteorology.years
+prime_months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]  # months of that year, one PRIME run each
+workers = 6                  # CALPUFF runs at the same time
+start_delay_s = 5.0          # s, wait after each start; runs started in the same instant can collide on the program's scratch file
+
+[comparison]
+period_rank = 8              # rank of the daily maximum reported for a period shorter than the three years (the annual 98th percentile rank of a full year)
+pair_threshold_ug_m3 = 10.0  # ug/m3, receptor-hours are paired where either model exceeds this
+pair_factor = 2.0            # pairs counted as close when within this factor of each other, both ways
+carryover_hours = 2          # h, hours left out after each missing hour and at the start of each run in the carry-over test
+top_hours_fraction = 0.001   # share of all hours, by highest CALPUFF value, checked for calm hours (26 of 26,280)
+alignment_lag_h = 2          # h, CALPUFF shifted by -2 to +2 hours against AERMOD in the alignment test
+
+[numerics]
+# The first month again with finer cells, which shortens the puff sampling step.
+month = 1                    # month of the first modelled year that is rerun
+refinement = 2               # fine cells per base cell, each way
+ratio_band = [0.9, 1.1]      # fine over base value counted as agreeing within this band ("within 10%")
+
+[quantiles]
+# Percentile levels of the quantile figure, as [start, stop, step] of numpy.arange; the stop is excluded.
+levels = [[1.0, 90.0, 1.0], [90.0, 99.0, 0.25], [99.0, 100.0001, 0.02]]
+
+[control]
+# Options of the control file set for this case, written as given here. The
+# technical options follow the BC guideline (Table 7.1). Options that follow
+# from the case (dates, grid, station, sources, receptors, UTM zone) are set by
+# the code.
+METRUN = 0                   # run the period given by the start date and IRLG
+IBHR = 1                     # first hour of the run, the hour ending 01:00
+NSPEC = 1                    # species modelled
+NSE = 1                      # species emitted
+METFM = 5                    # meteorology from AERMET surface and profile files, single station
+MPRFFM = 2                   # profile file in AERMET format
+MGAUSS = 1                   # Gaussian vertical distribution in the near field
+MCTADJ = 3                   # partial plume path terrain adjustment (no effect on flat ground)
+MCTSG = 0                    # no sub-grid complex terrain
+MSLUG = 0                    # puffs, not slugs
+MTRANS = 1                   # transitional plume rise
+MTIP = 1                     # stack-tip downwash
+MSHEAR = 0                   # no vertical wind shear above stack top
+MSPLIT = 0                   # no puff splitting
+MCHEM = 0                    # no chemical transformation
+MWET = 0                     # no wet removal
+MDRY = 0                     # no dry deposition
+MDISP = 2                    # dispersion coefficients from micrometeorological variables
+MCTURB = 1                   # CALPUFF's own turbulence profiles
+MPARTL = 1                   # partial plume penetration of the elevated inversion
+MPDF = 1                     # probability density function in convective hours
+MSGTIBL = 0                  # no sub-grid shoreline (thermal internal boundary layer) module
+MREG = 0                     # no check against the long-range regulatory defaults
+PMAP = "UTM"                 # map projection; the local coordinates in km are carried as a UTM frame
+IBCOMP = 1                   # computational grid: first cell east-west (the last is grid.cells)
+JBCOMP = 1                   # computational grid: first cell north-south
+LSAMP = "F"                  # no sampling grid, discrete receptors only
+IBSAMP = 1                   # sampling grid limits, unused with LSAMP = F
+JBSAMP = 1                   # sampling grid limits, unused with LSAMP = F
+ICON = 1                     # hourly concentrations saved
+IDRY = 0                     # no dry flux file
+IWET = 0                     # no wet flux file
+IVIS = 0                     # no visibility file
+LCOMPRS = "F"                # no compression of the concentration file, so it can be read record by record
+IQAPLOT = 0                  # no plot files of the inputs
+IMBAL = 1                    # hourly mass balance written to MASSBAL.DAT
+ICPRT = 0                    # no concentrations in the listing file
+MOZ = 0                      # no hourly ozone file (no chemistry)
+ISIGMAV = 0                  # lateral turbulence in the profile file read as sigma-theta, as AERMET writes it
+XMINZI = 50.0                # m, lowest mixing height, the program default

@@ -1,0 +1,28 @@
+# plumeTrace screening: the AERSCREEN answers that are method choices.
+# The unit screened, the temperature range and the lowest wind speed are case
+# values in site.toml ([screening]). The longest distance probed is the
+# half-width of the outermost receptor grid, and the anemometer height is the
+# station's, both from site.toml.
+# Answers are written as AERSCREEN reads them at its prompts.
+
+[source]
+pollutant = "NOx"              # register pollutant screened; its rate is the emission rate given to AERSCREEN
+rural_urban = "R"              # R rural, U urban dispersion; rural, as in the refined model
+no2_option = "1"               # 1 no NO2 chemistry (the result is NOx), 2 OLM, 3 PVMRM
+
+[building]
+downwash = "Y"                 # Y building downwash on, from the single-building description of the site plan
+
+[meteorology]
+surface_option = "1"           # 1 single values entered at the prompt, 2 AERMET seasonal tables, 3 external file
+# Decimal places of the annual albedo, Bowen ratio and roughness (m) entered
+# at the prompt, after averaging the sector table of the meteorology step.
+surface_digits = { albedo = 2, bowen = 2, roughness = 3 }
+adjust_ustar = "N"             # N low-wind adjustment of the friction velocity off, as the BC guideline recommends
+
+[fumigation]
+inversion_breakup = "N"        # N inversion break-up fumigation not applied
+shoreline = "N"                # N shoreline fumigation not applied
+
+[run]
+timeout_s = 1800               # s, limit on one AERSCREEN run

@@ -1,0 +1,65 @@
+# plumeTrace sensitivity cases, read by plumetrace/sensitivity.py.
+# Each case changes one choice of the base run. "name" and "description" are
+# the two text columns of results/sensitivity.csv; the fields in braces are
+# filled from the case's parameters below and from site.toml.
+
+[receptors]
+near_grids = 2           # innermost grids of receptors.grids in site.toml modelled with the property line and the discrete receptors
+
+[cases.base]
+name = "base"
+description = "Base case on the inner receptors"
+
+[cases.stack_raised]
+name = "stack {height:.0f} m"
+description = "Generator stacks at {height:.0f} m instead of {base_height:.0f} m"
+height_increment_m = 5.0     # added to generator.stack_height_m
+
+[cases.stack_gep]
+name = "stack {height:.0f} m"
+description = "Generator stacks at {height:.0f} m, the good engineering practice formula height for this building"
+height_m = 25.0              # Hb + 1.5 L with Hb = 10 m and L = min(Hb, projected width) = 10 m
+
+[cases.no_building]
+name = "no building"
+description = "The same stacks with no building, so no downwash"
+
+[cases.test_load]
+name = "test at {load}% load"
+description = "Maintenance test at {load}% load instead of {base_load}"
+load_percent = 75            # one of generator.loads_percent; carried by the base run of the cases
+
+[cases.midday_window]
+name = "midday window"
+description = "Test window {window} instead of {base_window}"
+window_hours = [12, 13, 14, 15]          # hour-ending, local standard time: 11:00 to 15:00
+
+[cases.night_window]
+name = "night window"
+description = "Test window {window}, to show what the daytime window avoids"
+window_hours = [1, 2, 3, 4, 5, 6]        # hour-ending, local standard time: 00:00 to 06:00
+
+[cases.arm2_alternate]
+name = "ARM2, {category}"
+description = "BC ARM2 curve for {category} stations instead of the {base_category} curve"
+category = "coastal"         # a row of [arm2.coefficients] in no2.toml
+
+[cases.urban]
+name = "urban option"
+description = "AERMOD's urban option for every source, population {population:,}"
+population = 2600000         # Metro Vancouver, 2021 census, rounded (URBANOPT)
+
+[cases.second_sounding]
+name = "second sounding"
+description = "Soundings from {station} instead of the first choice"
+# The station is meteorology.upper_air_alternate in site.toml.
+
+[cases.roughness_site]
+name = "roughness {z0:.2f} m"
+description = "Roughness length of {z0:.2f} m in every sector and season, the value of the land around the site"
+z0_digits = 2                # decimals of the mean of the four seasonal 1 km roughness values at the site, as given to AERMET
+
+[cases.roughness_table]
+name = "roughness {z0:.1f} m"
+description = "Roughness length of {z0:.1f} m in every sector and season, the table value for built-up land"
+land_use = "urban"           # z0 is this class's value in the BC guideline roughness table (landcover.toml), the same in every season
