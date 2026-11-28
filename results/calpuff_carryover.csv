@@ -1,0 +1,5 @@
+downwash,hours,hours_compared,ratio_highest,ratio_mean,pairs_within_factor_2_pct
+ISC-type,all compared hours,24257,0.64,0.526,37.5
+ISC-type,without the two hours after each missing hour and the first two hours of each run,23180,0.64,0.532,37.8
+PRIME,all compared hours,7096,0.904,0.956,57.1
+PRIME,without the two hours after each missing hour and the first two hours of each run,6844,0.904,0.961,57.7

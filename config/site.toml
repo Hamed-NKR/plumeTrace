@@ -1,0 +1,216 @@
+# plumeTrace case definition.
+# One hypothetical site. Every number that a script needs about the site, its
+# sources, its scenarios, the objectives and the stations is here and nowhere
+# else. Method choices and model settings are in the other files of this
+# folder, one per topic.
+# Coordinates are local, in metres: x east, y north, origin at the south-west
+# corner of the building.
+
+[project]
+name = "plumeTrace"          # model titles, download user agent, workbook name
+author = "Hamed Nikookar"    # workbook properties
+
+[site]
+name = "Hypothetical standby power site on the Fraser River delta"
+# Notional position, rounded to 0.01 degree. It serves the land-cover
+# statistics and the location map only. No parcel or facility is implied.
+latitude = 49.19
+longitude = -123.07
+base_elevation_m = 3.0
+terrain = "flat"
+utc_offset_h = -8            # Pacific Standard Time, the time base of every run
+
+[building]
+id = "BLDG"
+height_m = 10.0
+corners_m = [[0.0, 0.0], [60.0, 0.0], [60.0, 40.0], [0.0, 40.0]]
+
+[boundary]
+# Property line. Receptors inside it are dropped.
+corners_m = [[-45.0, -40.0], [105.0, -40.0], [105.0, 95.0], [-45.0, 95.0]]
+spacing_m = 20.0
+
+[receptors]
+centre_m = [30.0, 28.0]
+# Nested Cartesian grids as [half_width_m, spacing_m]. The three outer grids are
+# the minimum spacing of the BC guideline (section 7.2). The innermost grid
+# resolves the near field of short, downwashed stacks.
+grids = [[200.0, 20.0], [500.0, 50.0], [2000.0, 250.0], [5000.0, 500.0]]
+flagpole_m = 0.0
+
+# Hypothetical sensitive receptors at stated distances, none of them a real place.
+[[receptors.discrete]]
+id = "R1"
+label = "Residence, 250 m north-east"
+xy_m = [207.0, 205.0]
+
+[[receptors.discrete]]
+id = "R2"
+label = "School, 600 m east"
+xy_m = [630.0, 28.0]
+
+[[receptors.discrete]]
+id = "R3"
+label = "Residence, 400 m south-west"
+xy_m = [-253.0, -255.0]
+
+# ---------------------------------------------------------------- sources
+
+[generator]
+# Four identical sets. Rates and exhaust data by load come from the evidence
+# register (inventory/evidence_register.csv), not from here.
+# The model, rating and descriptions below are descriptive; the code reads the dimensions and rates.
+model = "Cummins DQKAF (QSK60-G14 NR2), 60 Hz, EPA NSPS stationary emergency"
+rated_standby_kwe = 2250.0
+stack_height_m = 12.0
+stack_diameter_m = 0.56
+no2_in_stack_ratio = 0.083      # BC NO2 guidance, Table B-1: reciprocating engine, diesel
+fuel_density_kg_per_l = 0.85
+fuel_sulphur_mg_per_kg = 15.0
+loads_percent = [25, 50, 75, 100]
+
+[[generator.unit]]
+id = "GEN1"
+xy_m = [9.0, 46.0]
+
+[[generator.unit]]
+id = "GEN2"
+xy_m = [23.0, 46.0]
+
+[[generator.unit]]
+id = "GEN3"
+xy_m = [37.0, 46.0]
+
+[[generator.unit]]
+id = "GEN4"
+xy_m = [51.0, 46.0]
+
+[boiler]
+id = "BOIL"
+description = "Natural gas hot-water boiler"
+heat_input_mw_hhv = 3.0
+xy_m = [30.0, 20.0]
+stack_height_m = 13.5
+stack_diameter_m = 0.35
+no2_in_stack_ratio = 0.100      # BC NO2 guidance, Table B-1: boiler or heater, natural gas
+stack_temperature_k = 423.15
+excess_o2_percent_dry = 3.0
+natural_gas_hhv_btu_per_scf = 1020.0
+
+[cooling_tower]
+id = "CT1"
+description = "Induced-draft wet cooling tower, inventory only"
+circulating_flow_m3_per_h = 300.0
+total_dissolved_solids_mg_per_l = 1500.0   # assumed circulating-water quality
+pm25_fraction_of_drift_pm = 1.0            # stated assumption, upper bound
+operating_hours_per_year = 8760
+
+# ---------------------------------------------------------------- scenarios
+
+[scenarios]
+# Hours are hour-ending, local standard time, as in the model's meteorology.
+test_window_hours = [10, 11, 12, 13, 14, 15, 16, 17]
+# T-sched: one hour per engine on the first Wednesday of every month.
+scheduled_weekday = 2                    # Monday is 0
+scheduled_hours = { GEN1 = 10, GEN2 = 11, GEN3 = 13, GEN4 = 14 }
+scheduled_months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]   # one test per unit in each listed month
+emergency_hours_per_year_assumed = 24    # inventory assumption for annual totals
+boiler_hours_per_year = 8760             # bound for the annual mean
+
+# ---------------------------------------------------------------- objectives
+
+# Each row is one comparison. "form" is the achievement statistic, written out;
+# "source" and "form" describe the row and are not read by the code, which forms
+# each statistic as the result tables state.
+[[objectives]]
+id = "NO2_1H_MV"
+pollutant = "NO2"
+period = "1-hour"
+value_ug_m3 = 79.0
+value_ppb = 42.0
+source = "Metro Vancouver ambient air quality objective; 2025 CAAQS"
+form = "three-year mean of the annual 98th percentile of the daily maximum 1-hour concentration"
+
+[[objectives]]
+id = "NO2_AN_MV"
+pollutant = "NO2"
+period = "annual"
+value_ug_m3 = 22.6
+value_ppb = 12.0
+source = "Metro Vancouver ambient air quality objective; 2025 CAAQS"
+form = "annual mean of one calendar year"
+
+[[objectives]]
+id = "PM25_24H_MV"
+pollutant = "PM2.5"
+period = "24-hour"
+value_ug_m3 = 25.0
+source = "Metro Vancouver ambient air quality objective"
+form = "rolling 24-hour average, not to be exceeded"
+
+[[objectives]]
+id = "PM25_24H_BC"
+pollutant = "PM2.5"
+period = "24-hour"
+value_ug_m3 = 25.0
+source = "BC ambient air quality objective"
+form = "annual 98th percentile of the daily average, one year"
+
+[[objectives]]
+id = "PM25_AN_MV"
+pollutant = "PM2.5"
+period = "annual"
+value_ug_m3 = 8.0
+source = "Metro Vancouver and BC ambient air quality objective (planning goal 6)"
+form = "annual mean of one calendar year"
+
+# Which objective each kind of result is compared with, by id.
+[objectives_used]
+no2_1h = "NO2_1H_MV"
+no2_annual = "NO2_AN_MV"
+pm25_24h_rolling = "PM25_24H_MV"
+pm25_24h_p98 = "PM25_24H_BC"
+pm25_annual = "PM25_AN_MV"
+
+# ---------------------------------------------------------------- meteorology
+
+[meteorology]
+years = [2021, 2022, 2023]
+surface_station = "Vancouver International Airport"
+surface_usaf_wban = "718920-99999"
+surface_latitude = 49.195
+surface_longitude = -123.184
+surface_elevation_m = 4.3
+anemometer_height_m = 10.0
+upper_air_station = "Quillayute, Washington"
+upper_air_igra_id = "USM00072797"
+upper_air_id = "00072797"                 # WMO number, the identifier carried in the IGRA file
+upper_air_latitude = 47.934
+upper_air_longitude = -124.56
+upper_air_elevation_m = 56.0
+upper_air_alternate = "Port Hardy, British Columbia"
+upper_air_alternate_igra_id = "CAM00071109"
+upper_air_alternate_id = "00071109"       # WMO number, the identifier carried in the IGRA file
+upper_air_alternate_latitude = 50.68
+upper_air_alternate_longitude = -127.36
+upper_air_alternate_elevation_m = 17.0
+
+# ---------------------------------------------------------------- baseline
+
+[baseline]
+station = "Richmond South"
+ems_id = "E207417"
+latitude = 49.1414
+longitude = -123.1082
+years = [2021, 2022, 2023]
+station_category_for_arm2 = "urban"
+
+# ---------------------------------------------------------------- screening
+
+[screening]
+unit = "GEN2"                            # the generator screened, second of the row
+# Temperature range: lowest and highest hourly value in the airport record of
+# 2021 to 2023. The meteorology step checks these against the processed data.
+min_temperature_k = 259.15
+max_temperature_k = 305.15
+min_wind_speed_m_per_s = 0.5

@@ -1,0 +1,7 @@
+check,steps,result,expectation
+NOx at full load,6.20 g/bhp-h x 3280 bhp / 3600 s/h,5.6489 g/s,equals the inventory row
+specific fuel consumption,157.9 gal/h x 3.7854 L/gal x 0.85 kg/L x 1000 g/kg / (3280 bhp x 0.7457 kW/bhp),208 g/kWh,190 to 230 g/kWh for a large diesel engine
+exhaust flow against fuel,"16700 acfm at 885 F to kg/h by the ideal gas law, minus fuel, over fuel","air to fuel 25.3, excess-air ratio 1.75",1.6 to 2.1 at full load
+SO2 from fuel sulphur,fuel kg/h x 15e-6 x 64.066/32.065 x 1000 g/kg / 3600 s/h,0.00423 g/s,about 24 times below the data sheet's figure for older fuel
+certification standard is a cycle average,"D2 weights 0.05, 0.25, 0.30, 0.30, 0.10 on rate times power",4.47 g/bhp-h against a limit of 4.77,"below the limit, while the full-load rate is above the number"
+boiler NOx,3.0 MW x 3.4121 MMBtu/h per MW x 1e6 Btu/MMBtu / 1020 Btu/scf x 100 lb/1e6 scf x 453.59 g/lb / 3600 s/h,0.1264 g/s,equals the inventory row

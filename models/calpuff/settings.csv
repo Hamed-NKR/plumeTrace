@@ -1,0 +1,58 @@
+parameter,value,note
+METRUN,0,run the period given below
+IBYR,2021,first year
+IBMO,1,first month
+IBDY,1,first day
+IBHR,1,"first hour, the hour ending 01:00"
+XBTZ,8.0,"Pacific Standard Time, the time base of the AERMET files"
+IRLG,8760,hours in the run
+NSPEC,1,"one species, NOx as a passive tracer"
+NSE,1,one species emitted
+METFM,5,"AERMET surface and profile files, single station"
+MPRFFM,2,profile file in AERMET format
+MGAUSS,1,Gaussian vertical distribution in the near field
+MCTADJ,3,partial plume path adjustment (flat here)
+MCTSG,0,no sub-grid terrain
+MSLUG,0,"puffs, not slugs"
+MTRANS,1,transitional plume rise
+MTIP,1,stack-tip downwash
+MBDW,1,"building downwash: 1 ISC-type, 2 PRIME"
+MSHEAR,0,no wind shear above stack top
+MSPLIT,0,no puff splitting at short range
+MCHEM,0,no chemical transformation
+MWET,0,no wet removal
+MDRY,0,no dry deposition
+MDISP,2,dispersion from micrometeorological variables
+MCTURB,1,CALPUFF's own turbulence profiles
+MPARTL,1,partial plume penetration
+MPDF,1,probability density function in convective hours
+MSGTIBL,0,no sub-grid shoreline module
+MREG,0,no long-range regulatory check
+PMAP,UTM,"local coordinates in km, carried as a UTM frame"
+IUTMZN,10,zone of the site
+NX,20,cells east-west
+NY,20,cells north-south
+DGRIDKM,0.5,"cell size in km, also the unit of the puff sampling step"
+XORIGKM,-4.970,"south-west corner, km east"
+YORIGKM,-4.972,"south-west corner, km north"
+IBCOMP,1,"computational grid, whole domain"
+LSAMP,F,discrete receptors only
+ICON,1,hourly concentrations saved
+LCOMPRS,F,"no compression, so the file can be read record by record"
+IMBAL,1,hourly mass balance written
+MOZ,0,no ozone file
+Z0IN,0.07,"roughness of the measurement site, replaced hour by hour from the surface file"
+ELEVIN,4.3,station elevation
+XLATIN,49.195,station latitude
+XLONIN,123.184,"station longitude, degrees west (CALPUFF counts west as positive)"
+ANEMHT,10.0,anemometer height
+ISIGMAV,0,"lateral turbulence in the profile file is sigma-theta, as AERMET writes it (missing here, so computed)"
+XMINZI,50.0,"lowest mixing height, the program default"
+NPT1,5,point sources
+NREC,785,discrete receptors
+XSAMLEN,1.0,"not changed from the demonstration file: longest puff sampling step, in grid cells"
+MXNEW,99,not changed from the demonstration file: most puffs released per source and hour
+MXSAM,99,not changed from the demonstration file: most sampling steps per hour
+WSCALM,.5,not changed from the demonstration file: wind speed below which an hour is treated as calm (m/s)
+SVMIN,"0.500, 0.500, 0.500, 0.500, 0.500, 0.500, 0.370, 0.370, 0.370, 0.370, 0.370, 0.370","not changed from the demonstration file: lowest lateral turbulence velocity by stability class, six values over land and six over water (m/s). The guideline's 0.2 is for sites where calms and stagnation are significant, which they are not at this station"
+SWMIN,"0.200, 0.120, 0.080, 0.060, 0.030, 0.016, 0.200, 0.120, 0.080, 0.060, 0.030, 0.016","not changed from the demonstration file: lowest vertical turbulence velocity by stability class, over land and over water (m/s)"

@@ -1,0 +1,10 @@
+scenario,no2_method,total_fixed_baseline_ug_m3,total_hour_of_day_baseline_ug_m3,objective_ug_m3,fixed_pct_of_objective,hour_of_day_pct_of_objective
+Boiler alone,Tier 1,123.63,111.23,79.0,156.5,140.8
+Boiler alone,Tier 2,117.89,105.54,79.0,149.2,133.6
+Boiler alone,Tier 3,117.89,105.54,79.0,149.2,133.6
+T-sched,Tier 1,123.64,111.36,79.0,156.5,141.0
+T-sched,Tier 2,117.89,105.64,79.0,149.2,133.7
+T-sched,Tier 3,117.89,105.64,79.0,149.2,133.7
+T-bound,Tier 1,864.75,850.16,79.0,1094.6,1076.2
+T-bound,Tier 2,225.91,211.27,79.0,286.0,267.4
+T-bound,Tier 3,227.01,211.78,79.0,287.4,268.1

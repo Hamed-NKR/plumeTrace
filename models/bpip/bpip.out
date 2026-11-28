@@ -1,0 +1,226 @@
+ plumeTrace: one building, five stacks                                         
+
+                              BPIP (Dated: 04274)
+ DATE : 11/28/2026
+ TIME :  2: 5: 6
+ plumeTrace: one building, five stacks                                         
+
+ ============================
+ BPIP PROCESSING INFORMATION:
+ ============================
+
+   The P  flag has been set for preparing downwash related data
+          for a model run utilizing the PRIME algorithm.
+
+   Inputs entered in METERS     will be converted to meters using 
+    a conversion factor of    1.0000.  Output will be in meters.
+
+   UTMP is set to UTMN.  The input is assumed to be in a local
+    X-Y coordinate system as opposed to a UTM coordinate system.
+    True North is in the positive Y direction.
+
+   Plant north is set to   0.00 degrees with respect to True North.  
+
+
+ plumeTrace: one building, five stacks                                         
+
+
+
+                PRELIMINARY* GEP STACK HEIGHT RESULTS TABLE
+                         (Output Units: meters)
+
+                            Stack-Building            Preliminary*
+         Stack    Stack     Base Elevation    GEP**   GEP Stack
+         Name     Height    Differences       EQN1    Height Value
+
+
+        GEN1       12.00         0.00        25.00        65.00
+        GEN2       12.00         0.00        25.00        65.00
+        GEN3       12.00         0.00        25.00        65.00
+        GEN4       12.00         0.00        25.00        65.00
+        BOIL       13.50         0.00        25.00        65.00
+
+   * Results are based on Determinants 1 & 2 on pages 1 & 2 of the GEP
+     Technical Support Document.  Determinant 3 may be investigated for
+     additional stack height credit.  Final values result after
+     Determinant 3 has been taken into consideration.
+  ** Results were derived from Equation 1 on page 6 of GEP Technical
+     Support Document.  Values have been adjusted for any stack-building
+     base elevation differences.
+
+     Note:  Criteria for determining stack heights for modeling emission
+     limitations for a source can be found in Table 3.1 of the
+     GEP Technical Support Document.
+
+
+
+
+
+                              BPIP (Dated: 04274)
+ DATE : 11/28/2026
+ TIME :  2: 5: 6
+
+
+ plumeTrace: one building, five stacks                                         
+
+  BPIP output is in meters
+
+
+     SO BUILDHGT GEN1       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN1       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN1       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN1       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN1       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN1       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDWID GEN1       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN1       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN1       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDWID GEN1       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN1       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN1       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDLEN GEN1       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN1       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN1       71.67   69.21   64.64   58.11   49.81   40.00
+     SO BUILDLEN GEN1       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN1       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN1       71.67   69.21   64.64   58.11   49.81   40.00
+     SO XBADJ    GEN1      -46.86  -46.30  -44.34  -41.02  -36.46  -30.79
+     SO XBADJ    GEN1      -24.19  -16.85    0.00   -7.82   -6.41   -4.79
+     SO XBADJ    GEN1       -3.04   -1.19    0.70    2.56    4.35    6.00
+     SO XBADJ    GEN1       -2.95  -11.80  -20.30  -28.19  -35.21  -41.17
+     SO XBADJ    GEN1      -45.87  -49.18    0.00  -58.21  -63.66  -67.17
+     SO XBADJ    GEN1      -68.64  -68.02  -65.34  -60.67  -54.16  -46.00
+     SO YBADJ    GEN1      -25.20  -28.63  -31.19  -32.80  -33.42  -33.02
+     SO YBADJ    GEN1      -31.61  -29.25    0.00  -21.96  -17.25  -12.02
+     SO YBADJ    GEN1       -6.42   -0.63    5.19   10.84   16.17   21.00
+     SO YBADJ    GEN1       25.20   28.63   31.19   32.80   33.42   33.02
+     SO YBADJ    GEN1       31.61   29.25    0.00   21.96   17.25   12.02
+     SO YBADJ    GEN1        6.42    0.63   -5.19  -10.84  -16.17  -21.00
+
+
+     SO BUILDHGT GEN2       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN2       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN2       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN2       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN2       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN2       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDWID GEN2       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN2       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN2       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDWID GEN2       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN2       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN2       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDLEN GEN2       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN2       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN2       71.67   69.21   64.64   58.11   49.81   40.00
+     SO BUILDLEN GEN2       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN2       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN2       71.67   69.21   64.64   58.11   49.81   40.00
+     SO XBADJ    GEN2      -49.30  -51.09  -51.34  -50.02  -47.19  -42.92
+     SO XBADJ    GEN2      -37.35  -30.64    0.00  -21.61  -19.56  -16.92
+     SO XBADJ    GEN2      -13.76  -10.19   -6.30   -2.23    1.91    6.00
+     SO XBADJ    GEN2       -0.52   -7.02  -13.30  -19.19  -24.49  -29.04
+     SO XBADJ    GEN2      -32.72  -35.40    0.00  -44.43  -50.50  -55.04
+     SO XBADJ    GEN2      -57.91  -59.02  -58.34  -55.88  -51.73  -46.00
+     SO YBADJ    GEN2      -11.41  -15.47  -19.06  -22.07  -24.42  -26.02
+     SO YBADJ    GEN2      -26.83  -26.82    0.00  -24.39  -22.04  -19.02
+     SO YBADJ    GEN2      -15.42  -11.35   -6.94   -2.31    2.38    7.00
+     SO YBADJ    GEN2       11.41   15.47   19.06   22.07   24.42   26.02
+     SO YBADJ    GEN2       26.83   26.82    0.00   24.39   22.04   19.02
+     SO YBADJ    GEN2       15.42   11.35    6.94    2.31   -2.38   -7.00
+
+
+     SO BUILDHGT GEN3       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN3       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN3       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN3       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN3       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN3       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDWID GEN3       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN3       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN3       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDWID GEN3       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN3       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN3       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDLEN GEN3       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN3       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN3       71.67   69.21   64.64   58.11   49.81   40.00
+     SO BUILDLEN GEN3       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN3       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN3       71.67   69.21   64.64   58.11   49.81   40.00
+     SO XBADJ    GEN3      -51.73  -55.88  -58.34  -59.02  -57.91  -55.04
+     SO XBADJ    GEN3      -50.50  -44.43    0.00  -35.40  -32.72  -29.04
+     SO XBADJ    GEN3      -24.49  -19.19  -13.30   -7.02   -0.52    6.00
+     SO XBADJ    GEN3        1.91   -2.23   -6.30  -10.19  -13.76  -16.92
+     SO XBADJ    GEN3      -19.56  -21.61    0.00  -30.64  -37.35  -42.92
+     SO XBADJ    GEN3      -47.19  -50.02  -51.34  -51.09  -49.30  -46.00
+     SO YBADJ    GEN3        2.38   -2.31   -6.94  -11.35  -15.42  -19.02
+     SO YBADJ    GEN3      -22.04  -24.39    0.00  -26.82  -26.83  -26.02
+     SO YBADJ    GEN3      -24.42  -22.07  -19.06  -15.47  -11.41   -7.00
+     SO YBADJ    GEN3       -2.38    2.31    6.94   11.35   15.42   19.02
+     SO YBADJ    GEN3       22.04   24.39    0.00   26.82   26.83   26.02
+     SO YBADJ    GEN3       24.42   22.07   19.06   15.47   11.41    7.00
+
+
+     SO BUILDHGT GEN4       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN4       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN4       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN4       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT GEN4       10.00   10.00    0.00   10.00   10.00   10.00
+     SO BUILDHGT GEN4       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDWID GEN4       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN4       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN4       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDWID GEN4       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID GEN4       58.11   49.81    0.00   49.81   58.11   64.64
+     SO BUILDWID GEN4       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDLEN GEN4       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN4       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN4       71.67   69.21   64.64   58.11   49.81   40.00
+     SO BUILDLEN GEN4       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN GEN4       70.06   66.03    0.00   66.03   70.06   71.96
+     SO BUILDLEN GEN4       71.67   69.21   64.64   58.11   49.81   40.00
+     SO XBADJ    GEN4      -54.16  -60.67  -65.34  -68.02  -68.64  -67.17
+     SO XBADJ    GEN4      -63.66  -58.21    0.00  -49.18  -45.87  -41.17
+     SO XBADJ    GEN4      -35.21  -28.19  -20.30  -11.80   -2.95    6.00
+     SO XBADJ    GEN4        4.35    2.56    0.70   -1.19   -3.04   -4.79
+     SO XBADJ    GEN4       -6.41   -7.82    0.00  -16.85  -24.19  -30.79
+     SO XBADJ    GEN4      -36.46  -41.02  -44.34  -46.30  -46.86  -46.00
+     SO YBADJ    GEN4       16.17   10.84    5.19   -0.63   -6.42  -12.02
+     SO YBADJ    GEN4      -17.25  -21.96    0.00  -29.25  -31.61  -33.02
+     SO YBADJ    GEN4      -33.42  -32.80  -31.19  -28.63  -25.20  -21.00
+     SO YBADJ    GEN4      -16.17  -10.84   -5.19    0.63    6.42   12.02
+     SO YBADJ    GEN4       17.25   21.96    0.00   29.25   31.61   33.02
+     SO YBADJ    GEN4       33.42   32.80   31.19   28.63   25.20   21.00
+
+
+     SO BUILDHGT BOIL       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT BOIL       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT BOIL       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT BOIL       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT BOIL       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDHGT BOIL       10.00   10.00   10.00   10.00   10.00   10.00
+     SO BUILDWID BOIL       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID BOIL       58.11   49.81   40.00   49.81   58.11   64.64
+     SO BUILDWID BOIL       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDWID BOIL       66.03   70.06   71.96   71.67   69.21   64.64
+     SO BUILDWID BOIL       58.11   49.81   40.00   49.81   58.11   64.64
+     SO BUILDWID BOIL       69.21   71.67   71.96   70.06   66.03   60.00
+     SO BUILDLEN BOIL       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN BOIL       70.06   66.03   60.00   66.03   70.06   71.96
+     SO BUILDLEN BOIL       71.67   69.21   64.64   58.11   49.81   40.00
+     SO BUILDLEN BOIL       49.81   58.11   64.64   69.21   71.67   71.96
+     SO BUILDLEN BOIL       70.06   66.03   60.00   66.03   70.06   71.96
+     SO BUILDLEN BOIL       71.67   69.21   64.64   58.11   49.81   40.00
+     SO XBADJ    BOIL      -24.91  -29.05  -32.32  -34.60  -35.84  -35.98
+     SO XBADJ    BOIL      -35.03  -33.02  -30.00  -33.02  -35.03  -35.98
+     SO XBADJ    BOIL      -35.84  -34.60  -32.32  -29.05  -24.91  -20.00
+     SO XBADJ    BOIL      -24.91  -29.05  -32.32  -34.60  -35.84  -35.98
+     SO XBADJ    BOIL      -35.03  -33.02  -30.00  -33.02  -35.03  -35.98
+     SO XBADJ    BOIL      -35.84  -34.60  -32.32  -29.05  -24.91  -20.00
+     SO YBADJ    BOIL        0.00    0.00    0.00    0.00    0.00    0.00
+     SO YBADJ    BOIL        0.00    0.00    0.00    0.00    0.00    0.00
+     SO YBADJ    BOIL        0.00    0.00    0.00    0.00    0.00    0.00
+     SO YBADJ    BOIL        0.00    0.00    0.00    0.00    0.00    0.00
+     SO YBADJ    BOIL        0.00    0.00    0.00    0.00    0.00    0.00
+     SO YBADJ    BOIL        0.00    0.00    0.00    0.00    0.00    0.00

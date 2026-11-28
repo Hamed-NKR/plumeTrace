@@ -1,0 +1,9 @@
+.venv/
+_tools/
+_raw/
+_work/
+__pycache__/
+*.pyc
+~$*
+met/aermet/*.sfc
+met/aermet/*.pfl

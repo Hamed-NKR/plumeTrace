@@ -1,0 +1,24 @@
+# plumeTrace checks: tolerances of the comparisons and plausibility ranges of
+# the hand calculations. The worked cases carry their own inputs and answers in
+# checks.py; they are fixtures, not settings. Values of the case are read from
+# site.toml and the evidence register.
+
+[hand_calculations]
+bsfc_range_g_per_kwh = [190.0, 230.0]         # g/kWh, specific fuel consumption accepted for a large diesel engine at full load
+bsfc_typical_g_per_kwh = [200, 215]           # g/kWh, the usual full-load range, quoted beside the result
+excess_air_range = [1.6, 2.1]                 # implied air to fuel ratio over the stoichiometric ratio, turbocharged diesel at full load
+boiler_velocity_range_m_per_s = [5.0, 25.0]   # m/s, normal exit velocity of a small boiler stack
+
+[meteorology]
+screening_temperature_tol_k = 0.1             # K, largest difference between the screening temperature range and the record; the surface file holds 0.1 K
+
+[direct_runs]
+unit = "GEN1"                                 # generator of the T-bound and ozone-limiting direct runs, an id of [[generator.unit]]
+rel_tol = 2e-4                                # largest relative difference, AERMOD's own table against the sum of the unit responses; allows for the digits of the plot files
+
+[calpuff]
+mass_balance_rel_tol = 1e-4                   # mass CALPUFF emitted against the rates times the hours
+
+[pages]
+sensitivity_rel_tol = 1e-4                    # sensitivity base case on the near receptors against the full run, relative
+sensitivity_abs_tol_ug_m3 = 0.011             # ug/m3, the same comparison, absolute; both tables round to 0.01

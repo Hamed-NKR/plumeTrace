@@ -1,0 +1,20 @@
+# plumeTrace meteorology: AERMET processing and the completeness tests.
+# The stations, their positions and the model years are case values and stay
+# in site.toml, and the archive addresses in downloads.toml. This file holds
+# how the data are processed and tested.
+
+[run]
+tag = "yvr"                  # work folder and file stem of the base run (yvr.inp, yvr.sfc, yvr.pfl)
+
+[aermet]
+# METPREP METHOD lines, written in this order. BC guideline section 5.8.
+methods = [
+  "WIND_DIR RANDOM",         # wind directions reported to ten degrees are randomized within the ten-degree sector
+  "REFLEVEL SUBNWS",         # the airport observations are the reference-level wind and temperature, as there are no on-site data
+]
+
+[completeness]
+# Data-recovery test of the BC guideline, applied month by month to every variable listed.
+variables = ["wind_speed_pct", "wind_direction_pct", "temperature_pct", "cloud_cover_pct", "soundings_pct"]    # columns of met_completeness_monthly.csv
+threshold_pct = 90.0         # %, lowest acceptable recovery in a month
+long_calm_run_h = 6          # h, calm runs at least this long are counted in met_summary.csv

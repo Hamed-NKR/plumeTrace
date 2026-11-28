@@ -1,0 +1,28 @@
+source,case,pollutant,g_per_s,kg_per_h
+GEN (each unit),25% load,NOx,0.774444,2.788
+GEN (each unit),25% load,CO,0.145778,0.5248
+GEN (each unit),25% load,PM,0.050111,0.1804
+GEN (each unit),25% load,HC,0.031889,0.1148
+GEN (each unit),25% load,SO2,0.001318,0.00474
+GEN (each unit),50% load,NOx,1.457778,5.248
+GEN (each unit),50% load,CO,0.241444,0.8692
+GEN (each unit),50% load,PM,0.082,0.2952
+GEN (each unit),50% load,HC,0.041,0.1476
+GEN (each unit),50% load,SO2,0.00248,0.00893
+GEN (each unit),75% load,NOx,3.621667,13.038
+GEN (each unit),75% load,CO,0.1435,0.5166
+GEN (each unit),75% load,PM,0.0205,0.0738
+GEN (each unit),75% load,HC,0.041,0.1476
+GEN (each unit),75% load,SO2,0.003225,0.01161
+GEN (each unit),100% load,NOx,5.648889,20.336
+GEN (each unit),100% load,CO,0.364444,1.312
+GEN (each unit),100% load,PM,0.072889,0.2624
+GEN (each unit),100% load,HC,0.072889,0.2624
+GEN (each unit),100% load,SO2,0.00423,0.01523
+BOIL,full firing,NOx,0.126448,0.45521
+BOIL,full firing,CO,0.106216,0.38238
+BOIL,full firing,PM,0.00961,0.0346
+BOIL,full firing,SO2,0.000759,0.00273
+BOIL,full firing,VOC,0.006955,0.02504
+CT1,"drift, inventory only",PM,0.025,0.09
+CT1,"drift, inventory only",PM2.5,0.025,0.09

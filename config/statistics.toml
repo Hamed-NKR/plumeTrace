@@ -1,0 +1,8 @@
+# Rules for daily values and the 98th percentile, shared by the modelled
+# hours (post.py) and the baseline station record (background.py).
+# They follow AERMOD's own averaging rule and the national guidance for the
+# achievement of the CAAQS.
+
+[daily]
+min_valid_hours = 18          # h of 24: a valid baseline day needs this many valid hours, and a modelled 24-hour average divides by at least this many
+p98_rank_step_days = 50       # the annual 98th percentile is the ceil(valid days / 50)-th highest daily value: the eighth for 351 to 366 days

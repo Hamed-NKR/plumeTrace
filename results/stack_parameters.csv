@@ -1,0 +1,6 @@
+source,case,height_m,diameter_m,temperature_k,velocity_m_per_s,flow_m3_per_s
+GEN (each unit),25% load,12.0,0.56,691.48,12.848,3.1644
+GEN (each unit),50% load,12.0,0.56,719.26,22.61,5.569
+GEN (each unit),75% load,12.0,0.56,727.59,26.127,6.435
+GEN (each unit),100% load,12.0,0.56,747.04,32.0,7.8815
+BOIL,full firing,13.5,0.35,423.15,14.58,1.4028

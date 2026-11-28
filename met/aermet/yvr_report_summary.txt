@@ -1,0 +1,510 @@
+ AERMET_SETUP
+ SUCCESSFUL
+
+ AERMET VERSION  26135
+
+ START PROCESSING DATE/TIME: NOVEMBER 22, 2026  21:36:50 PM
+
+ RUNSTREAM CONTROL FILE: yvr.inp
+
+
+ ****************************  INPUT SUMMARY ****************************
+
+ PROCESSING STAGES 1 AND 2
+
+
+
+ 1.  JOB FILE NAMES
+
+ MESSAGES   OPEN     yvr.msg
+ REPORT     OPEN     yvr.rpt
+ DEBUG      NO FILE
+
+
+
+ 2. UPPERAIR DATA
+
+ PROCESSING DATES: 12/31/2020 - 12/31/2023
+
+                    SITE ID     LATITUDE    LONGITUDE     TIME ADJUSTMENT    ELEVATION
+                   --------     --------    ---------     ---------------    ---------
+ LOCATION:            94240        47.93      -124.56             8              56.00
+
+ DATA FILE:      OPEN      upper_air.igra
+ EXTRACT FILE:   OPEN      upper_air_extract.txt
+ QAOUT FILE:     OPEN      upper_air_qa.txt
+
+ UPPER AIR DATA ABOVE 5000 NOT EXTRACTED
+
+ UPPER AIR AUTOMATIC DATA CHECKS ARE: OFF
+
+
+
+ 3. SURFACE DATA
+
+ PROCESSING DATES: 01/01/2021 - 12/31/2023
+
+                    SITE ID     LATITUDE    LONGITUDE     TIME ADJUSTMENT    ELEVATION
+                   --------     --------    ---------     ---------------    ---------
+ LOCATION:            99999        49.20      -123.18             8               4.30
+
+ DATA FILE:      OPEN      surface.isd
+ ASOS1MIN FILE: NO FILENAME INPUT
+ EXTRACT FILE:   OPEN      surface_extract.txt
+ QAOUT FILE:     OPEN      surface_qa.txt
+
+
+
+ 4. ONSITE DATA
+
+ NO PROCESSING REQUESTED
+
+
+
+
+ 5. PROG DATA
+
+ NO PROCESSING REQUESTED
+
+
+
+
+ 6. METPREP DATA
+
+ PROCESSING DATES: 01/01/2021 - 12/31/2023
+
+                    SITE ID     LATITUDE    LONGITUDE     TIME ADJUSTMENT
+                   --------     --------    ---------     ---------------
+ LOCATION:            99999        49.20      -123.18             8
+
+ OUTPUT FILE:    OPEN      yvr.sfc
+ PROFILE FILE:   OPEN      yvr.pfl
+
+ METPREP PROCESSING OPTIONS
+ PROCESS                     OPTION  DESCRIPTION
+
+ WIND DIRECTION              RANDOM  WIND DIRECTIONS ARE RAMDOMNIZED
+ REFLEVEL                    SUBNWS  NWS WINDS AND TEMPS SUBSTITUED FOR MISSING ONSITE DATA
+ CLOUD COVER                 SUB_CC  CLOUD COVER SUBSTITUTED
+ TEMPERATURE                 SUB_TT  TEMPERATURE SUBSTITUTED
+ UPPER AIR SUBSTITUTION WILL NOT BE SUBSTITUTED
+
+
+ ****************************  QA SUMMARY ****************************
+
+
+ UPPERAIR DATA
+
+ NON-QA SUMMARY CHECKS
+
+ CALM WIND CONDITIONS (WS=0, WD=0):        4
+ ZERO WIND SPEED; NON-ZERO WIND DIRECTION:        0
+ DEW POINT GREATER THAN DRY BULB TEMPERATURE:        0
+ NUMBER OF SOUNDINGS THAT DO NOT EXTEND TO 5000 M:        2
+
+ NUMBER OF DAYS WITH NO SOUNDINGS:   10
+ SEE MESSAGE CODE I28 IN MESSAGE FILE FOR DATES
+
+ NUMBER OF DAYS WITH SOUNDINGS BUT NO AM SOUNDINGS:    0
+
+
+ SURFACE DATA
+
+ VARIABLE   MISSING VALUE   LOWER BOUND          UPPER BOUND
+ TMPD         999.00        <= -30.00            >= 40.00
+ WDIR         999.00        < 0.00               > 360.00
+ WSPD         999.00        < 0.00               > 50.00
+
+ VARIABLE       #          #        LOWER       UPPER        %
+               OBS      MISSING     BOUND       BOUND     ACCEPTED
+ TMPD        26025         30          0          0         99.88
+ WDIR        26025        500          0          0         98.08
+ WSPD        26025          8          0          0         99.97
+
+ WIND, TEMPERATURE, AND PRECIPITATION CHECKS
+ NUMBER OF HOURS:
+    977 CALM WINDS (WDIR = 0, WSPD = 0)
+      0 WDIR = 0, WSPD > 0
+      0 WDIR > 0, WSPD = 0
+    877 WINDS FLAGGED AS VARIABLE
+      0 TEMPERATURE < DEWPOINT
+      0 PRECIP WITHOUT WEATHER CODE
+      0 WEATHER CODE WITHOUT PRECIP
+
+ NUMBER OF DICARDED ISHD RECORDS (see ISHD_discard.txt):    14937
+ NUMBER OF OVERWRITTEN ISHD RECORDS (see ISHD_replace.txt):    11793
+
+
+ ****************************  SFC CHARACTERISTICS SUMMARY ****************************
+
+
+ PRIMARY SITE CHARACTERISTICS
+
+ MONTH-SEASON ASSIGNMENTS: NORTHERN HEMISPHERE
+
+ SEASON     MONTHS
+ WINTER     JANUARY    FEBRUARY   DECEMBER
+ SPRING     MARCH      APRIL      MAY
+ SUMMER     JUNE       JULY       AUGUST
+ AUTUMN     SEPTEMBER  OCTOBER    NOVEMBER
+
+YEAR: 2021 FREQUENCY SEASONAL
+           NUMBER OF SECTORS:  12
+
+YEAR: 2022 FREQUENCY SEASONAL
+           NUMBER OF SECTORS:  12
+
+YEAR: 2023 FREQUENCY SEASONAL
+           NUMBER OF SECTORS:  12
+
+ YEAR   SEASON       BEGIN SECTOR    END SECTOR     ALBEDO      BOWEN RATIO    ROUGHNESS LENGTH (M)
+ 2021   WINTER         0.             30.           0.17         0.65          0.0682
+ 2021   WINTER        30.             60.           0.17         0.65          0.0700
+ 2021   WINTER        60.             90.           0.17         0.65          0.0700
+ 2021   WINTER        90.            120.           0.17         0.65          0.0700
+ 2021   WINTER       120.            150.           0.17         0.65          0.0700
+ 2021   WINTER       150.            180.           0.17         0.65          0.0700
+ 2021   WINTER       180.            210.           0.17         0.65          0.0628
+ 2021   WINTER       210.            240.           0.17         0.65          0.0494
+ 2021   WINTER       240.            270.           0.17         0.65          0.0555
+ 2021   WINTER       270.            300.           0.17         0.65          0.0668
+ 2021   WINTER       300.            330.           0.17         0.65          0.0698
+ 2021   WINTER       330.            360.           0.17         0.65          0.0644
+ 2021   SPRING         0.             30.           0.14         0.42          0.0701
+ 2021   SPRING        30.             60.           0.14         0.42          0.0700
+ 2021   SPRING        60.             90.           0.14         0.42          0.0700
+ 2021   SPRING        90.            120.           0.14         0.42          0.0700
+ 2021   SPRING       120.            150.           0.14         0.42          0.0700
+ 2021   SPRING       150.            180.           0.14         0.42          0.0700
+ 2021   SPRING       180.            210.           0.14         0.42          0.0688
+ 2021   SPRING       210.            240.           0.14         0.42          0.0655
+ 2021   SPRING       240.            270.           0.14         0.42          0.0647
+ 2021   SPRING       270.            300.           0.14         0.42          0.0695
+ 2021   SPRING       300.            330.           0.14         0.42          0.0706
+ 2021   SPRING       330.            360.           0.14         0.42          0.0693
+ 2021   SUMMER         0.             30.           0.14         0.61          0.0710
+ 2021   SUMMER        30.             60.           0.14         0.61          0.0700
+ 2021   SUMMER        60.             90.           0.14         0.61          0.0700
+ 2021   SUMMER        90.            120.           0.14         0.61          0.0700
+ 2021   SUMMER       120.            150.           0.14         0.61          0.0700
+ 2021   SUMMER       150.            180.           0.14         0.61          0.0700
+ 2021   SUMMER       180.            210.           0.14         0.61          0.0721
+ 2021   SUMMER       210.            240.           0.14         0.61          0.0841
+ 2021   SUMMER       240.            270.           0.14         0.61          0.0806
+ 2021   SUMMER       270.            300.           0.14         0.61          0.0717
+ 2021   SUMMER       300.            330.           0.14         0.61          0.0709
+ 2021   SUMMER       330.            360.           0.14         0.61          0.0715
+ 2021   AUTUMN         0.             30.           0.17         0.65          0.0682
+ 2021   AUTUMN        30.             60.           0.17         0.65          0.0700
+ 2021   AUTUMN        60.             90.           0.17         0.65          0.0700
+ 2021   AUTUMN        90.            120.           0.17         0.65          0.0700
+ 2021   AUTUMN       120.            150.           0.17         0.65          0.0700
+ 2021   AUTUMN       150.            180.           0.17         0.65          0.0700
+ 2021   AUTUMN       180.            210.           0.17         0.65          0.0628
+ 2021   AUTUMN       210.            240.           0.17         0.65          0.0494
+ 2021   AUTUMN       240.            270.           0.17         0.65          0.0555
+ 2021   AUTUMN       270.            300.           0.17         0.65          0.0668
+ 2021   AUTUMN       300.            330.           0.17         0.65          0.0698
+ 2021   AUTUMN       330.            360.           0.17         0.65          0.0644
+ 2022   WINTER         0.             30.           0.17         0.65          0.0682
+ 2022   WINTER        30.             60.           0.17         0.65          0.0700
+ 2022   WINTER        60.             90.           0.17         0.65          0.0700
+ 2022   WINTER        90.            120.           0.17         0.65          0.0700
+ 2022   WINTER       120.            150.           0.17         0.65          0.0700
+ 2022   WINTER       150.            180.           0.17         0.65          0.0700
+ 2022   WINTER       180.            210.           0.17         0.65          0.0628
+ 2022   WINTER       210.            240.           0.17         0.65          0.0494
+ 2022   WINTER       240.            270.           0.17         0.65          0.0555
+ 2022   WINTER       270.            300.           0.17         0.65          0.0668
+ 2022   WINTER       300.            330.           0.17         0.65          0.0698
+ 2022   WINTER       330.            360.           0.17         0.65          0.0644
+ 2022   SPRING         0.             30.           0.14         0.42          0.0701
+ 2022   SPRING        30.             60.           0.14         0.42          0.0700
+ 2022   SPRING        60.             90.           0.14         0.42          0.0700
+ 2022   SPRING        90.            120.           0.14         0.42          0.0700
+ 2022   SPRING       120.            150.           0.14         0.42          0.0700
+ 2022   SPRING       150.            180.           0.14         0.42          0.0700
+ 2022   SPRING       180.            210.           0.14         0.42          0.0688
+ 2022   SPRING       210.            240.           0.14         0.42          0.0655
+ 2022   SPRING       240.            270.           0.14         0.42          0.0647
+ 2022   SPRING       270.            300.           0.14         0.42          0.0695
+ 2022   SPRING       300.            330.           0.14         0.42          0.0706
+ 2022   SPRING       330.            360.           0.14         0.42          0.0693
+ 2022   SUMMER         0.             30.           0.14         0.61          0.0710
+ 2022   SUMMER        30.             60.           0.14         0.61          0.0700
+ 2022   SUMMER        60.             90.           0.14         0.61          0.0700
+ 2022   SUMMER        90.            120.           0.14         0.61          0.0700
+ 2022   SUMMER       120.            150.           0.14         0.61          0.0700
+ 2022   SUMMER       150.            180.           0.14         0.61          0.0700
+ 2022   SUMMER       180.            210.           0.14         0.61          0.0721
+ 2022   SUMMER       210.            240.           0.14         0.61          0.0841
+ 2022   SUMMER       240.            270.           0.14         0.61          0.0806
+ 2022   SUMMER       270.            300.           0.14         0.61          0.0717
+ 2022   SUMMER       300.            330.           0.14         0.61          0.0709
+ 2022   SUMMER       330.            360.           0.14         0.61          0.0715
+ 2022   AUTUMN         0.             30.           0.17         0.65          0.0682
+ 2022   AUTUMN        30.             60.           0.17         0.65          0.0700
+ 2022   AUTUMN        60.             90.           0.17         0.65          0.0700
+ 2022   AUTUMN        90.            120.           0.17         0.65          0.0700
+ 2022   AUTUMN       120.            150.           0.17         0.65          0.0700
+ 2022   AUTUMN       150.            180.           0.17         0.65          0.0700
+ 2022   AUTUMN       180.            210.           0.17         0.65          0.0628
+ 2022   AUTUMN       210.            240.           0.17         0.65          0.0494
+ 2022   AUTUMN       240.            270.           0.17         0.65          0.0555
+ 2022   AUTUMN       270.            300.           0.17         0.65          0.0668
+ 2022   AUTUMN       300.            330.           0.17         0.65          0.0698
+ 2022   AUTUMN       330.            360.           0.17         0.65          0.0644
+ 2023   WINTER         0.             30.           0.17         0.65          0.0682
+ 2023   WINTER        30.             60.           0.17         0.65          0.0700
+ 2023   WINTER        60.             90.           0.17         0.65          0.0700
+ 2023   WINTER        90.            120.           0.17         0.65          0.0700
+ 2023   WINTER       120.            150.           0.17         0.65          0.0700
+ 2023   WINTER       150.            180.           0.17         0.65          0.0700
+ 2023   WINTER       180.            210.           0.17         0.65          0.0628
+ 2023   WINTER       210.            240.           0.17         0.65          0.0494
+ 2023   WINTER       240.            270.           0.17         0.65          0.0555
+ 2023   WINTER       270.            300.           0.17         0.65          0.0668
+ 2023   WINTER       300.            330.           0.17         0.65          0.0698
+ 2023   WINTER       330.            360.           0.17         0.65          0.0644
+ 2023   SPRING         0.             30.           0.14         0.42          0.0701
+ 2023   SPRING        30.             60.           0.14         0.42          0.0700
+ 2023   SPRING        60.             90.           0.14         0.42          0.0700
+ 2023   SPRING        90.            120.           0.14         0.42          0.0700
+ 2023   SPRING       120.            150.           0.14         0.42          0.0700
+ 2023   SPRING       150.            180.           0.14         0.42          0.0700
+ 2023   SPRING       180.            210.           0.14         0.42          0.0688
+ 2023   SPRING       210.            240.           0.14         0.42          0.0655
+ 2023   SPRING       240.            270.           0.14         0.42          0.0647
+ 2023   SPRING       270.            300.           0.14         0.42          0.0695
+ 2023   SPRING       300.            330.           0.14         0.42          0.0706
+ 2023   SPRING       330.            360.           0.14         0.42          0.0693
+ 2023   SUMMER         0.             30.           0.14         0.61          0.0710
+ 2023   SUMMER        30.             60.           0.14         0.61          0.0700
+ 2023   SUMMER        60.             90.           0.14         0.61          0.0700
+ 2023   SUMMER        90.            120.           0.14         0.61          0.0700
+ 2023   SUMMER       120.            150.           0.14         0.61          0.0700
+ 2023   SUMMER       150.            180.           0.14         0.61          0.0700
+ 2023   SUMMER       180.            210.           0.14         0.61          0.0721
+ 2023   SUMMER       210.            240.           0.14         0.61          0.0841
+ 2023   SUMMER       240.            270.           0.14         0.61          0.0806
+ 2023   SUMMER       270.            300.           0.14         0.61          0.0717
+ 2023   SUMMER       300.            330.           0.14         0.61          0.0709
+ 2023   SUMMER       330.            360.           0.14         0.61          0.0715
+ 2023   AUTUMN         0.             30.           0.17         0.65          0.0682
+ 2023   AUTUMN        30.             60.           0.17         0.65          0.0700
+ 2023   AUTUMN        60.             90.           0.17         0.65          0.0700
+ 2023   AUTUMN        90.            120.           0.17         0.65          0.0700
+ 2023   AUTUMN       120.            150.           0.17         0.65          0.0700
+ 2023   AUTUMN       150.            180.           0.17         0.65          0.0700
+ 2023   AUTUMN       180.            210.           0.17         0.65          0.0628
+ 2023   AUTUMN       210.            240.           0.17         0.65          0.0494
+ 2023   AUTUMN       240.            270.           0.17         0.65          0.0555
+ 2023   AUTUMN       270.            300.           0.17         0.65          0.0668
+ 2023   AUTUMN       300.            330.           0.17         0.65          0.0698
+ 2023   AUTUMN       330.            360.           0.17         0.65          0.0644
+
+
+ ****************************  OBSERVATIONS PER DAY SUMMARY ****************************
+
+
+ STARTING: 01-JAN-2021
+ ENDING: 31-DEC-2023
+
+                   ***** TOTAL OBSERVATION COUNTS *****
+
+
+                   ***** DAILY OUTPUT STATISTICS *****
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ****************************  PBL PROCESSING SUMMARY ****************************
+
+ NUMBER OF DAYS WITH NO CONVECTIVE CONDITIONS:     26
+
+ NUMBER OF TOTAL CALMS:    977
+ NUMBER OF VARIABLE WINDS:    486
+
+
+
+ NUMBER OF SUBSTITUTIONS (INTERPOLATION) FOR MISSING CLOUD COVER:     78
+
+ NUMBER OF SUBSTITUTIONS (INTERPOLATION) FOR MISSING TEMPERATURE:     30
+
+ NUMBER OF BAD SURFACE RECORDS IN SURFACE FILE:        0
+
+ NUMBER OF BAD PROFILE RECORDS IN SURFACE FILE:        0
+
+
+ ****************************  MESSAGE SUMMARY ****************************
+
+
+
+ ERROR MESSAGES        0 MESSAGES
+
+
+
+ WARNING MESSAGES     1171 MESSAGES
+
+ W30:      100
+ W33:        1
+ W43:        1
+ W54:        1
+ W76:     1068
+
+
+ INFORMATION MESSAGES    17064 MESSAGES
+
+ I01:        1
+ I20:        2
+ I22:        1
+ I23:        1
+ I24:        1
+ I25:        1
+ I26:        1
+ I28:       10
+ I40:        2
+ I41:     2730
+ I43:    12207
+ I46:        1
+ I47:        1
+ I48:        1
+ I49:        1
+ I50:        1
+ I51:        1
+ I52:        1
+ I53:        1
+ I54:        1
+ I55:        1
+ I56:        1
+ I57:        1
+ I70:        1
+ I72:      991
+ I75:        5
+ I77:     1069
+ I78:       26
+ I79:        2
+ I84:        1
+
+
+ QA MESSAGES     1667 MESSAGES
+
+ Q19:        1
+ Q20:        2
+ Q21:      143
+ Q28:        6
+ Q40:      538
+ Q43:      977
+
+
+ AERMET FINISHED SUCCESSFULLY
+
+ END PROCESSING DATE/TIME: NOVEMBER 22, 2026  21:36:57 PM

@@ -1,0 +1,109 @@
+# Getting started
+
+## What is needed
+
+| Item | Why |
+|---|---|
+| Windows | The EPA programs are Windows builds |
+| Python 3.14 | The version the pinned packages in `requirements.txt` were used with. Older versions may need other package versions |
+| About 3 GB of free disk space | Hourly model output for 1,409 receptors and three years |
+| Internet access for `fetch` and `landcover` | Model programs and public data are downloaded, not stored in the repository. `landcover` reads the federal land cover service. The BC station files are province-wide and total about 45 MB |
+| Excel | Only for the `workbook` step, which lets Excel recalculate and save the inventory workbook |
+
+## Run it
+
+Run every command from the repository root. The `python` of the first command must be Python 3.14.
+
+```powershell
+python -m venv .venv
+```
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+```powershell
+.venv\Scripts\python -m plumetrace fetch
+```
+
+```powershell
+.venv\Scripts\python -m plumetrace all
+```
+
+`fetch` downloads AERMOD, AERMET, AERSCREEN with MAKEMET and BPIPPRM from the EPA, the airport's hourly observations and the soundings from NOAA, and the baseline station's files from the BC air data archive. Each model archive is compared with a recorded SHA-256 value. If the EPA has posted a newer version the step stops and says so, because a new version can change the results. To go on with the newer version, replace the recorded value in `config/downloads.toml` and expect the tables to differ.
+
+`all` runs the steps below in order, except the ones marked optional. A single step can be run by its name. `fetch` and the run steps create three folders that are not tracked: `_tools` (programs), `_raw` (downloads) and `_work` (model output). The whole run takes about an hour and a half, plus the downloads.
+
+After `all`, the check step reports every check passing, and `git status` should show no change under `results/`, `figures/` or the pages. The model files kept under `models/` and `met/` carry the date and time of their run, so they do change.
+
+| Step | Module | What it does | Time |
+|---|---|---|---|
+| `fetch` | `fetch` | Downloads the EPA programs and the public data, and checks the program archives against recorded SHA-256 values. Not part of `all`. The BC station files come over `ftp`, which some networks block | minutes |
+| `inventory` | `inventory` | Emission rates, release parameters and annual totals from the evidence register | seconds |
+| `landcover` | `landcover` | Surface characteristics from the land cover raster | under a minute |
+| `met` | `met` | AERMET, and the completeness tables | a few minutes |
+| `bpip` | `bpip` | Building downwash inputs | seconds |
+| `aerscreen` | `aerscreen` | One generator at four loads | a few minutes |
+| `aermod` | `aermod` | The unit-rate run with hourly output at every receptor | about 8 minutes |
+| `baseline` | `background` | Baseline statistics from the station data | seconds |
+| `results` | `post` | Scenarios, NO2 tiers, the ozone table, statistics, result tables | under a minute |
+| `sensitivity` | `sensitivity` | Eight more AERMOD runs and three more AERMET runs on the near receptors. Finished runs are kept and reused | about 30 minutes |
+| `figures` | `plots` | Every figure, from the result tables | under a minute |
+| `tables` | `report` | The tables inside the README and the notes | seconds |
+| `check` | `checks` | Worked cases, hand calculations and four direct AERMOD runs. Finished runs are kept and reused. `check --rerun` repeats them | about 15 minutes the first time |
+| `calpuff` | `calpuff` | Optional. One case in CALPUFF with two downwash treatments, sixteen runs, up to six at a time, and the comparison with AERMOD. Finished runs are kept and reused. The program is obtained separately (see the [CALPUFF note](calpuff.md)) | about 1.5 hours |
+| `workbook` | `workbook` | Optional. Builds the inventory workbook, lets Excel recalculate and save it, and compares its values with the script. Needs Excel | under a minute |
+
+## Where things are
+
+| To see | Open |
+|---|---|
+| The case: sources, scenarios, objectives, stations | `config/site.toml` |
+| Every method choice and model setting, one file per topic | `config/*.toml` |
+| Where each emission value comes from | `inventory/evidence_register.csv` |
+| The choices and their basis in the guideline | `docs/modelling_plan.md` |
+| The AERMOD input | `models/aermod/unit/aermod.inp` |
+| Every result | `results/results_summary.csv` |
+| What passed and what was compared | `results/check_report.csv` |
+
+## Change the case
+
+Edit `config/site.toml` and run the steps that depend on the change. A new stack height, for example, needs `inventory`, `bpip`, `aerscreen`, `aermod`, `results`, `figures` and `tables`, and `workbook` if the workbook is kept current. A new test window or schedule needs only `results`, `figures` and `tables`, because the hourly responses do not change.
+
+Three steps keep finished model runs. After any change to the case, delete the folders `_work/aermod/sens_*` and the sensitivity meteorology `_work/aermet/yvr_alt`, `_work/aermet/yvr_z0` and `_work/aermet/yvr_z1` before running `sensitivity`, delete `_work/calpuff/*` before running `calpuff`, and run `check --rerun`, or their results will describe the old case.
+
+After `calpuff` or `workbook` is run on its own, run `figures`, `tables` and `check` again, so that the pages take up the new tables.
+
+Three modules are not steps. `config` holds the paths and reads the configuration files, `units` holds the constants and conversions, and `__main__` is the command line.
+
+## Configuration
+
+Values that describe the case or a method choice are not written in the code. Fixed parts of the programs' input formats, plotting style and the worked cases of the checks stay in the code. The case is `config/site.toml`. The other files in `config/` hold the choices and settings of one topic each, with a comment on every key and the guideline section or table it comes from.
+
+| File | Holds |
+|---|---|
+| `site.toml` | The site, building, property line, receptors, sources, scenarios, objectives, stations and screening temperatures |
+| `inventory.toml` | Which register rows are read, the certification test-cycle weights, the evidence comparison, the workbook name and tolerances |
+| `downloads.toml` | Program archives with their SHA-256 values, and the addresses of the data archives |
+| `landcover.toml` | The land cover service, the averaging areas and the guideline's tables of roughness, albedo and Bowen ratio |
+| `meteorology.toml` | AERMET options and the completeness rule |
+| `screening.toml` | AERSCREEN options |
+| `aermod.toml` | AERMOD options, the load cases of the unit-rate run and the source identifiers |
+| `no2.toml` | The ARM2 coefficients and bounds, and the ozone-limiting method |
+| `statistics.toml` | The valid-day rule and the rank of the 98th percentile |
+| `baseline.toml` | The baseline year, data capture and the ozone table |
+| `sensitivity.toml` | Each sensitivity case and its parameters |
+| `calpuff.toml` | The CALPUFF grid, runs, comparison rules and control-file options |
+| `checks.toml` | Tolerances and plausibility ranges of the checks |
+| `report.toml` | Which pages carry generated tables |
+| `figures.toml` | Extents, levels and bins of each figure |
+
+Each file is read once per run, and a missing file or key stops the run rather than falling back to a value in the code.
+
+## Reading order
+
+1. The [README](../README.md) for the case and the headline result.
+2. The [modelling plan](modelling_plan.md) for the choices.
+3. The notes on the [inventory](inventory.md), [screening](screening.md), [meteorology](meteorology.md) and [refined modelling](refined_modelling.md).
+4. [QA and limits](qa_and_limits.md) for what was checked and what the package does not show.
+5. The [CALPUFF note](calpuff.md) for the same case in CALPUFF and the next step at a coastal site.

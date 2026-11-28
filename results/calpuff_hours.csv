@@ -1,0 +1,10 @@
+quantity,value
+hours in the three years,26280
+"hours AERMET marks missing, given the meteorology of the last valid hour and left out of every comparison",1046
+"hours whose temperature AERMET substituted in the surface file only, written into the profile file as well (a further such hour is one that AERMET marks missing)",29
+"calm hours, skipped by AERMOD and modelled by CALPUFF",977
+"hours compared, ISC-type downwash",24257
+hours of 2021 completed by the PRIME runs,7683
+"hours compared, PRIME downwash",7096
+compared hours that come one or two hours after a missing hour,1072
+"calm hours among the highest 0.1% of hours (26) by CALPUFF value, ISC-type downwash",0

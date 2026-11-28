@@ -1,0 +1,17 @@
+source,activity,hours_per_unit_per_year,pollutant,t_per_year
+generators (4 units),maintenance tests at full load,12.0,NOx,0.97613
+generators (4 units),emergency operation at full load (assumed hours),24.0,NOx,1.95226
+generators (4 units),maintenance tests at full load,12.0,CO,0.06298
+generators (4 units),emergency operation at full load (assumed hours),24.0,CO,0.12595
+generators (4 units),maintenance tests at full load,12.0,PM,0.0126
+generators (4 units),emergency operation at full load (assumed hours),24.0,PM,0.02519
+generators (4 units),maintenance tests at full load,12.0,HC,0.0126
+generators (4 units),emergency operation at full load (assumed hours),24.0,HC,0.02519
+generators (4 units),maintenance tests at full load,12.0,SO2,0.00073
+generators (4 units),emergency operation at full load (assumed hours),24.0,SO2,0.00146
+boiler,"full firing, bound",8760.0,NOx,3.98766
+boiler,"full firing, bound",8760.0,CO,3.34963
+boiler,"full firing, bound",8760.0,PM,0.30306
+boiler,"full firing, bound",8760.0,SO2,0.02393
+boiler,"full firing, bound",8760.0,VOC,0.21932
+cooling tower,drift,8760.0,PM,0.7884

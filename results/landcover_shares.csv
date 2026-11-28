@@ -1,0 +1,17 @@
+place,land_type,share
+10 km by 10 km around the meteorological station,urban,0.494
+10 km by 10 km around the meteorological station,water,0.374
+10 km by 10 km around the meteorological station,desert shrubland,0.055
+10 km by 10 km around the meteorological station,grassland,0.029
+10 km by 10 km around the meteorological station,coniferous forest,0.025
+10 km by 10 km around the meteorological station,cultivated land,0.021
+10 km by 10 km around the meteorological station,swamp,0.001
+10 km by 10 km around the meteorological station,deciduous forest,0.0
+within 3 km of the notional site,urban,0.599
+within 3 km of the notional site,cultivated land,0.215
+within 3 km of the notional site,desert shrubland,0.065
+within 3 km of the notional site,coniferous forest,0.049
+within 3 km of the notional site,water,0.049
+within 3 km of the notional site,grassland,0.022
+within 3 km of the notional site,deciduous forest,0.001
+within 3 km of the notional site,swamp,0.001

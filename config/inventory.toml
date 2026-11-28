@@ -1,0 +1,56 @@
+# Inventory method choices.
+# Which register rows feed each source, how the data sheet is set beside the
+# certification standard and AP-42, the load behind the annual totals, and the
+# workbook that repeats the inventory with formulas. The case itself (sources,
+# loads, fuel, hours) is in site.toml; the evidence is in
+# inventory/evidence_register.csv.
+
+[register]
+# Source key and pollutant lists in the evidence register. The boiler and the
+# cooling tower are keyed by their ids in site.toml.
+generator_source = "GEN"                                 # register rows of the generator data sheet
+generator_pollutants = ["NOx", "CO", "PM", "HC"]         # brake-specific factors, g/bhp-h; also the row order of the outputs
+boiler_pollutants = ["NOx", "CO", "PM", "SO2", "VOC"]    # AP-42 section 1.4 factors, lb per million scf; also the row order
+
+[annual]
+load_percent = 100        # generator load of the annual totals, %: every test and emergency hour counted at this load
+
+# ISO 8178-4 test cycle D2 (constant-speed engines for generator sets): mode
+# load in percent and its weighting factor. Keep this order: the weighted sums
+# run in it.
+[d2_cycle]
+weights = { "100" = 0.05, "75" = 0.25, "50" = 0.30, "25" = 0.30, "10" = 0.10 }
+missing_mode_from = "lowest"   # a mode the data sheet lacks takes the factors of the lowest listed load, power scaled by load
+
+[evidence]
+# Names of the other two kinds of evidence in the comparison table. The checks
+# find the standard's row by the words "engine standard".
+standard_name = "EPA Tier 2 engine standard"   # register rows *_tier2, Tier 2 above 560 kW, a limit on the D2 cycle average
+ap42_name = "AP-42 section 3.4"                # register rows *_ap42*, large stationary diesel engines
+
+# One table per pollutant compared. "standard" and "ap42" name register
+# parameters. "sheet_adds" lists data-sheet factors added before weighting, so
+# that the weighted value matches what the standard limits.
+[[comparison]]
+pollutant = "NOx"
+sheet_adds = ["HC"]                                       # NOx plus total HC stands in for NMHC plus NOx
+sheet_label = "NOx + total HC"                            # what the weighted data-sheet value is
+standard = "NMHC_NOx_tier2"
+standard_label = "NMHC + NOx"                             # what the standard limits
+ap42 = ["NOx_ap42_uncontrolled", "NOx_ap42_controlled"]
+
+[[comparison]]
+pollutant = "CO"
+standard = "CO_tier2"
+ap42 = ["CO_ap42"]
+
+[[comparison]]
+pollutant = "PM"
+standard = "PM_tier2"
+ap42 = ["PM_ap42"]
+
+[workbook]
+file = "{name}_inventory.xlsx"        # under inventory/; {name} is project.name in site.toml
+title = "{name} emissions inventory"  # first line of the Read me sheet and the file's title property
+rel_tol = 1e-9                        # largest relative difference, saved cell against the script
+annual_abs_tol = 6e-6                 # t/y; the script rounds annual rows to five decimals
