@@ -54,6 +54,20 @@ After `all`, the check step reports every check passing, and `git status` should
 | `calpuff` | `calpuff` | Optional. One case in CALPUFF with two downwash treatments, sixteen runs, up to six at a time, and the comparison with AERMOD. Finished runs are kept and reused. The program is obtained separately (see the [CALPUFF note](calpuff.md)) | about 1.5 hours |
 | `workbook` | `workbook` | Optional. Builds the inventory workbook, lets Excel recalculate and save it, and compares its values with the script. Needs Excel | under a minute |
 
+## Tests
+
+The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics and the command line. They need no model program or download and run in a few seconds.
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+```
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+They complement the `check` step, which runs the models and compares the results with direct runs and hand calculations.
+
 ## Where things are
 
 | To see | Open |

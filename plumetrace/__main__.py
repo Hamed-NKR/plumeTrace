@@ -32,6 +32,8 @@ STEPS = {
 # Steps run by "all", in order.
 ALL = ["inventory", "landcover", "met", "bpip", "aerscreen", "aermod", "baseline", "results", "sensitivity", "figures",
        "tables", "check"]
+# Options a step accepts. "all" accepts the options of the steps it runs.
+OPTIONS = {"check": {"--rerun"}}
 
 
 def run(step: str, args: list[str]) -> None:
@@ -44,15 +46,29 @@ def run(step: str, args: list[str]) -> None:
         target()
 
 
+def usage() -> None:
+    """Print the steps and their options."""
+    print("usage: python -m plumetrace <step> [options]\n")
+    for name, (_, _, text) in STEPS.items():
+        print(f"  {name:<12} {text}")
+    print(f"  {'all':<12} " + ", ".join(ALL))
+    print("\noptions:\n  --rerun      (check, all) repeat the direct AERMOD runs of the checks")
+
+
 def main(argv: list[str]) -> int:
     """Run the step named on the command line, or every step of ``all``. Returns the exit status."""
     if len(argv) < 2 or (argv[1] not in STEPS and argv[1] != "all"):
-        print("usage: python -m plumetrace <step>\n")
-        for name, (_, _, text) in STEPS.items():
-            print(f"  {name:<12} {text}")
-        print(f"  {'all':<12} " + ", ".join(ALL))
+        usage()
         return 2                                        # usage error
-    for step in (ALL if argv[1] == "all" else [argv[1]]):
+    steps = ALL if argv[1] == "all" else [argv[1]]
+    allowed = set().union(*(OPTIONS.get(step, set()) for step in steps))
+    unknown = [arg for arg in argv[2:] if arg not in allowed]
+    if unknown:
+        # A mistyped option must not fall back silently to the default, such as reusing old check runs.
+        print(f"error: {argv[1]} does not take {' '.join(unknown)}\n", file=sys.stderr)
+        usage()
+        return 2
+    for step in steps:
         print(f"--- {step}")
         run(step, argv[2:])
     return 0
