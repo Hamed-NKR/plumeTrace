@@ -1,5 +1,7 @@
 # plumeTrace
 
+[![tests](https://github.com/Hamed-NKR/plumeTrace/actions/workflows/tests.yml/badge.svg)](https://github.com/Hamed-NKR/plumeTrace/actions/workflows/tests.yml)
+
 A worked air quality assessment of a hypothetical standby-generator site, organized the way a British Columbia submission is organized. Each emission rate is traced from its source document to the modelled concentration at the property line.
 
 ![Modelled 1-hour NO2 increment over the 10 km domain](figures/map_no2_test_bound_domain.png)
