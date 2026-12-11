@@ -333,11 +333,18 @@ A row marked reported states a value and is not counted as a check. When the `wo
 
 ## Getting started
 
-[docs/getting_started.md](docs/getting_started.md) lists the prerequisites and the commands. In short:
+[docs/getting_started.md](docs/getting_started.md) lists the prerequisites and the commands. With the environment set up, these commands download the model programs and data and run the main assessment. CALPUFF and the workbook are separate steps.
 
 ```text
-python -m plumetrace fetch
-python -m plumetrace all
+.venv\Scripts\python -m plumetrace fetch
+.venv\Scripts\python -m plumetrace all
+```
+
+The unit tests need no model program or download. They use the packages in `requirements-dev.txt`.
+
+```text
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
 ```
 
 ## Layout
@@ -349,6 +356,7 @@ python -m plumetrace all
 | `met/` | AERMET control file and report, surface characteristics |
 | `models/` | Inputs and key outputs of BPIPPRM, AERSCREEN and AERMOD, and the CALPUFF settings |
 | `plumetrace/` | The code. The steps and their modules are listed in [docs/getting_started.md](docs/getting_started.md) |
+| `tests/` | Unit tests of the conversions, NO2 methods, statistics and command line |
 | `results/` | Result tables |
 | `figures/` | Figures, drawn from the result tables |
 | `docs/` | Modelling plan, method notes, the CALPUFF note, getting started |
