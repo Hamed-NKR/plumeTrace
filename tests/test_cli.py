@@ -28,7 +28,7 @@ def test_unknown_step_is_refused(calls):
 
 
 def test_mistyped_option_is_refused(calls, capsys):
-    # Before the fix, "--rerunn" ran the check and quietly reused the old model runs.
+    # A mistyped option must stop before any step runs.
     assert cli.main(["plumetrace", "check", "--rerunn"]) == 2
     assert calls == []
     assert "--rerunn" in capsys.readouterr().err
