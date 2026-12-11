@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it using the metadata from this file."
+type: software
+title: "plumeTrace"
+abstract: "A worked air quality assessment of a hypothetical standby-generator site, organized the way a British Columbia submission is organized."
+authors:
+  - family-names: "Nikookar"
+    given-names: "Hamed"
+repository-code: "https://github.com/Hamed-NKR/plumeTrace"
