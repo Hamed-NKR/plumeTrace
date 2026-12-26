@@ -5,7 +5,7 @@
 | Item | Why |
 |---|---|
 | Windows | The EPA programs are Windows builds |
-| Python 3.14 | The version the pinned packages in `requirements.txt` were used with. Older versions may need other package versions |
+| Python 3.14 | The version the pinned packages in `requirements.txt` were used with, and the oldest one that `pyproject.toml` accepts |
 | About 3 GB of free disk space | Hourly model output for 1,409 receptors and three years |
 | Internet access for `fetch` and `landcover` | Model programs and public data are downloaded, not stored in the repository. `landcover` reads the federal land cover service. The BC station files are province-wide and total about 45 MB |
 | Excel | Only for the `workbook` step, which lets Excel recalculate and save the inventory workbook |
@@ -59,7 +59,7 @@ After `all`, the check step reports every check passing, and `git status` should
 The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics and the command line. They need no model program or download and run in a few seconds.
 
 ```powershell
-.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt -e ".[gis,plot]"
 ```
 
 ```powershell
@@ -67,6 +67,20 @@ The unit tests in `tests/` cover the unit conversions, the NO2 methods, the stat
 ```
 
 They complement the `check` step, which runs the models and compares the results with direct runs and hand calculations.
+
+The first command also installs the package in editable mode, so that the Python of `.venv` runs `-m plumetrace` from any folder. The files stay in the repository, and only this mode is supported, because the steps read `config/` and write their results beside the package. `gis` adds the reader of the land cover raster and `plot` adds Matplotlib.
+
+Two more commands check the style and the types of the code. Their rules are in `pyproject.toml`.
+
+```powershell
+.venv\Scripts\python -m ruff check .
+```
+
+```powershell
+.venv\Scripts\python -m mypy
+```
+
+GitHub runs the tests and these checks on Windows and Ubuntu, together with `ruff format --check .` for the layout of the files that `pyproject.toml` does not exclude.
 
 ## Where things are
 

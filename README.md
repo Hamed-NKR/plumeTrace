@@ -342,10 +342,10 @@ A row marked reported states a value and is not counted as a check. When the `wo
 .venv\Scripts\python -m plumetrace all
 ```
 
-The unit tests need no model program or download. They use the packages in `requirements-dev.txt`.
+The unit tests need no model program or download. They use the packages in `requirements-dev.txt`, which also holds ruff for the style of the code and mypy for its types.
 
 ```text
-.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt -e ".[gis,plot]"
 .venv\Scripts\python -m pytest
 ```
 
@@ -365,4 +365,4 @@ The unit tests need no model program or download. They use the packages in `requ
 
 ## Sources and licence
 
-The models, data sets and documents used here are listed with their terms in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). None of the programs, raw data files or documents is included in this repository. The `fetch` step downloads them from their publishers, except CALPUFF, which is obtained separately (see the [CALPUFF note](docs/calpuff.md)). The original code and text are released under the [GNU General Public License v3.0](LICENSE).
+The models, data sets and documents used here are listed with their terms in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). None of the programs, raw data files or documents is included in this repository. The `fetch` step downloads them from their publishers, except CALPUFF, which is obtained separately (see the [CALPUFF note](docs/calpuff.md)). The original code and text are released under the [GNU General Public License](LICENSE), version 3 or any later version.

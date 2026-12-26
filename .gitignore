@@ -3,6 +3,7 @@ _tools/
 _raw/
 _work/
 __pycache__/
+*.egg-info/
 *.pyc
 ~$*
 met/aermet/*.sfc

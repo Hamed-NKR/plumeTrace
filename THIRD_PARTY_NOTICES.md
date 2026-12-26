@@ -1,6 +1,6 @@
 # Third-party notices
 
-The licence of this repository (GPL-3.0) covers its original code and text only. The programs, data sets and documents below belong to their publishers and keep their own terms. None of the programs, raw data files or documents is included in the repository. The `fetch` step downloads the programs and the data from their publishers, except CALPUFF, which is obtained separately.
+The licence of this repository (GPL-3.0-or-later) covers its original code and text only. The programs, data sets and documents below belong to their publishers and keep their own terms. None of the programs, raw data files or documents is included in the repository. The `fetch` step downloads the programs and the data from their publishers, except CALPUFF, which is obtained separately.
 
 ## Model programs
 

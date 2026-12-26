@@ -1,0 +1,161 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plumetrace"
+dynamic = ["version"]
+description = "A worked air quality dispersion assessment with AERMOD and CALPUFF"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Hamed Nikookar" }]
+# The same versions are listed in requirements.txt.
+dependencies = [
+    "numpy==2.5.5",
+    "openpyxl==3.1.5",
+    "pandas==3.1.1",
+    "pyarrow==26.0.1",
+]
+
+[project.optional-dependencies]
+# Reading the land cover raster. The sensitivity, calpuff, figures and check steps import that reader too.
+gis = ["pillow==13.0.0"]
+# Drawing the figures.
+plot = ["matplotlib==3.11.2"]
+
+[project.urls]
+Repository = "https://github.com/Hamed-NKR/plumeTrace"
+
+# Only an editable install is supported, because the steps read config/ and write beside the package.
+[tool.setuptools.packages.find]
+include = ["plumetrace*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "plumetrace.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# An unknown marker is an error, including a misspelling of network.
+addopts = ["--strict-markers"]
+markers = ["network: needs a network connection and is left out of CI"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+# The Markdown pages are not Python sources.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "C4", "SIM", "PIE", "PT", "RUF", "NPY"]
+# E501, many formula, table and message lines run past the limit.
+# B905, zip() pairs columns that the calling code builds with equal length, or pairs neighbouring points.
+# PT006, several parameter names share one comma-separated string.
+# RUF005, lists are also joined with +.
+ignore = ["B905", "E501", "PT006", "RUF005"]
+
+# Each entry holds for the named file only. Every other file is held to all selected rules that are not ignored above.
+# RUF046, int() around round() is redundant and marks the value as a count.
+# C401 and C416, a generator passed to set() and a comprehension that copies a sequence.
+# E741, the name l for a load in a comprehension.
+# F841 and B007, one unused local and one unused loop variable.
+# SIM102 and SIM117, nested if and with statements. SIM300, an expression of constants written on the left of ==.
+# RUF007, zip() over a sequence and its own tail. UP033, lru_cache(maxsize=None) in place of cache.
+[tool.ruff.lint.per-file-ignores]
+"plumetrace/aermod.py" = ["RUF046"]
+"plumetrace/calpuff.py" = ["RUF046"]
+"plumetrace/checks.py" = ["C401", "C416", "F841"]
+"plumetrace/config.py" = ["UP033"]
+"plumetrace/fetch.py" = ["SIM102"]
+"plumetrace/met.py" = ["SIM117"]
+"plumetrace/plots.py" = ["B007", "E741", "RUF007"]
+"plumetrace/post.py" = ["C401"]
+"plumetrace/report.py" = ["C416"]
+"plumetrace/workbook.py" = ["E741"]
+"tests/conftest.py" = ["C401"]
+"tests/test_units.py" = ["SIM300"]
+
+[tool.ruff.format]
+# The layout of these files is kept as written. Every other Python file is checked.
+exclude = [
+    "plumetrace/__main__.py",
+    "plumetrace/aermod.py",
+    "plumetrace/aerscreen.py",
+    "plumetrace/background.py",
+    "plumetrace/bpip.py",
+    "plumetrace/calpuff.py",
+    "plumetrace/checks.py",
+    "plumetrace/fetch.py",
+    "plumetrace/inventory.py",
+    "plumetrace/landcover.py",
+    "plumetrace/met.py",
+    "plumetrace/plots.py",
+    "plumetrace/post.py",
+    "plumetrace/report.py",
+    "plumetrace/sensitivity.py",
+    "plumetrace/units.py",
+    "plumetrace/workbook.py",
+    "tests/test_statistics.py",
+    "tests/test_units.py",
+]
+
+[tool.mypy]
+python_version = "3.14"
+files = ["plumetrace"]
+# The bodies of functions without annotations are checked too. Annotations are not required, so a value that
+# arrives through an unannotated parameter is not checked.
+check_untyped_defs = true
+
+# pandas, pyarrow and openpyxl carry no type information here, so their objects are not checked.
+[[tool.mypy.overrides]]
+module = ["openpyxl.*", "pandas.*", "pyarrow.*"]
+ignore_missing_imports = true
+
+# The blocks below turn the listed codes off for the listed modules.
+
+# The run without a building passes None as the downwash mapping. The dates used to match hour flags are
+# None until the first source is read.
+[[tool.mypy.overrides]]
+module = ["plumetrace.aermod"]
+disable_error_code = ["arg-type"]
+
+# The hourly maxima are None until the first generator is processed.
+[[tool.mypy.overrides]]
+module = ["plumetrace.sensitivity"]
+disable_error_code = ["arg-type"]
+
+# Regular expression matches on model output, used without a None test.
+[[tool.mypy.overrides]]
+module = ["plumetrace.aerscreen"]
+disable_error_code = ["union-attr"]
+
+# An empty list without an annotation, sums that start from the integer zero and a mapping with mixed value types.
+[[tool.mypy.overrides]]
+module = ["plumetrace.calpuff"]
+disable_error_code = ["arg-type", "index", "operator", "var-annotated"]
+
+# A dictionary holds both lists and arrays, and the hourly maxima are None until the first generator is processed.
+[[tool.mypy.overrides]]
+module = ["plumetrace.post"]
+disable_error_code = ["assignment", "operator", "return-value"]
+
+# A stand-in clock in the worked cases, and one name reused for an array and a number.
+[[tool.mypy.overrides]]
+module = ["plumetrace.checks"]
+disable_error_code = ["arg-type", "assignment"]
+
+# TIFF tags that the Pillow base image class does not declare, and dict.get passed as the key to max.
+[[tool.mypy.overrides]]
+module = ["plumetrace.landcover"]
+disable_error_code = ["arg-type", "attr-defined"]
+
+# Coordinates unpacked from config lists, and a match on a config string used without a None test.
+[[tool.mypy.overrides]]
+module = ["plumetrace.plots"]
+disable_error_code = ["call-arg", "union-attr"]
+
+# One name reused for a list and a dictionary, and integer column widths passed where list[float] is annotated.
+[[tool.mypy.overrides]]
+module = ["plumetrace.workbook"]
+disable_error_code = ["arg-type", "assignment", "attr-defined"]
