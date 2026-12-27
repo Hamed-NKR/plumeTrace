@@ -14,19 +14,23 @@ Reads the unit, building, property line and screening meteorology from
 ``config/screening.toml``, the release parameters from the inventory and the
 surface table ``met/surface_characteristics.csv``. Runs in
 ``_work/aerscreen/<case>``, keeps the output, restart file and answers in
-``models/aerscreen/<case>`` and writes ``results/screening_by_load.csv``.
+``models/aerscreen/<case>`` and writes ``results/screening_by_load.csv``. A
+finished run with the same answers, programs and code is used again (see
+``runs``).
 """
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 import re
 import shutil
-import subprocess
 
-from . import config, inventory
+from . import config, inventory, runs
 
+LOG = logging.getLogger(__name__)
+CODE = runs.code_version(__file__)
 _SETTINGS = config.load("screening")
 
 
@@ -90,7 +94,7 @@ def answers(title: str, rate: float, case: dict, xy: list[float], screening: dic
     """
     site = config.site()
     if site["site"]["terrain"] != "flat":
-        raise ValueError("the AERSCREEN answers are written for flat terrain; terrain heights need their own prompts")
+        raise ValueError("the AERSCREEN answers are written for flat terrain. Terrain heights need their own prompts")
     # Other answers to these prompts open further prompts (in-stack ratio and ozone for NO2 options,
     # population for urban, seasonal tables for other surface options), which are not written here.
     supported = {("source", "rural_urban"): "R", ("source", "no2_option"): "1", ("building", "downwash"): "Y",
@@ -99,7 +103,7 @@ def answers(title: str, rate: float, case: dict, xy: list[float], screening: dic
         if _SETTINGS[table][key] != answer:
             raise ValueError(f"screening.toml [{table}] {key} = {_SETTINGS[table][key]!r}: only {answer!r} is written out here")
     if site["receptors"]["flagpole_m"] != 0.0:
-        raise ValueError("the AERSCREEN and AERMOD inputs here use ground-level receptors; receptors.flagpole_m must be 0")
+        raise ValueError("the AERSCREEN and AERMOD inputs here use ground-level receptors, so receptors.flagpole_m must be 0")
     geo = building_geometry(xy)
     surf = surface_values()
     digits = _SETTINGS["meteorology"]["surface_digits"]
@@ -123,7 +127,7 @@ def answers(title: str, rate: float, case: dict, xy: list[float], screening: dic
         # Receptors: no terrain heights (flat site), probe distance (m), no
         # discrete receptors, no flagpole receptors, source elevation left at
         # the default of 0 m.
-        "N", f"{max(half for half, _ in site['receptors']['grids']):.0f}", "N", "N", "",
+        "N", f"{_probe_distance()}", "N", "N", "",
         # MAKEMET: temperature range (K), lowest wind speed (m/s), anemometer
         # height (m), then the surface option and its three values.
         f"{screening['min_temperature_k']:.2f}", f"{screening['max_temperature_k']:.2f}",
@@ -169,28 +173,55 @@ def parse(text: str) -> dict:
     return out
 
 
+def _probe_distance() -> int:
+    """The longest distance screened, in whole m as AERSCREEN is given it: the half-width of the outermost receptor grid."""
+    return round(max(half for half, _ in config.site()["receptors"]["grids"]))
+
+
+def _check_output(work) -> runs.Facts:
+    """Stop unless AERSCREEN reported success and its table of maxima reaches the longest distance."""
+    runs.check_success(work, "aerscreen", console="transcript.txt")
+    text = (work / "AERSCREEN.OUT").read_text(encoding="ascii", errors="replace")
+    table = text.partition("AERSCREEN AUTOMATED DISTANCES")[2].partition("MAXIMUM IMPACT SUMMARY")[0]
+    # Distance and concentration, two pairs to a line, with concentrations such as 1354. or 0.2700E+05.
+    pairs = re.findall(r"(\d+\.\d\d)\s+(\d[\d.]*(?:E[+-]?\d+)?)", table)
+    if not pairs or max(float(d) for d, _ in pairs) < _probe_distance():
+        raise runs.RunError(f"the distances in {work / 'AERSCREEN.OUT'} do not reach {_probe_distance()} m")
+    # The last line gives the distance and direction of the value at the ambient boundary.
+    if not re.search(r"AMBIENT BOUNDARY.*directed toward\s+\d+ degrees\s*$", text, re.DOTALL):
+        raise runs.RunError(f"{work / 'AERSCREEN.OUT'} is cut short")
+    kept = work / "aerscreen.inp"
+    if not kept.is_file() or not kept.stat().st_size:
+        raise runs.RunError(f"AERSCREEN left no {kept.name} in {work}")
+    try:
+        parse(text)
+    except AttributeError:                                       # a table that the reader could not find
+        raise runs.RunError(f"{work / 'AERSCREEN.OUT'} lacks part of its summary") from None
+    return {"outcome": "completed", "distances": len(pairs)}
+
+
 def run_case(tag: str, title: str, rate: float, case: dict, xy: list[float]) -> dict:
-    """Run AERSCREEN once in its own folder and return the parsed result."""
+    """Run AERSCREEN once in its own folder, or use its finished run, and return the parsed result."""
     screening = config.site()["screening"]
     work = config.WORK / "aerscreen" / tag
-    if work.exists():
-        shutil.rmtree(work)
-    work.mkdir(parents=True)
     # AERSCREEN calls MAKEMET, BPIPPRM and AERMOD itself, so each run folder
     # holds its own copy of the four programs.
-    for name, source in [("aerscreen.exe", config.TOOLS / "aerscreen" / "AERSCREEN.exe"),
-                         ("makemet.exe", config.TOOLS / "aerscreen" / "MAKEMET.exe"),
-                         ("aermod.exe", config.TOOLS / "aermod" / "aermod.exe"),
-                         ("bpipprm.exe", config.TOOLS / "bpip" / "Bpipprm.exe")]:
-        shutil.copyfile(source, work / name)
-    env = dict(os.environ)
-    env["PATH"] = str(work) + os.pathsep + env.get("PATH", "")   # AERSCREEN starts its helpers by name
-    env.pop("NoDefaultCurrentDirectoryInExePath", None)          # lets Windows find them in the run folder
-    text = answers(title, rate, case, xy, screening)
-    (work / "answers.txt").write_text(text, encoding="ascii")
-    with (work / "answers.txt").open("rb") as stdin, (work / "transcript.txt").open("wb") as stdout:
-        subprocess.run([str(work / "aerscreen.exe")], cwd=work, stdin=stdin, stdout=stdout,
-                       stderr=subprocess.STDOUT, env=env, check=True, timeout=_SETTINGS["run"]["timeout_s"])
+    programs = {"aerscreen.exe": config.TOOLS / "aerscreen" / "AERSCREEN.exe",
+                "makemet.exe": config.TOOLS / "aerscreen" / "MAKEMET.exe",
+                "aermod.exe": config.TOOLS / "aermod" / "aermod.exe",
+                "bpipprm.exe": config.TOOLS / "bpip" / "Bpipprm.exe"}
+    with runs.open_run(work, programs=list(programs.values()), code=CODE, verify=_check_output) as r:
+        (r.folder / "answers.txt").write_text(answers(title, rate, case, xy, screening), encoding="ascii")
+        if not r.reuse():
+            for name, source in programs.items():
+                shutil.copyfile(source, r.folder / name)
+            env = dict(os.environ)
+            env["PATH"] = str(r.folder) + os.pathsep + env.get("PATH", "")   # AERSCREEN starts its helpers by name
+            env.pop("NoDefaultCurrentDirectoryInExePath", None)          # lets Windows find them in the run folder
+            r.launch([r.folder / "aerscreen.exe"], _SETTINGS["run"]["timeout_s"], console="transcript.txt",
+                     answers="answers.txt", env=env)
+            if r.wait():
+                raise runs.RunError(f"AERSCREEN ended with exit code {r.exit_code}. See transcript.txt")
     result = parse((work / "AERSCREEN.OUT").read_text(encoding="ascii", errors="replace"))
     keep = config.MODELS / "aerscreen" / tag
     keep.mkdir(parents=True, exist_ok=True)
@@ -223,9 +254,9 @@ def build() -> list[dict]:
             "wind_speed_m_s": result["wind_speed_m_s"], "monin_obukhov_m": result["monin_obukhov_m"],
             "mixing_height_m": result["mixing_height_m"], "ambient_k": result["ambient_k"],
         })
-        print(f"aerscreen: {load:>3}% load, {pollutant} {rate:.3f} g/s -> maximum 1-hour {result['max_1h']:.0f} ug/m3 "
-              f"at {result['distance_m']:.0f} m (wind {result['wind_speed_m_s']} m/s, L {result['monin_obukhov_m']} m)")
+        LOG.info("aerscreen: %3d%% load, %s %.3f g/s -> maximum 1-hour %.0f ug/m3 at %.0f m (wind %s m/s, L %s m)",
+                 load, pollutant, rate, result["max_1h"], result["distance_m"], result["wind_speed_m_s"], result["monin_obukhov_m"])
     config.write_csv(config.RESULTS / "screening_by_load.csv", rows)
     governing = max(rows, key=lambda r: r[f"max_1h_{key}_ug_m3"])
-    print(f"aerscreen: governing load {governing['load_percent']}%")
+    LOG.info("aerscreen: governing load %s%%", governing["load_percent"])
     return rows

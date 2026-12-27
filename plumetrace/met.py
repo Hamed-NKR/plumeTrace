@@ -15,17 +15,22 @@ from ``config/meteorology.toml``, the raw archives from ``_raw/noaa`` and the
 sector table ``met/surface_characteristics.csv`` written by the land cover
 step. Writes the AERMET run to ``_work/aermet/<tag>``, keeps its control file
 and report in ``met/aermet``, and writes ``results/met_completeness_monthly.csv``
-and ``results/met_summary.csv``.
+and ``results/met_summary.csv``. A finished run with the same inputs, program
+and code is used again (see ``runs``).
 """
 
 from __future__ import annotations
 
+import calendar
+import datetime as dt
 import gzip
-import subprocess
+import logging
 import zipfile
 
-from . import config, units
+from . import config, runs, units
 
+LOG = logging.getLogger(__name__)
+CODE = runs.code_version(__file__)
 _SETTINGS = config.load("meteorology")
 
 # NOAA archive addresses (config/downloads.toml), filled in by the fetch step
@@ -39,6 +44,12 @@ TAG = _SETTINGS["run"]["tag"]    # file stem of the base run
 def work_dir(tag: str = "base"):
     """The work folder of one AERMET run."""
     return config.WORK / "aermet" / tag
+
+
+def finished_dir(tag: str):
+    """The work folder of one AERMET run, for the steps that read it. Stops when the output in it is not whole."""
+    runs.require(work_dir(tag), lambda folder: _check_output(folder, tag))
+    return work_dir(tag)
 
 
 def _require_west_of_greenwich() -> None:
@@ -90,7 +101,7 @@ def prepare_upper_air(path, igra_id: str) -> int:
         with archive.open(archive.namelist()[0]) as handle:
             for raw in handle:
                 line = raw.decode("ascii", errors="replace")
-                # A header line starts with "#" and opens one sounding; its level
+                # A header line starts with "#" and opens one sounding. Its level
                 # lines follow until the next header. Year and month sit in
                 # columns 14 to 17 and 19 to 20 of the header.
                 if line.startswith("#"):
@@ -173,30 +184,62 @@ def control_file(tag: str, upper_air: dict, roughness: float | None = None) -> s
     return "\n".join(lines) + "\n"
 
 
+def _hours_expected() -> int:
+    """Hours in the model years."""
+    return sum(366 if calendar.isleap(y) else 365 for y in config.site()["meteorology"]["years"]) * 24
+
+
+def _check_output(work, tag: str) -> runs.Facts:
+    """Stop unless AERMET reported success and wrote every hour of the model years, in order, to both files."""
+    runs.check_success(work, "aermet", tag)
+    hours = _hours_expected()
+    first = dt.date(min(config.site()["meteorology"]["years"]), 1, 1)
+    # Each record begins with year, month, day and hour. The surface file has a header line, and the day of the year before the hour.
+    for suffix, header in [("sfc", 1), ("pfl", 0)]:
+        path = work / f"{tag}.{suffix}"
+        fields = [line.split() for line in path.read_text(encoding="ascii", errors="replace").splitlines()[header:]]
+        if {len(f) for f in fields} != {len(SFC_COLUMNS) if suffix == "sfc" else PFL_COLUMNS}:
+            raise runs.RunError(f"{path} has no records, or records that are cut short")
+        found = [(f[0], *(int(value) for value in f[1:4 + header])) for f in fields]
+        if len(found) != hours:
+            raise runs.RunError(f"{path} holds {len(found)} hours, not {hours}")
+        for k, (year, *rest) in enumerate(found):
+            date = first + dt.timedelta(days=k // 24)
+            due = [date.month, date.day, *([date.timetuple().tm_yday] if header else []), k % 24 + 1]
+            if year != f"{date.year:04d}" or rest != due:
+                raise runs.RunError(f"{path}: record {k + 1} begins with {year} {rest}, not {date.year} {due}")
+    messages = work / f"{tag}.msg"
+    if not messages.is_file() or not messages.stat().st_size:
+        raise runs.RunError(f"AERMET left no {messages.name} in {work}")
+    return {"outcome": "completed", "hours": hours}
+
+
 def run(tag: str | None = None, alternate_upper_air: bool = False, roughness: float | None = None) -> None:
     """Prepare the inputs and run AERMET in ``_work/aermet/<tag>``.
 
     ``tag`` defaults to the base run's tag. ``alternate_upper_air`` uses the
     second sounding station of the case, and ``roughness`` one roughness length
-    (m) for every sector and season. Both exist for the sensitivity runs.
+    (m) for every sector and season. Both exist for the sensitivity runs. A
+    finished run that matches is used again. Delete its folder to repeat it.
     """
     tag = tag or TAG
     met = config.site()["meteorology"]
     work = work_dir(tag)
-    work.mkdir(parents=True, exist_ok=True)
     prefix = "upper_air_alternate" if alternate_upper_air else "upper_air"
     ua = {"igra": met[f"{prefix}_igra_id"], "id": met[f"{prefix}_id"], "lat": met[f"{prefix}_latitude"],
           "lon": met[f"{prefix}_longitude"], "elev": met[f"{prefix}_elevation_m"]}
-    n_surface = prepare_surface(work / "surface.isd")
-    n_soundings = prepare_upper_air(work / "upper_air.igra", ua["igra"])
-    (work / f"{tag}.inp").write_text(control_file(tag, ua, roughness), encoding="ascii", newline="\r\n")
     exe = config.TOOLS / "aermet" / "aermet.exe"
-    with (work / "run.log").open("w") as log:
-        subprocess.run([str(exe), f"{tag}.inp"], cwd=work, stdout=log, stderr=subprocess.STDOUT, check=False)
-    print(f"aermet: {n_surface} surface records and {n_soundings} soundings prepared in {work}")
-    # AERMET closes its screen log with the run status; the last lines are enough.
-    tail = (work / "run.log").read_text(errors="replace").strip().splitlines()[-3:]
-    print("aermet: " + " | ".join(t.strip() for t in tail))
+    with runs.open_run(work, programs=[exe], code=CODE, verify=lambda folder: _check_output(folder, tag)) as r:
+        n_surface = prepare_surface(r.folder / "surface.isd")
+        n_soundings = prepare_upper_air(r.folder / "upper_air.igra", ua["igra"])
+        (r.folder / f"{tag}.inp").write_text(control_file(tag, ua, roughness), encoding="ascii", newline="\r\n")
+        LOG.info("aermet: %d surface records and %d soundings prepared for %s", n_surface, n_soundings, work)
+        if not r.reuse():
+            r.launch([exe, f"{tag}.inp"], config.load("runs")["limits_s"]["aermet"])
+            r.wait()                                  # success is read from the report, as for AERMOD
+    # AERMET closes its screen log with the run status, so the last lines are enough.
+    tail = (work / "run.log").read_text(encoding="ascii", errors="replace").strip().splitlines()[-3:]
+    LOG.info("aermet: %s", " | ".join(t.strip() for t in tail))
 
 
 def build() -> None:
@@ -212,6 +255,8 @@ def build() -> None:
 
 # ------------------------------------------------------------------------- QA
 
+# Fields of a record of the AERMET profile file: date and hour (4), height, top flag, wind (2), temperature and two sigmas.
+PFL_COLUMNS = 11
 # Columns of the AERMET surface file, in file order.
 SFC_COLUMNS = ["year", "month", "day", "jday", "hour", "heat_flux", "ustar", "wstar", "vptg", "zic", "zim",
                "monin_obukhov", "z0", "bowen", "albedo", "wind_speed", "wind_direction", "zref", "temperature",
@@ -259,18 +304,17 @@ def qa(tag: str | None = None) -> dict:
 
     Writes the monthly and summary tables and returns the summary as a dictionary.
     """
-    import calendar
     tag = tag or TAG
-    met = config.site()["meteorology"]
     rules = _SETTINGS["completeness"]
     threshold = rules["threshold_pct"]
     long_calm = rules["long_calm_run_h"]
-    frame = read_sfc(work_dir(tag) / f"{tag}.sfc")
-    expected = sum(366 if calendar.isleap(y) else 365 for y in met["years"]) * 24
+    work = finished_dir(tag)
+    frame = read_sfc(work / f"{tag}.sfc")
+    expected = _hours_expected()
 
     # Days for which AERMET found no morning sounding, and so computed no convective parameters.
     no_sounding: dict[tuple[int, int], int] = {}
-    for line in (work_dir(tag) / f"{tag}.msg").read_text(encoding="ascii", errors="replace").splitlines():
+    for line in (work / f"{tag}.msg").read_text(encoding="ascii", errors="replace").splitlines():
         if "NO SOUNDING AVAILABLE FOR DATE" in line:
             date = line.split("FOR DATE")[1].split()[0]     # YYYYMMDD
             key = (int(date[:4]), int(date[4:6]))
@@ -322,13 +366,13 @@ def qa(tag: str | None = None) -> dict:
     config.write_csv(config.RESULTS / "met_summary.csv", [{"quantity": k, "value": v} for k, v in summary.items()])
 
     for year, group in frame.groupby("year"):
-        print(f"met qa: {int(year)}: {len(group)} hours, calm {group['calm'].mean():.1%}, missing {group['missing'].mean():.1%}, "
-              f"valid {group['valid'].mean():.1%}")
-    print(f"met qa: lowest monthly completeness of any variable {summary['lowest_monthly_completeness_pct']}%, "
-          f"months below {threshold:g}%: {summary[f'months_below_{threshold:g}pct_any_variable']}")
-    print(f"met qa: longest calm run {summary['longest_calm_run_h']} h, longest missing run {summary['longest_missing_run_h']} h")
+        LOG.info("met qa: %d: %d hours, calm %s, missing %s, valid %s", int(year), len(group),
+                 *(f"{group[flag].mean():.1%}" for flag in ("calm", "missing", "valid")))
+    LOG.info("met qa: lowest monthly completeness of any variable %s%%, months below %g%%: %s",
+             summary["lowest_monthly_completeness_pct"], threshold, summary[f"months_below_{threshold:g}pct_any_variable"])
+    LOG.info("met qa: longest calm run %s h, longest missing run %s h", summary["longest_calm_run_h"], summary["longest_missing_run_h"])
     for item in below[:12]:
-        print(f"met qa: below {threshold:g}%: {item}")
+        LOG.info("met qa: below %g%%: %s", threshold, item)
     return summary
 
 

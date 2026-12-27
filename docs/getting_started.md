@@ -6,7 +6,7 @@
 |---|---|
 | Windows | The EPA programs are Windows builds |
 | Python 3.14 | The version the pinned packages in `requirements.txt` were used with, and the oldest one that `pyproject.toml` accepts |
-| About 3 GB of free disk space | Hourly model output for 1,409 receptors and three years |
+| About 8 GB of free disk space | The hourly model output of all runs takes about 5.5 GB, and each AERMOD run needs more until its output is converted |
 | Internet access for `fetch` and `landcover` | Model programs and public data are downloaded, not stored in the repository. `landcover` reads the federal land cover service. The BC station files are province-wide and total about 45 MB |
 | Excel | Only for the `workbook` step, which lets Excel recalculate and save the inventory workbook |
 
@@ -34,7 +34,7 @@ python -m venv .venv
 
 `all` runs the steps below in order, except the ones marked optional or not part of `all`. A single step can be run by its name. `fetch` and the run steps create three folders that are not tracked: `_tools` (programs), `_raw` (downloads) and `_work` (model output). The whole run takes about an hour and a half, plus the downloads.
 
-`all` ends with `check-report`, which should report every check passing, and `git status` should show no change under `results/`, `figures/` or the pages. The model files kept under `models/` and `met/` carry the date and time of their run, so they do change.
+`all` ends with `check-report`, which should report every check passing, and `git status` should show no change under `results/`, `figures/` or the pages. The model files kept under `models/` and `met/` carry the date and time of their run, so they change when that run is made again.
 
 | Step | Module | What it does | Time |
 |---|---|---|---|
@@ -44,13 +44,13 @@ python -m venv .venv
 | `met` | `met` | AERMET, and the completeness tables | a few minutes |
 | `bpip` | `bpip` | Building downwash inputs | seconds |
 | `aerscreen` | `aerscreen` | One generator at four loads | a few minutes |
-| `aermod` | `aermod` | The unit-rate run with hourly output at every receptor | about 8 minutes |
+| `aermod` | `aermod` | The unit-rate run with hourly output at every receptor | about 15 minutes |
 | `baseline` | `background` | Baseline statistics from the station data | seconds |
 | `results` | `post` | Scenarios, NO2 tiers, the ozone table, statistics, result tables | under a minute |
-| `sensitivity` | `sensitivity` | Eight more AERMOD runs and three more AERMET runs on the near receptors. Finished runs are kept and reused | about 30 minutes |
+| `sensitivity` | `sensitivity` | Eight more AERMOD runs and three more AERMET runs on the near receptors. Finished runs are kept and reused | about an hour |
 | `figures` | `plots` | Every figure, from the result tables | under a minute |
 | `tables` | `report` | The tables inside the README and the notes | seconds |
-| `check-runs` | `checks` | The four direct AERMOD runs that the checks compare with. A run whose output is there is kept. `check-runs --rerun` repeats all four, which is needed after an interrupted run | about 15 minutes the first time |
+| `check-runs` | `checks` | The four direct AERMOD runs that the checks compare with. A finished run of the same case is kept, and `check-runs --rerun` repeats all four | about 15 minutes the first time |
 | `check-report` | `checks` | Every check, from the worked cases to the direct runs. Saves the results of the checks and rebuilds the tables of the pages from them | under a minute |
 | `validate` | `checks` | Not part of `all`. The same checks on the existing output. It starts no model and changes no output | under a minute |
 | `compare` | `reference` | Not part of `all`. The files in `results/`, `figures/` and `models/` against the reference values in `reference/` | seconds |
@@ -74,7 +74,7 @@ python -m venv .venv
 .venv\Scripts\python -m plumetrace check-report
 ```
 
-`validate` and `check-report` need the model output, the station data and the result files of the steps before them, but not the figures. The base case of the sensitivity runs is compared with the full run when `results/sensitivity.csv` exists. Both stop with a message when a direct run is missing. Both end with exit status 1 if a check fails. An unknown step or option ends with exit status 2 before any step runs. [QA and limits](qa_and_limits.md) lists which step holds each check.
+`validate` and `check-report` need the model output, the station data and the result files of the steps before them, but not the figures. The base case of the sensitivity runs is compared with the full run when `results/sensitivity.csv` exists. Both stop with a message when a direct run is missing or damaged. Both end with exit status 1 if a check fails. An unknown step or option ends with exit status 2 before any step runs. [QA and limits](qa_and_limits.md) lists which step holds each check.
 
 ## Compare with the reference values
 
@@ -100,7 +100,7 @@ The reason, the differences and the replaced tables are kept in `reference/histo
 
 ## Tests
 
-The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics, the reference values, the check steps and the command line. They need no model program or download and run in a few seconds.
+The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics, the reference values, the records of the model runs, the check steps and the command line. They need no model program or download and take a minute or two.
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-dev.txt -e ".[gis,plot]"
@@ -142,11 +142,15 @@ GitHub runs the tests and these checks on Windows and Ubuntu, together with `ruf
 
 Edit `config/site.toml` and run the steps that depend on the change. A new stack height, for example, needs `inventory`, `bpip`, `aerscreen`, `aermod`, `results`, `sensitivity`, `figures` and `tables`, and `workbook` if the workbook is kept current. A new test window or schedule needs only `results`, `sensitivity`, `figures` and `tables` before the checks, because the hourly responses do not change.
 
-Three steps keep finished model runs, `sensitivity`, `calpuff` and `check-runs`. After any change to the case, delete the folders `_work/aermod/sens_*` and the sensitivity meteorology `_work/aermet/yvr_alt`, `_work/aermet/yvr_z0` and `_work/aermet/yvr_z1` before running `sensitivity`, delete `_work/calpuff/*` before running `calpuff`, and run `check-runs --rerun` and then `check-report`, or their results will describe the old case.
+A step that runs a model keeps its finished runs. It uses a run again when the inputs, the program, the code and the output files are unchanged, and repeats it otherwise, so no folder has to be deleted after a change to the case. After every change `check-runs` and then `check-report` come last, because the direct runs belong to the case too. The comparison with CALPUFF needs `calpuff` before `figures`. `run.json` in the folder of a run is its completion record, with the SHA-256 values of the inputs, the program and the output. It is written only after the output has been checked.
+
+The files of a failed run stay in a folder whose name ends with `.failed` until the run is made again, and no step reads them. A run that was cut off can leave a folder that ends with `.staging`, which the next run clears. Output without a record is read, with a warning, if it passes the same checks. The step that makes such a run moves the old folder to `_work/unrecorded` and runs the model again. A folder with a file that was changed or added by hand is moved there as well. The folders there take the room of their output until they are deleted by hand.
+
+Run one step at a time. Two programs cannot write the same run at once, but nothing keeps a step from reading a run that another step is replacing.
 
 After `calpuff` or `workbook` is run on its own, run `figures`, `tables` and `check-report` again, so that the pages take up the new tables.
 
-Three modules are not steps. `config` holds the paths and reads the configuration files, `units` holds the constants and conversions, and `__main__` is the command line.
+Four modules are not steps. `config` holds the paths and reads the configuration files, `units` holds the constants and conversions, `runs` starts the model programs and keeps their completion records, and `__main__` is the command line.
 
 ## Configuration
 
@@ -164,6 +168,7 @@ Values that describe the case or a method choice are not written in the code. Fi
 | `no2.toml` | The ARM2 coefficients and bounds, and the ozone-limiting method |
 | `statistics.toml` | The valid-day rule and the rank of the 98th percentile |
 | `baseline.toml` | The baseline year, data capture and the ozone table |
+| `runs.toml` | Time limits of the model programs except AERSCREEN, whose limit is in `screening.toml`, and how a finished or failed run is recognized |
 | `sensitivity.toml` | Each sensitivity case and its parameters |
 | `calpuff.toml` | The CALPUFF grid, runs, comparison rules and control-file options |
 | `checks.toml` | Tolerances and plausibility ranges of the checks |

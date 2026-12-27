@@ -15,21 +15,27 @@ Reads the case from ``config/site.toml``, the model settings from
 ``config/aermod.toml``, the release parameters from the inventory, the
 downwash inputs from BPIPPRM and the AERMET files of the meteorology step.
 Writes each run under ``_work/aermod/<tag>`` (input, listing, one array of
-hourly responses per source, the receptor list and the calm and missing
-hours), and for the base run also ``models/aermod/unit`` and
-``results/receptors.csv``.
+hourly responses per source, the receptor list, the calm and missing hours and
+the completion record), and for the base run also ``models/aermod/unit`` and
+``results/receptors.csv``. A finished run with the same inputs, program and
+code is used again (see ``runs``).
 """
 
 from __future__ import annotations
 
+import logging
+import re
 import shutil
 import struct
-import subprocess
+from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 
-from . import bpip, config, inventory
+from . import bpip, config, inventory, met, runs
 
+LOG = logging.getLogger(__name__)
+CODE = runs.code_version(__file__, config.__file__)           # the code that turns the program's output into the stored files
 SETTINGS = config.load("aermod")
 REFINED_LOADS = SETTINGS["loads"]["refined_percent"]          # %, load cases carried by the unit run
 UNIT_POLLUTANT = SETTINGS["run"]["unit_pollutant"]
@@ -56,7 +62,7 @@ def _inside(x: float, y: float, corners: list[list[float]]) -> bool:
     for i in range(n):
         x1, y1 = corners[i]
         x2, y2 = corners[(i + 1) % n]
-        # Count crossings of a ray from the point towards +x; an odd count is inside.
+        # Count crossings of a ray from the point towards +x. An odd count is inside.
         if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
             inside = not inside
     return inside
@@ -141,7 +147,7 @@ def unit_sources(stack_height: float | None = None, loads: list[int] | tuple[int
                         "diameter": case["diameter_m"]})
     b = inventory.boiler_case()
     boiler_id = site["boiler"]["id"]
-    # The boiler has one firing case; its "load" of 100 marks full firing.
+    # The boiler has one firing case. Its "load" of 100 marks full firing.
     out.append({"id": boiler_id, "stack": boiler_id, "unit": boiler_id, "load": 100, "xy": site["boiler"]["xy_m"],
                 "height": b["height_m"], "temperature": b["temperature_k"], "velocity": b["velocity_m_per_s"],
                 "diameter": b["diameter_m"]})
@@ -170,12 +176,12 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
     applies in stable hours.
     """
     site = config.site()
-    met = site["meteorology"]
+    weather = site["meteorology"]
     run = SETTINGS["run"]
     elevation = SETTINGS["elevations"]["datum_elevation_m"]
     hill = SETTINGS["elevations"]["hill_height_m"]
     if config.site()["receptors"]["flagpole_m"] != 0.0:          # DISCCART lines here carry no flagpole height
-        raise ValueError("the AERMOD input here uses ground-level receptors; receptors.flagpole_m must be 0")
+        raise ValueError("the AERMOD input here uses ground-level receptors, so receptors.flagpole_m must be 0")
 
     # Control pathway: titles, options, averaging period and pollutant.
     lines = [
@@ -220,16 +226,16 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
 
     # Receptor pathway: x, y, ground elevation and hill height scale, in metres.
     for r in (receptor_rows or receptors()):
-        lines.append(f"   DISCCART  {r['x']:10.2f} {r['y']:10.2f} {elevation:.1f} {hill:.1f}")   # x, y, elevation, hill height; no flagpole field
+        lines.append(f"   DISCCART  {r['x']:10.2f} {r['y']:10.2f} {elevation:.1f} {hill:.1f}")   # x, y, elevation, hill height, and no flagpole field
     # Meteorology pathway. SURFDATA carries the WBAN half of the USAF-WBAN
     # identifier, UAIRDATA the WMO number of the sounding station, both with the
-    # first year; PROFBASE is the elevation of the surface station.
+    # first year. PROFBASE is the elevation of the surface station.
     lines += ["RE FINISHED", "", "ME STARTING",
               f"   SURFFILE  {met_tag}.sfc",
               f"   PROFFILE  {met_tag}.pfl",
-              f"   SURFDATA  {met['surface_usaf_wban'].split('-')[1]} {min(met['years'])}",
-              f"   UAIRDATA  {int(upper_air_id or met['upper_air_id'])} {min(met['years'])}",
-              f"   PROFBASE  {met['surface_elevation_m']:.1f} METERS",
+              f"   SURFDATA  {weather['surface_usaf_wban'].split('-')[1]} {min(weather['years'])}",
+              f"   UAIRDATA  {int(upper_air_id or weather['upper_air_id'])} {min(weather['years'])}",
+              f"   PROFBASE  {weather['surface_elevation_m']:.1f} METERS",
               "ME FINISHED", "", "OU STARTING"]
 
     # Output pathway: the highest value table by default, one unformatted
@@ -241,23 +247,106 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
     path.write_text("\n".join(lines), encoding="ascii", newline="\r\n")
 
 
-def run(work, name: str = "aermod") -> str:
-    """Run AERMOD in a folder and stop if it did not finish; returns a status line."""
-    exe = config.TOOLS / "aermod" / "aermod.exe"
-    with (work / "run.log").open("w") as log:
-        subprocess.run([str(exe), f"{name}.inp", f"{name}.out"], cwd=work, stdout=log, stderr=subprocess.STDOUT, check=False)
-    # AERMOD's exit code is not a reliable sign of success; its listing is.
-    text = (work / f"{name}.out").read_text(encoding="ascii", errors="replace")
-    if "AERMOD Finishes Successfully" not in text:
-        raise RuntimeError(f"AERMOD did not finish successfully in {work}")
+def _program():
+    """The AERMOD program file."""
+    return config.TOOLS / "aermod" / "aermod.exe"
+
+
+def _execute(model_run: runs.Run) -> None:
+    """Start AERMOD in the folder of a run and wait for it to end."""
+    model_run.launch([_program(), "aermod.inp", "aermod.out"], config.load("runs")["limits_s"]["aermod"])
+    model_run.wait()                                  # the listing shows success, and the exit code does not
+
+
+def _met_dates(path) -> np.ndarray:
+    """The hours of an AERMET surface file, as AERMOD writes them (YYMMDDHH)."""
+    with path.open(encoding="ascii", errors="replace") as handle:
+        next(handle)                                  # the header record
+        fields = [line.split()[:5] for line in handle]            # year, month, day, day of the year, hour
+    return np.array([((int(y) % 100 * 100 + int(m)) * 100 + int(d)) * 100 + int(h) for y, m, d, _, h in fields], dtype=np.int32)
+
+
+def _met_files(work) -> tuple[Path, Path]:
+    """The surface file and the profile file that the input file of a run names."""
+    words = [line.split() for line in (work / "aermod.inp").read_text(encoding="ascii").splitlines()]
+    files = {line[0]: line[1] for line in words if len(line) == 2}               # keywords with one value
+    return work / files["SURFFILE"], work / files["PROFFILE"]
+
+
+def _check_listing(work) -> runs.Facts:
+    """Stop unless AERMOD reported success for every hour of its meteorology and filled its plot files.
+
+    Returns the hours and the number of receptors of the run.
+    """
+    runs.check_success(work, "aermod", "aermod")
+    words = [line.split() for line in (work / "aermod.inp").read_text(encoding="ascii").splitlines()]
+    summary_file = next(line[1] for line in words if line and line[0] == "SUMMFILE")
+    given = np.array([[float(v) for v in line[1:3]] for line in words if line and line[0] == "DISCCART"])           # x, y
+    surface, profile = _met_files(work)
+    if not profile.is_file() or not profile.stat().st_size:
+        raise runs.RunError(f"{work} holds no profile file {profile.name}")
+    hours = len(_met_dates(surface))
+    summary = (work / summary_file).read_text(encoding="ascii", errors="replace")
+    processed = re.search(r"A Total of\s+(\d+) Hours Were Processed", summary)
+    if not processed or int(processed.group(1)) != hours:
+        raise runs.RunError(f"AERMOD processed {processed.group(1) if processed else 'an unknown number of'} hours in {work}, not {hours}")
+    for line in words:
+        if line and line[0] == "PLOTFILE":
+            text = (work / line[-1]).read_text(encoding="ascii", errors="replace")
+            rows = [row.split() for row in text.splitlines() if row.strip() and not row.startswith("*")]
+            if len(rows) != len(given):
+                raise runs.RunError(f"{work / line[-1]} holds {len(rows)} receptors, not {len(given)}")
+            # The third field is the concentration, and the averaging period and the group follow it.
+            if len({len(row) for row in rows}) != 1 or not text.endswith("\n") or not np.isfinite([float(row[2]) for row in rows]).all():
+                raise runs.RunError(f"{work / line[-1]} is cut short")
+            # Values are matched to receptors by their position. The input file gives x and y to 0.01 m.
+            if not np.allclose([[float(v) for v in row[:2]] for row in rows], given, rtol=0, atol=0.005):
+                raise runs.RunError(f"{work / line[-1]} does not hold the receptors of the input file in their order")
+    return {"outcome": "completed", "hours": hours, "receptors": len(given)}
+
+
+def prepared_run(work, prepare: Callable[[Path], None], repeat: bool = False) -> str:
+    """Run AERMOD on the files that ``prepare`` writes, or use the finished run in ``work``. Returns a status line.
+
+    ``prepare`` is given the folder to write ``aermod.inp`` and the files it
+    names into. ``repeat`` runs the model even when nothing has changed.
+    """
+    with runs.open_run(work, programs=[_program()], code=CODE, verify=_check_listing) as r:
+        prepare(r.folder)
+        if r.reuse(repeat):
+            return "finished run kept"
+        _execute(r)
     return "AERMOD finished successfully"
+
+
+def finished(work) -> bool:
+    """True when a run of ``prepared_run`` is in ``work``. Stops when that run is not whole."""
+    if not (work / "aermod.out").exists():
+        return False
+    runs.require(work, _check_listing)
+    return True
 
 
 def stage_met(work, met_tag: str = MET_TAG) -> None:
     """Copy the AERMET surface and profile files beside the input file."""
-    source = config.WORK / "aermet" / met_tag
-    for ext in ("sfc", "pfl"):
-        shutil.copyfile(source / f"{met_tag}.{ext}", work / f"{met_tag}.{ext}")
+    source = met.finished_dir(met_tag)
+    names = [f"{met_tag}.{ext}" for ext in ("sfc", "pfl")]
+    for name in names:
+        shutil.copyfile(source / name, work / name)
+    # Both files have to come from one AERMET run, so they are compared once both are there.
+    if any(runs.sha256(source / name) != runs.sha256(work / name) for name in names):
+        raise runs.RunError(f"{source} was replaced while its files were copied. Run the step again")
+
+
+def met_used(tag: str, met_tag: str) -> Path:
+    """The folder of an AERMOD run, which keeps the surface and profile files the run used.
+
+    Stops when they are not those of the AERMET run ``met_tag``.
+    """
+    work = config.WORK / "aermod" / tag
+    if {copy.stem for copy in _met_files(work)} != {met_tag}:
+        raise runs.RunError(f"the AERMOD run {tag} was not made with the weather files {met_tag}. Run that step again")
+    return work
 
 
 # ------------------------------------------------------------------ hourly output
@@ -280,6 +369,8 @@ def read_postfile(path, n_receptors: int) -> tuple[np.ndarray, np.ndarray]:
     data = np.memmap(path, dtype=record, mode="r")
     if not (np.all(data["head"] == payload) and np.all(data["tail"] == payload)):
         raise ValueError(f"{path}: inconsistent record markers")
+    if not np.all(data["hours"] == 1):
+        raise ValueError(f"{path}: the values are not 1-hour averages")
     return np.array(data["date"]), np.asarray(data["conc"], dtype=np.float32)
 
 
@@ -292,10 +383,70 @@ def hour_flags(errors_path, dates: np.ndarray) -> np.ndarray:
     flags = np.zeros((2, len(dates)), dtype=bool)
     for line in errors_path.read_text(encoding="ascii", errors="replace").splitlines():
         parts = line.split()
-        # Message I440 marks a calm hour and I460 a missing hour; the last field is YYYYMMDDHH.
+        # Message I440 marks a calm hour and I460 a missing hour. The last field is YYYYMMDDHH.
         if len(parts) > 3 and parts[1] in ("I440", "I460"):
             flags[0 if parts[1] == "I440" else 1, stamp[int(parts[-1])]] = True
     return flags
+
+
+def _store_responses(work, sources: list[dict], n_receptors: int, rate: float) -> None:
+    """Turn the POSTFILE of each source into an array and remove it, and store the hours and their flags.
+
+    Every group must hold the same hours.
+    """
+    dates = None
+    for s in sources:
+        d, conc = read_postfile(work / f"post_{s['id']}.bin", n_receptors)
+        if dates is None:
+            dates = d
+            np.save(work / "dates.npy", dates)
+        elif not np.array_equal(d, dates):
+            raise ValueError("POSTFILE dates differ between source groups")
+        np.save(work / f"chi_{s['id']}.npy", conc / np.float32(rate))     # concentration per 1 g/s
+        (work / f"post_{s['id']}.bin").unlink()
+    np.save(work / "hour_flags.npy", hour_flags(work / "errors.out", dates))
+
+
+def _check_arrays(work) -> tuple[np.ndarray, int]:
+    """Stop unless the stored arrays of a unit run fit together. Returns its hours and the number of its receptors.
+
+    A POSTFILE is removed once it is converted, so one that is still there
+    shows a conversion that was cut short.
+    """
+    if any(work.glob("post_*.bin")):
+        raise runs.RunError(f"{work}: the output is not converted to the end")
+    dates, n_receptors = np.load(work / "dates.npy"), len(config.read_csv(work / "receptors.csv"))
+    shapes = {path.name: (len(dates), n_receptors) for path in sorted(work.glob("chi_*.npy"))} | {"hour_flags.npy": (2, len(dates))}
+    for name, shape in shapes.items():
+        values = np.load(work / name, mmap_mode="r")
+        if values.shape != shape:
+            raise runs.RunError(f"{work}: {name} has the shape {values.shape}, not {shape}")
+        if not np.isfinite(values).all():
+            raise runs.RunError(f"{work}: {name} holds values that are not numbers")
+    return dates, n_receptors
+
+
+def _check_unit(work) -> runs.Facts:
+    """Stop unless a unit run is whole: every source has a response at every receptor in every hour.
+
+    The hours have to be those of the surface file, one by one.
+    """
+    facts = _check_listing(work)
+    dates, n_receptors = _check_arrays(work)
+    summary = (work / "summary.txt").read_text(encoding="ascii", errors="replace")
+    totals = [int(n) for n in re.findall(r"A Total of\s+(\d+) (?:Calm|Missing) Hours Identified", summary)]
+    flagged = np.load(work / "hour_flags.npy").sum(axis=1).tolist()
+    if flagged != totals:
+        raise runs.RunError(f"{work}: {flagged} calm and missing hours are flagged, and AERMOD counted {totals}")
+    if not np.array_equal(dates, _met_dates(_met_files(work)[0])):
+        raise runs.RunError(f"{work}: the {len(dates)} hours of the output are not the {facts['hours']} hours of the surface file")
+    if n_receptors != facts["receptors"]:
+        raise runs.RunError(f"{work}: the receptor list does not hold the {facts['receptors']} receptors of the input file")
+    text = (work / "aermod.inp").read_text(encoding="ascii")
+    ids = re.findall(r"^\s*LOCATION\s+(\S+)", text, re.MULTILINE)
+    if {p.stem for p in work.glob("chi_*.npy")} != {f"chi_{sid}" for sid in ids}:
+        raise runs.RunError(f"{work} does not hold one response for each of the sources {', '.join(ids)}")
+    return facts | {"sources": len(ids)}
 
 
 def unit_run(tag: str = "unit", met_tag: str = MET_TAG, stack_height: float | None = None,
@@ -305,41 +456,30 @@ def unit_run(tag: str = "unit", met_tag: str = MET_TAG, stack_height: float | No
 
     The arrays are in ug/m3 per g/s, of shape (hours, receptors), saved as
     ``chi_<source id>.npy`` under ``_work/aermod/<tag>``. The other arguments
-    are those of the sensitivity cases; the defaults give the base run.
+    are those of the sensitivity cases, and the defaults give the base run. A
+    finished run that matches is used again. Delete its folder to repeat it.
     """
     site = config.site()
     work = config.WORK / "aermod" / tag
-    if work.exists():
-        shutil.rmtree(work)
-    work.mkdir(parents=True)
 
-    # A stack height other than the base one needs its own BPIPPRM run; the boiler keeps its height.
+    # A stack height other than the base one needs its own BPIPPRM run. The boiler keeps its height.
     heights = {s["id"]: stack_height for s in bpip.stacks() if s["id"] != site["boiler"]["id"]} if stack_height else None
     downwash = bpip.run(tag if stack_height else "base", heights) if building else None
     sources = sources or unit_sources(stack_height)
     rows = receptor_rows or receptors()
-    stage_met(work, met_tag)
     rate = SETTINGS["run"]["unit_rate_g_per_s"]
-    write_input(work / "aermod.inp", f"{site['project']['name']} unit-rate responses ({tag})", sources,
-                {s["id"]: rate for s in sources}, downwash, {s["id"]: [s["id"]] for s in sources},
-                post_groups=[s["id"] for s in sources], met_tag=met_tag, receptor_rows=rows,
-                upper_air_id=upper_air_id, urban_population=urban_population)
-    print(f"aermod: {tag}: {len(sources)} sources, {len(rows)} receptors: {run(work)}")
-
-    # One POSTFILE per source group, each converted to an array and removed.
-    # Every group must hold the same hours.
-    dates = None
-    for s in sources:
-        d, conc = read_postfile(work / f"post_{s['id']}.bin", len(rows))
-        if dates is None:
-            dates = d
-            np.save(work / "dates.npy", dates)
-        elif not np.array_equal(d, dates):
-            raise ValueError("POSTFILE dates differ between source groups")
-        np.save(work / f"chi_{s['id']}.npy", conc / np.float32(rate))     # concentration per 1 g/s
-        (work / f"post_{s['id']}.bin").unlink()
-    config.write_csv(work / "receptors.csv", [{"index": r["index"], "kind": r["kind"], "x_m": r["x"], "y_m": r["y"]} for r in rows])
-    np.save(work / "hour_flags.npy", hour_flags(work / "errors.out", dates))
+    with runs.open_run(work, programs=[_program()], code=CODE, verify=_check_unit, settings={"unit_rate_g_per_s": rate}) as r:
+        stage_met(r.folder, met_tag)
+        write_input(r.folder / "aermod.inp", f"{site['project']['name']} unit-rate responses ({tag})", sources,
+                    {s["id"]: rate for s in sources}, downwash, {s["id"]: [s["id"]] for s in sources},
+                    post_groups=[s["id"] for s in sources], met_tag=met_tag, receptor_rows=rows,
+                    upper_air_id=upper_air_id, urban_population=urban_population)
+        config.write_csv(r.folder / "receptors.csv", [{"index": q["index"], "kind": q["kind"], "x_m": q["x"], "y_m": q["y"]} for q in rows])
+        if not r.reuse():
+            _execute(r)
+            _check_listing(r.folder)
+            LOG.info("aermod: %s: %d sources, %d receptors: AERMOD finished successfully", tag, len(sources), len(rows))
+            _store_responses(r.folder, sources, len(rows), rate)
 
     # The base run keeps its input file and summary under models/ and its receptors under results/.
     if tag == "unit":
@@ -352,8 +492,19 @@ def unit_run(tag: str = "unit", met_tag: str = MET_TAG, stack_height: float | No
 
 
 def load_unit(tag: str = "unit") -> dict:
-    """Dates, receptors, unit responses (memory-mapped, by source id) and hour flags of a finished unit run."""
+    """Dates, receptors, unit responses (memory-mapped, by source id) and hour flags of a finished unit run.
+
+    Stops when the surface or profile file in the meteorology folder is no
+    longer the one the run used, because the steps that read both would
+    combine two different records. A file that is missing there is not
+    compared.
+    """
     work = config.WORK / "aermod" / tag
+    runs.require(work, _check_unit)
+    for copy in _met_files(work):
+        source = met.work_dir(copy.stem) / copy.name
+        if source.exists() and source.read_bytes() != copy.read_bytes():
+            raise runs.RunError(f"{source} has changed since the AERMOD run {tag} was made. Run that step again")
     rows = config.read_csv(work / "receptors.csv")
     chi = {p.stem[4:]: np.load(p, mmap_mode="r") for p in sorted(work.glob("chi_*.npy"))}   # stem "chi_<id>"
     return {"dates": np.load(work / "dates.npy"), "receptors": rows, "chi": chi,

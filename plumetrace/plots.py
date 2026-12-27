@@ -214,7 +214,7 @@ def wind_rose() -> None:
     """Wind roses of all hours and of the test window, on one radial scale."""
     cfg = _settings("wind_rose")
     tag = config.load("meteorology")["run"]["tag"]
-    frame = met.read_sfc(met.work_dir(tag) / f"{tag}.sfc")
+    frame = met.read_sfc(met.finished_dir(tag) / f"{tag}.sfc")
     site = config.site()
     window = site["scenarios"]["test_window_hours"]                     # hour-ending, local standard time
     bins = cfg["speed_bins_m_s"]

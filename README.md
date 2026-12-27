@@ -360,7 +360,7 @@ The unit tests need no model program or download. They use the packages in `requ
 | `met/` | AERMET control file and report, surface characteristics |
 | `models/` | Inputs and key outputs of BPIPPRM, AERSCREEN and AERMOD, and the CALPUFF settings |
 | `plumetrace/` | The code. The steps and their modules are listed in [docs/getting_started.md](docs/getting_started.md) |
-| `tests/` | Unit tests of the conversions, NO2 methods, statistics, reference values, check steps and command line |
+| `tests/` | Unit tests of the conversions, NO2 methods, statistics, reference values, model runs, check steps and command line |
 | `reference/` | The recorded values of the result tables, and the hashes of the figures and of the files in `models/` |
 | `results/` | Result tables |
 | `figures/` | Figures, drawn from the result tables |

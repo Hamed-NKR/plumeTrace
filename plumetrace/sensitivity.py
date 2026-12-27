@@ -12,8 +12,8 @@ Cases that need a new model run: generator stack height, the stacks without
 the building, the urban option, the sounding station, and the roughness length
 given to AERMET. Cases formed from the responses of the base run, which also
 carries the engines at 75% load: the load during a test, the test window and
-the ARM2 curve. A finished model run is kept and reused. Delete its folder
-under ``_work/aermod`` to run it again.
+the ARM2 curve. A finished model run is used again as long as its inputs, the
+program and the code are the same (see ``runs``).
 
 The cases, their parameters and their wording are in
 ``config/sensitivity.toml``. Writes ``results/sensitivity.csv``, and the
@@ -22,10 +22,14 @@ model runs under ``_work/aermod/sens_*`` and ``_work/aermet``.
 
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 
 from . import aermod, config, inventory, landcover, met, post, units
 from .report import load_text
+
+LOG = logging.getLogger(__name__)
 
 SETTINGS = config.load("sensitivity")
 CASES = SETTINGS["cases"]
@@ -52,20 +56,13 @@ def sources(stack_height: float | None = None, loads: tuple[int, ...] = (NOX_LOA
 
 
 def model_run(tag: str, **kwargs) -> None:
-    """One unit-rate run on the near receptors, unless its output is already there."""
-    if (config.WORK / "aermod" / tag / "hour_flags.npy").exists():       # the last file a run writes
-        print(f"sensitivity: {tag}: kept from an earlier run")
-        return
+    """One unit-rate run on the near receptors, or its finished run when nothing has changed."""
     aermod.unit_run(tag, receptor_rows=near_receptors(), **kwargs)
 
 
-def met_run(tag: str, **kwargs) -> None:
-    """One AERMET run, unless its surface file is already there."""
-    path = met.work_dir(tag) / f"{tag}.sfc"
-    if path.exists() and path.stat().st_size > 0:
-        print(f"sensitivity: meteorology {tag}: kept from an earlier run")
-        return
-    met.run(tag, **kwargs)
+def base_run() -> None:
+    """The base run. It carries the test load beside full load, for the cases formed from it."""
+    model_run("sens_base", sources=sources(loads=(NOX_LOAD, CASES["test_load"]["load_percent"])))
 
 
 def metrics(tag: str, met_tag: str = aermod.MET_TAG, load: int = NOX_LOAD, hours: list[int] | None = None,
@@ -73,7 +70,7 @@ def metrics(tag: str, met_tag: str = aermod.MET_TAG, load: int = NOX_LOAD, hours
     """The four reported numbers of one case, in ug/m3.
 
     ``load`` (%) is the load of the engine on test, ``hours`` the hour-ending
-    test window and ``category`` the ARM2 curve; each defaults to the base
+    test window and ``category`` the ARM2 curve. Each defaults to the base
     case. The test bound combines the engines hour by hour before the
     statistic, as the main results do.
     """
@@ -143,25 +140,25 @@ def build() -> list[dict]:
     here = landcover.setting(site["site"]["latitude"], site["site"]["longitude"])
     z0_site = round(float(np.mean(list(here["z0_1km"].values()))), CASES["roughness_site"]["z0_digits"])
 
-    # Model runs. The base run carries the test load beside full load, for the cases formed from it.
+    # Model runs.
     met_tag = aermod.MET_TAG
-    model_run("sens_base", sources=sources(loads=(NOX_LOAD, test_load)))
+    base_run()
     for height in (raised, gep):
-        model_run(f"sens_h{height:.0f}", stack_height=height, sources=sources(height))
+        model_run(f"sens_h{height:.2f}", stack_height=height, sources=sources(height))
     model_run("sens_urban", sources=sources(), urban_population=URBAN_POPULATION)
     model_run("sens_nobuilding", sources=sources(), building=False)
-    met_run(f"{met_tag}_alt", alternate_upper_air=True)
+    met.run(f"{met_tag}_alt", alternate_upper_air=True)
     model_run("sens_alt", met_tag=f"{met_tag}_alt", sources=sources(), upper_air_id=site["meteorology"]["upper_air_alternate_id"])
-    met_run(f"{met_tag}_z0", roughness=z0_site)
+    met.run(f"{met_tag}_z0", roughness=z0_site)
     model_run("sens_z0", met_tag=f"{met_tag}_z0", sources=sources())
-    met_run(f"{met_tag}_z1", roughness=TABLE_URBAN_Z0)
+    met.run(f"{met_tag}_z1", roughness=TABLE_URBAN_Z0)
     model_run("sens_z1", met_tag=f"{met_tag}_z1", sources=sources())
 
     # One row per case, in the order of the table.
     cases = [
         (*_text("base"), metrics("sens_base")),
-        (*_text("stack_raised", height=raised, base_height=base_height), metrics(f"sens_h{raised:.0f}")),
-        (*_text("stack_gep", height=gep), metrics(f"sens_h{gep:.0f}")),
+        (*_text("stack_raised", height=raised, base_height=base_height), metrics(f"sens_h{raised:.2f}")),
+        (*_text("stack_gep", height=gep), metrics(f"sens_h{gep:.2f}")),
         (*_text("no_building"), metrics("sens_nobuilding")),
         (*_text("test_load", load=test_load, base_load=load_text(NOX_LOAD)), metrics("sens_base", load=test_load)),
         (*_text("midday_window", window=_clock_text(midday), base_window=_clock_text(site["scenarios"]["test_window_hours"])),
@@ -184,7 +181,7 @@ def build() -> list[dict]:
         out.append(row)
     config.write_csv(config.RESULTS / "sensitivity.csv", out)
     for row in out:
-        print(f"sensitivity: {row['case']:<18} T-bound Tier 1 {row['tbound_no2_tier1_ug_m3']:>8} ({row['tbound_no2_tier1_change_pct']:+.1f}%)  "
-              f"Tier 2 {row['tbound_no2_tier2_ug_m3']:>7}  E-bound hour {row['ebound_nox_highest_hour_ug_m3']:>8} "
-              f"({row['ebound_nox_highest_hour_change_pct']:+.1f}%)  boiler {row['boiler_no2_tier1_ug_m3']:>6}")
+        LOG.info(f"sensitivity: {row['case']:<18} T-bound Tier 1 {row['tbound_no2_tier1_ug_m3']:>8} ({row['tbound_no2_tier1_change_pct']:+.1f}%)  "
+                 f"Tier 2 {row['tbound_no2_tier2_ug_m3']:>7}  E-bound hour {row['ebound_nox_highest_hour_ug_m3']:>8} "
+                 f"({row['ebound_nox_highest_hour_change_pct']:+.1f}%)  boiler {row['boiler_no2_tier1_ug_m3']:>6}")
     return out

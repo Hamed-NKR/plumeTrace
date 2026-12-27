@@ -7,14 +7,18 @@ corners and stack positions cannot drift apart from the site plan.
 
 Reads the building, the stacks and the base elevation from
 ``config/site.toml``. Runs in ``_work/bpip/<tag>`` and keeps the input, output
-and summary of the base case in ``models/bpip``.
+and summary of the base case in ``models/bpip``. A finished run with the same
+input, program and code is used again (see ``runs``).
 """
 
 from __future__ import annotations
 
-import subprocess
+import logging
 
-from . import config
+from . import config, runs
+
+LOG = logging.getLogger(__name__)
+CODE = runs.code_version(__file__)
 
 # AERMOD SO keywords of the direction-specific building dimensions, as BPIPPRM writes them.
 KEYWORDS = ["BUILDHGT", "BUILDWID", "BUILDLEN", "XBADJ", "YBADJ"]
@@ -26,7 +30,7 @@ _NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "e
 
 
 def _count(n: int, noun: str) -> str:
-    """A count in words for a title, e.g. ``five stacks``; digits above twelve."""
+    """A count in words for a title, e.g. ``five stacks``. Digits above twelve."""
     word = _NUMBER_WORDS[n] if n < len(_NUMBER_WORDS) else str(n)
     return f"{word} {noun}" if n == 1 else f"{word} {noun}s"
 
@@ -56,10 +60,10 @@ def write_input(path, stack_heights: dict[str, float] | None = None) -> None:
         f"'{title}'",
         "'P'",                     # prepare downwash data for the PRIME algorithm
         "'METERS' 1.00",           # input units and their factor to metres
-        "'UTMN' 0.00",             # local x-y coordinates with y to true north; plant north rotated 0 degrees
+        "'UTMN' 0.00",             # local x-y coordinates with y to true north. Plant north rotated 0 degrees
         str(len(buildings)),
     ]
-    # Each building: name, number of tiers and base elevation (m); then, for its
+    # Each building: name, number of tiers and base elevation (m). Then, for its
     # tier, the corner count and height (m), and the corners (m).
     for bld in buildings:
         lines.append(f"'{bld['id']}' 1 {base:.2f}")
@@ -92,6 +96,23 @@ def parse_output(path) -> dict[str, dict[str, list[float]]]:
     return table
 
 
+def _check_output(work) -> runs.Facts:
+    """Stop unless the output holds every stack of the case in all directions.
+
+    BPIPPRM reports no success of its own, so its exit code is checked when it ends and its tables here.
+    """
+    bad = runs.failure_marks(work)
+    if bad:
+        raise runs.RunError(f'BPIPPRM reported "{bad[0]}" in {work}')
+    wanted = {s["id"] for s in stacks()}
+    found = set(parse_output(work / "bpip.out"))
+    if found != wanted:
+        raise runs.RunError(f"{work / 'bpip.out'} holds the stacks {sorted(found)}, not {sorted(wanted)}")
+    if not (work / "bpip.sum").stat().st_size:
+        raise runs.RunError(f"{work / 'bpip.sum'} is empty")
+    return {"outcome": "completed", "stacks": len(found), "directions": N_DIRECTIONS}
+
+
 def run(tag: str = "base", stack_heights: dict[str, float] | None = None, keep: bool = False) -> dict:
     """Run BPIPPRM for the case and return the parsed downwash table.
 
@@ -101,10 +122,12 @@ def run(tag: str = "base", stack_heights: dict[str, float] | None = None, keep: 
     """
     exe = config.TOOLS / "bpip" / "Bpipprm.exe"
     work = config.WORK / "bpip" / tag
-    work.mkdir(parents=True, exist_ok=True)
-    write_input(work / "bpip.inp", stack_heights)
-    subprocess.run([str(exe), "bpip.inp", "bpip.out", "bpip.sum"], cwd=work, check=True,
-                   capture_output=True, text=True)
+    with runs.open_run(work, programs=[exe], code=CODE, verify=_check_output) as r:
+        write_input(r.folder / "bpip.inp", stack_heights)
+        if not r.reuse():
+            r.launch([exe, "bpip.inp", "bpip.out", "bpip.sum"], config.load("runs")["limits_s"]["bpip"])
+            if r.wait():
+                raise runs.RunError(f"BPIPPRM ended with exit code {r.exit_code}. See run.log")
     table = parse_output(work / "bpip.out")
     if keep and tag == "base":
         kept = config.MODELS / "bpip"
@@ -130,8 +153,8 @@ def aermod_lines(table: dict, stack_id: str, source_id: str) -> list[str]:
 
 
 def build() -> None:
-    """Run BPIPPRM for the base case, keep its files and print the building dimensions each stack sees."""
+    """Run BPIPPRM for the base case, keep its files and report the building dimensions each stack sees."""
     table = run(keep=True)
     for stack, block in table.items():
-        print(f"bpip: {stack}: building height {max(block['BUILDHGT']):.1f} m, "
-              f"projected width {min(block['BUILDWID']):.1f} to {max(block['BUILDWID']):.1f} m")
+        LOG.info("bpip: %s: building height %.1f m, projected width %.1f to %.1f m", stack,
+                 max(block["BUILDHGT"]), min(block["BUILDWID"]), max(block["BUILDWID"]))

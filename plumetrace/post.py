@@ -127,7 +127,7 @@ class Clock:
                                  for y, m, d in zip(self.year[::24], self.month[::24], self.day[::24])]).repeat(24)
 
         # The surface file must hold the same hours in the same order (its year has four digits).
-        sfc = met.read_sfc(met.work_dir(met_tag) / f"{met_tag}.sfc")
+        sfc = met.read_sfc(met.finished_dir(met_tag) / f"{met_tag}.sfc")
         if len(sfc) != self.n or not all(np.array_equal(sfc[name].to_numpy(), mine) for name, mine in
                                          [("year", self.year), ("month", self.month), ("day", self.day), ("hour", self.hour)]):
             raise ValueError("model hours and meteorological hours do not line up")

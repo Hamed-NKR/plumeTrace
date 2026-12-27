@@ -50,7 +50,7 @@ Each group shows a different thing. A row marked reported states a value, cannot
 | `results/check_report.csv` | compared with this run | | written |
 | `results/ozone_month_hour_ppb.csv` | compared with the station data | | compared with the station data |
 
-A row that states a value is reported by the same steps that test the rest of its group. The comparisons with saved files are printed and counted, and they are not rows of the report. `check-report` names the saved check files whose content changes. The ozone table is written by the `results` step. `check-runs` keeps a run whose output is there, so `check-runs --rerun` is needed after a change to the case or an interrupted run.
+A row that states a value is reported by the same steps that test the rest of its group. The comparisons with saved files are printed and counted, and they are not rows of the report. `check-report` names the saved check files whose content changes. The ozone table is written by the `results` step. `check-runs` keeps a direct run only while its inputs, the program and the code are the same, and `check-runs --rerun` repeats all four.
 
 ### Direct runs
 

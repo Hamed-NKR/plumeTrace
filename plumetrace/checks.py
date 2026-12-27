@@ -21,8 +21,8 @@ counted apart.
 ``validate`` runs the checks on the existing output and compares the saved
 check results and ozone table with this run. It starts no model and writes
 nothing in the repository. The other two steps rebuild. ``check-runs`` makes the four direct
-runs of the fourth group, a few minutes each. It keeps a run whose output is
-there, and ``check-runs --rerun`` repeats them all. ``check-report`` runs the
+runs of the fourth group, a few minutes each. It keeps a finished run of the
+same case, and ``check-runs --rerun`` repeats them all. ``check-report`` runs the
 same checks, saves their results and rebuilds the tables of the pages.
 
 Reads the tolerances and plausibility ranges from ``config/checks.toml``, the
@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
-import shutil
 import struct
 import sys
 import tempfile
@@ -460,7 +459,7 @@ def meteorology() -> None:
     import calendar
     site = config.site()
     years = site["meteorology"]["years"]
-    frame = met.read_sfc(met.work_dir(met.TAG) / f"{met.TAG}.sfc")
+    frame = met.read_sfc(met.finished_dir(met.TAG) / f"{met.TAG}.sfc")
     expected = sum(366 if calendar.isleap(y) else 365 for y in years) * 24
     record(g, "hours in the surface file", len(frame) == expected, f"{len(frame)} of {expected} expected for {years}")
     last = frame.iloc[-1]
@@ -510,33 +509,31 @@ def _run_folder(tag: str) -> Path:
 
 
 def _finished(tag: str) -> bool:
-    """True when the output of a direct run is there."""
-    return (_run_folder(tag) / "aermod.out").exists()
+    """True when the output of a direct run is there. Output that is not whole stops the step."""
+    return aermod.finished(_run_folder(tag))
 
 
 def _direct_run(tag: str, pollutant: str, averaging: str, rates: dict, factors: dict | None, tables: list[str], rerun: bool,
                 olm: dict | None = None) -> None:
-    """One AERMOD run with real rates under ``_work/aermod/<tag>``, unless its output is there and ``rerun`` is False.
+    """One AERMOD run with real rates under ``_work/aermod/<tag>``, or its finished run when nothing has changed and ``rerun`` is False.
 
     ``rates`` gives the g/s of every source in the run, ``factors`` the hourly
     emission factors (24 values) of the sources that have them, and ``tables``
     the output keywords. The input file is kept in ``models/aermod/<tag>``.
     """
-    if _finished(tag) and not rerun:
-        print(f"check-runs: {tag}: existing output kept")
-        return
     work = _run_folder(tag)
-    if work.exists():
-        shutil.rmtree(work)
-    work.mkdir(parents=True)
     sources = [s for s in aermod.unit_sources() if s["id"] in rates]
-    aermod.stage_met(work)
-    if olm:
-        (work / olm["file"]).write_text("".join(olm["rows"]), encoding="ascii", newline="\n")
-    aermod.write_input(work / "aermod.inp", f"{config.site()['project']['name']} direct check run ({tag})", sources, rates, bpip.run("base"),
-                       {"ALL": [s["id"] for s in sources]}, pollutant=pollutant, averaging=averaging,
-                       hour_factors=factors, tables=tables, olm=olm)
-    print(f"check-runs: {tag}: {aermod.run(work)}")
+    downwash = bpip.run("base")
+
+    def prepare(folder: Path) -> None:
+        aermod.stage_met(folder)
+        if olm:
+            (folder / olm["file"]).write_text("".join(olm["rows"]), encoding="ascii", newline="\n")
+        aermod.write_input(folder / "aermod.inp", f"{config.site()['project']['name']} direct check run ({tag})", sources, rates, downwash,
+                           {"ALL": [s["id"] for s in sources]}, pollutant=pollutant, averaging=averaging,
+                           hour_factors=factors, tables=tables, olm=olm)
+
+    print(f"check-runs: {tag}: {aermod.prepared_run(work, prepare, repeat=rerun)}")
     keep = config.MODELS / "aermod" / tag
     keep.mkdir(parents=True, exist_ok=True)
     config.keep_copy(work / "aermod.inp", keep / "aermod.inp")
@@ -592,7 +589,7 @@ def _ozone_input(clock, sources) -> dict:
 
 
 def build_runs(rerun: bool = False) -> None:
-    """The ``check-runs`` step: the direct AERMOD runs that are not there yet, or all of them with ``rerun``.
+    """The ``check-runs`` step: the direct AERMOD runs that are missing or out of date, or all of them with ``rerun``.
 
     The first is the emergency bound with real NOx rates, as a passive
     pollutant. The other three have one engine in the test window with the

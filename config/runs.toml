@@ -1,0 +1,57 @@
+# plumeTrace model runs: time limits, and how a finished run is recognized.
+# A run counts as finished when the program's own success message is in its
+# listing, no failure mark follows it, and the output files hold the hours and
+# receptors expected. Only then is its completion record written. BPIPPRM
+# reports no success, so its exit code and its tables are checked instead. A
+# CALPUFF run that stops at its known numerical error is recorded as stopped,
+# with the hours it wrote.
+
+[limits_s]
+# Longest time one program may run, s. A program over its limit is stopped and
+# the run counts as failed. The comments give the longest run of this case.
+# The AERSCREEN limit is run.timeout_s in screening.toml.
+aermod = 14400               # 15 minutes for the sensitivity base run
+aermet = 1800                # under a minute
+bpip = 300                   # about a second
+calpuff = 21600              # 38 minutes for one year, with six runs at a time
+
+[success.aermod]
+listing = "{name}.out"                        # {name} is the stem of the input file
+message = "AERMOD Finishes Successfully"
+
+[success.aermet]
+listing = "{name}.rpt"
+message = "AERMET FINISHED SUCCESSFULLY"
+
+[success.aerscreen]
+listing = "aerscreen.log"
+message = "AERSCREEN Finished Successfully"
+
+[success.calpuff]
+listing = "CPUF.LST"
+message = "End of run"
+
+[failure]
+# Marks of a failed run, in upper or lower case. They are looked for in the
+# console output, and in the listing after the success message.
+marks = [
+  "unsuccessful",
+  "un-successful",
+  "fatal error",
+  "forrtl",                                   # Intel Fortran run-time errors
+  "Fortran runtime error",                    # GNU Fortran
+  "Program received signal",
+  "Error occurs at or near line",             # Lahey Fortran, the compiler of the CALPUFF program
+]
+
+[failure.calpuff_stop]
+# The numerical error at which CALPUFF 5.8.4 can stop in its PRIME plume rise
+# routine. The hours before it are kept and reported. A run that ends early
+# without all of these in its console output has failed.
+marks = ["SQRT", "risewind"]
+
+[placement]
+# Moving a finished folder into place can fail for a moment on Windows while
+# another program, such as a virus scanner, still reads a new file.
+attempts = 20
+wait_s = 0.5                 # s between two attempts

@@ -36,6 +36,7 @@ def work(tmp_path, monkeypatch):
     monkeypatch.setattr(checks, "CHECK_REPORT", tmp_path / "check_report.csv")
     monkeypatch.setattr(checks, "REPORT", [])
     monkeypatch.setattr(config, "RESULTS", tmp_path)
+    monkeypatch.setattr(aermod, "finished", has_output)
     monkeypatch.setattr(background, "hourly", ozone_hours)
     monkeypatch.setattr(aermod, "load_unit", lambda tag: {"dates": None, "flags": None})
     monkeypatch.setattr(post, "Clock", lambda dates, flags: "clock")
@@ -48,12 +49,18 @@ def ozone_hours(parameter, year):
     return pd.Series(100.0 * hours.month + hours.hour + (year % 10) / 100, index=hours)
 
 
+def has_output(folder):
+    """Stands in for the reader of a run, which would check the listing."""
+    return (folder / "aermod.out").exists()
+
+
 def finish_runs(tags=checks.DIRECT_RUNS):
     """Leave the output of finished direct runs behind."""
     for tag in tags:
         folder = config.WORK / "aermod" / tag
         folder.mkdir(parents=True)
-        (folder / "aermod.out").write_text("earlier run")
+        for name in ("aermod.inp", "aermod.out"):
+            (folder / name).write_text("earlier run")
 
 
 def contents(folder):
@@ -246,7 +253,12 @@ def model(work, monkeypatch):
     """A model that only leaves its files behind. Returns the names of the runs it made."""
     made = []
 
-    def run(folder):
+    def run(folder, prepare, repeat):
+        if has_output(folder) and not repeat:
+            return "finished run kept"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        prepare(folder)
         made.append(folder.name)
         (folder / "aermod.out").write_text("new run")
         return "finished"
@@ -255,7 +267,7 @@ def model(work, monkeypatch):
         kept = {name: options[name] for name in ["pollutant", "averaging", "tables", "hour_factors", "olm"]}
         path.write_text(repr({"rates": rates} | kept))
 
-    monkeypatch.setattr(aermod, "run", run)
+    monkeypatch.setattr(aermod, "prepared_run", run)
     monkeypatch.setattr(aermod, "write_input", write_input)
     monkeypatch.setattr(aermod, "stage_met", lambda folder: None)
     monkeypatch.setattr(bpip, "run", lambda tag: {})
@@ -277,16 +289,12 @@ def test_check_runs_makes_the_missing_runs_and_keeps_the_others(model):
     assert model == ["check_t_bound", "check_olm_floor"]
     assert (config.WORK / "aermod" / "check_olm" / "aermod.out").read_text() == "earlier run"
     assert (config.MODELS / "aermod" / "check_t_bound" / "aermod.inp").exists()
-    assert not (config.MODELS / "aermod" / "check_olm").exists()
 
 
 def test_check_runs_with_rerun_repeats_every_run(model):
     finish_runs()
-    left_over = config.WORK / "aermod" / "check_olm" / "old.plt"
-    left_over.write_text("earlier run")
     checks.build_runs(rerun=True)
     assert model == checks.DIRECT_RUNS
-    assert not left_over.exists()
 
 
 def test_the_direct_runs_get_the_rates_and_hours_of_the_case(model):
@@ -410,10 +418,16 @@ def case(tmp_path, monkeypatch):
     surface["missing"] = (number % 101 == 7) & ~surface["calm"]
     valid = ~(surface["calm"] | surface["missing"]).to_numpy()
     monkeypatch.setattr(met, "read_sfc", lambda path: surface)
+    monkeypatch.setattr(met, "finished_dir", met.work_dir)
+    (config.WORK / "aermet" / met.TAG).mkdir(parents=True)
 
+    # The synthetic folders hold arrays and plot files, and no listing of AERMOD.
+    monkeypatch.setattr(aermod, "_check_unit", aermod._check_arrays)
+    monkeypatch.setattr(aermod, "finished", has_output)
     unit = config.WORK / "aermod" / "unit"
     unit.mkdir(parents=True)
     dates = (hours.year % 100) * 1000000 + hours.month * 10000 + hours.day * 100 + hours.hour + 1
+    (unit / "aermod.inp").write_text(f"   SURFFILE  {met.TAG}.sfc\n   PROFFILE  {met.TAG}.pfl\n")
     np.save(unit / "dates.npy", dates.to_numpy())
     np.save(unit / "hour_flags.npy", surface[["calm", "missing"]].to_numpy().T)
     config.write_csv(unit / "receptors.csv", [{"index": k, "kind": "grid", "x_m": k, "y_m": 0} for k in range(2)])

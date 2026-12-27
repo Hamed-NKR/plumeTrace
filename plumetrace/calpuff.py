@@ -21,24 +21,29 @@ them out.
 Reads the case from ``config/site.toml``, the run layout, control-file options
 and comparison thresholds from ``config/calpuff.toml``, the AERMET files of the
 meteorology step, the unit responses of the AERMOD sensitivity base run and
-the BPIPPRM output. Writes each run under ``_work/calpuff/<tag>``, the
-settings table to ``models/calpuff/settings.csv`` and the comparison tables
+the BPIPPRM output. Writes each run under ``_work/calpuff/<tag>``, with a
+completion record that lets a run with the same inputs, program and code be
+used again (see ``runs``), the settings table to
+``models/calpuff/settings.csv`` and the comparison tables
 ``results/calpuff_*.csv``.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import re
 import struct
-import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import aermod, bpip, config, inventory, landcover, met, post, sensitivity, units
+from . import aermod, bpip, config, inventory, landcover, met, post, runs, sensitivity, units
+
+LOG = logging.getLogger(__name__)
+CODE = runs.code_version(__file__, units.__file__, config.__file__)      # the code that turns the program's output into the stored files
 
 SETTINGS = config.load("calpuff")
 # Column of the share of receptor-hours within the comparison factor, named after the factor.
@@ -74,10 +79,8 @@ HOURS_COMPARED_ISC = f"hours compared, {LABEL['isc']} downwash"
 
 
 def work_dir(tag: str):
-    """The work folder of one CALPUFF run, ``_work/calpuff/<tag>``, created if needed."""
-    path = config.WORK / "calpuff" / tag
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    """The work folder of one CALPUFF run, ``_work/calpuff/<tag>``."""
+    return config.WORK / "calpuff" / tag
 
 
 # ------------------------------------------------------------------ meteorology
@@ -92,8 +95,8 @@ def prepare_met(work, hours: slice) -> dict:
     indexes the hours of the AERMET files (0-based). Returns the missing and
     calm flags of the hours written and the count of temperatures filled.
     """
-    source = met.work_dir(met.TAG)
     unit = aermod.load_unit("unit")
+    source = aermod.met_used("unit", met.TAG)
     missing = unit["flags"][1][hours]                  # flags[0] marks calm hours, flags[1] missing hours, as AERMOD lists them
     calm = unit["flags"][0][hours]
     sfc = (source / f"{met.TAG}.sfc").read_text(encoding="ascii", errors="replace").splitlines()
@@ -111,7 +114,7 @@ def prepare_met(work, hours: slice) -> dict:
             donor = (all_sfc[k].split(), all_pfl[k].split())
             break
 
-    # Field 9 of a profile record is the temperature in degC (999 missing); field 19 of a surface
+    # Field 9 of a profile record is the temperature in degC (999 missing), and field 19 of a surface
     # record is the temperature in K (999 missing). Fields before them are the date, hour and height.
     out_sfc, out_pfl = [header], []
     for i, (s, p) in enumerate(zip(sfc, pfl)):
@@ -173,7 +176,7 @@ def _one_species(text: str) -> str:
                 # Group 3b: modelled, emitted, not deposited, in no output group.
                 out.append(f"!          {SPECIES}  =         1,               1,           0,                 0   !")
             elif m.group(1) == names[0] and count == 7:
-                # Group 5: concentrations saved on disk and not printed; no fluxes.
+                # Group 5: concentrations saved on disk and not printed, and no fluxes.
                 out.append(f"!          {SPECIES} =     0,           1,           0,           0,           0,           0,           0   !")
             continue
         out.append(line)
@@ -402,67 +405,107 @@ def read_con(path, n_receptors: int) -> tuple[list[dt.datetime], np.ndarray]:
 _START = threading.Lock()              # runs started in the same instant can collide on the program's scratch file
 
 
+COMPLETED = "completed"
+STOPPED = "stopped by a numerical error (a negative square root in a wind profile routine, reached from the plume rise step)"
+
+
+def _how_it_ended(work, hours_written: int, n_hours: int, may_stop: bool) -> str:
+    """How a CALPUFF run ended, in the words of ``status.txt``.
+
+    A run is complete when every hour is there and the program reported its
+    end. The one other end that is accepted is the known numerical error of
+    the PRIME routine (``may_stop``), named by the program itself. Anything
+    else, such as a run that was interrupted, raises an error.
+    """
+    if hours_written == n_hours:
+        runs.check_success(work, "calpuff")
+        return COMPLETED
+    log_text = (work / "run.log").read_text(encoding="ascii", errors="replace")
+    if may_stop and hours_written and all(mark in log_text for mark in config.load("runs")["failure"]["calpuff_stop"]["marks"]):
+        return STOPPED
+    raise runs.RunError(f"CALPUFF wrote {hours_written} of {n_hours} hours in {work} and named no known error. "
+                        f"Its last words are {' '.join(log_text.split()[-12:])}")
+
+
+def _check_run(work, start: tuple[int, int, int], n_hours: int, n_receptors: int, may_stop: bool) -> runs.Facts:
+    """Stop unless the stored concentrations have every hour and receptor, and the hours agree with how the run ended."""
+    conc = np.load(work / "conc.npy", mmap_mode="r")
+    if conc.shape != (n_hours, n_receptors):
+        raise runs.RunError(f"{work / 'conc.npy'} has the shape {conc.shape}, not {(n_hours, n_receptors)}")
+    reached = np.isfinite(conc).all(axis=1)
+    written = int(reached.sum())
+    ended = _how_it_ended(work, written, n_hours, may_stop)
+    lines = (work / "status.txt").read_text(encoding="ascii").splitlines()
+    if not reached[:written].all() or lines[:2] != [f"{written} of {n_hours} hours", ended]:
+        raise runs.RunError(f"{work / 'status.txt'} does not describe the {written} hours in conc.npy")
+    balance = _balance_rows(work)
+    # Each row gives the year, the day of the year and the hour at which its hour ends, with 0 for midnight.
+    ends = [_moment(int(year), int(day), int(hour), 0) for year, day, hour, *_ in balance]
+    due = [dt.datetime(*start) + dt.timedelta(hours=k + 1) for k in range(written)]
+    if ends != due or not np.isfinite([float(v) for row in balance for v in row[4:]]).all():
+        raise runs.RunError(f"{work / 'MASSBAL.DAT'} does not hold each of the {written} hours in conc.npy once, in order and as numbers")
+    return {"outcome": COMPLETED if ended == COMPLETED else "stopped", "hours": n_hours, "hours_written": written, "receptors": n_receptors}
+
+
 def run(tag: str, mbdw: int, hours: slice, start: tuple[int, int, int], downwash: dict,
         cells: int = GRID_CELLS, cell_km: float = GRID_KM) -> np.ndarray:
     """One CALPUFF run of the full-load engines and the boiler, with their NOx rates.
 
     Returns hourly concentrations in ug/m3 for the hours of the run, one
-    column per near receptor. If the program stops before the end, the hours
-    it did not reach are returned as NaN and the reason is kept in
-    ``status.txt``. A finished run is kept and reused. Delete its folder under
-    ``_work/calpuff`` to run it again.
+    column per near receptor. If the program stops at its known numerical
+    error, the hours it did not reach are returned as NaN and the reason is
+    kept in ``status.txt`` and in the completion record. Any other early end
+    raises an error. A finished run that matches is used again. Delete its
+    folder under ``_work/calpuff`` to repeat it.
     """
     work = work_dir(tag)
-    if (work / "conc.npy").exists():
-        return np.load(work / "conc.npy")
-    for old in work.glob("*"):
-        if old.is_file():
-            old.unlink()
-
-    # Inputs: meteorology, control file.
-    flags = prepare_met(work, hours)
     sources = sensitivity.sources()
     rows = sensitivity.near_receptors()
     template = (config.TOOLS / "calpuff" / "CALPUFF" / "DEMO" / "CPUF.INP").read_text(encoding="latin-1")
-    n_hours = len(flags["missing"])
-    text, settings = control_file(template, sources, emission_rates(sources), downwash, rows, start, n_hours, mbdw, cells, cell_km)
-    (work / "CALPUFF.INP").write_text(text, encoding="latin-1", newline="\r\n")
-
-    # The run. Starts are staggered under a lock; the runs themselves overlap.
     exe = config.TOOLS / "calpuff" / "CALPUFF" / "calpuff.exe"
-    with (work / "run.log").open("w") as log:
-        with _START:
-            process = subprocess.Popen([str(exe), "CALPUFF.INP"], cwd=work, stdout=log, stderr=subprocess.STDOUT)
-            time.sleep(SETTINGS["runs"]["start_delay_s"])
-        process.wait()
+    may_stop = mbdw == MBDW["prime"]
+    with runs.open_run(work, programs=[exe], code=CODE, verify=lambda folder: _check_run(folder, start, n_hours, len(rows), may_stop)) as r:
+        # Inputs: meteorology, control file.
+        flags = prepare_met(r.folder, hours)
+        n_hours = len(flags["missing"])
+        r.settings = {"temperature_filled": flags["temperature_filled"]}        # kept in status.txt, and in no input file
+        text, settings = control_file(template, sources, emission_rates(sources), downwash, rows, start, len(flags["missing"]), mbdw, cells, cell_km)
+        (r.folder / "CALPUFF.INP").write_text(text, encoding="latin-1", newline="\r\n")
+        if not r.reuse():
+            # The run. Starts are staggered under a lock, and the runs themselves overlap.
+            with _START:
+                r.launch([exe, "CALPUFF.INP"], config.load("runs")["limits_s"]["calpuff"])
+                time.sleep(SETTINGS["runs"]["start_delay_s"])
+            r.wait(may_crash=may_stop)
+            ended = _store_hours(r.folder, start, n_hours, len(rows), flags["temperature_filled"], may_stop)
+            if r.crashed and ended == COMPLETED:
+                raise runs.RunError(f"CALPUFF wrote every hour in {r.folder} and crashed with exit code {r.exit_code}")
+            config.write_csv(r.folder / "settings.csv", settings)
+    return np.load(work / "conc.npy")
+
+
+def _store_hours(work, start: tuple[int, int, int], n_hours: int, n_receptors: int, temperatures_filled: int, may_stop: bool) -> str:
+    """Turn CALPUFF's concentration file into an array, one row per hour. Writes and returns how the run ended."""
     con = work / "CPUF.CON"
     if not con.exists():
-        raise RuntimeError(f"CALPUFF wrote no concentration file in {work}; see CPUF.LST and run.log")
-    ends, done = read_con(con, len(rows))
+        raise RuntimeError(f"CALPUFF wrote no concentration file in {work}. See CPUF.LST and run.log")
+    ends, done = read_con(con, n_receptors)
 
     # Every hour CALPUFF wrote must end when the matching hour of the meteorological file ends.
     first = dt.datetime(*start)
     for k, end in enumerate(ends):
         if end != first + dt.timedelta(hours=k + 1):
             raise RuntimeError(f"{work}: hour {k + 1} of the output ends at {end}, not at {first + dt.timedelta(hours=k + 1)}")
-    conc = np.full((n_hours, len(rows)), np.nan, dtype=np.float32)
+    conc = np.full((n_hours, n_receptors), np.nan, dtype=np.float32)
     if len(done):
         conc[:len(done)] = done
 
-    # How the run ended, from the hours written and the program's own messages.
-    log_text = (work / "run.log").read_text(encoding="ascii", errors="replace")
-    if len(done) == n_hours:
-        status = "completed"
-    elif "SQRT" in log_text and "risewind" in log_text:
-        status = "stopped by a numerical error (a negative square root in a wind profile routine, reached from the plume rise step)"
-    else:
-        status = "stopped: " + " ".join(log_text.split()[-12:])          # the last words of the log
+    status = _how_it_ended(work, len(done), n_hours, may_stop)
     span = f"hours ending {ends[0]:%Y-%m-%d %H:%M} to {ends[-1]:%Y-%m-%d %H:%M}, checked against the meteorological file" if ends else "no hour written"
-    (work / "status.txt").write_text(f"{len(done)} of {n_hours} hours\n{status}\n{flags['temperature_filled']} temperatures filled\n{span}\n", encoding="ascii")
+    (work / "status.txt").write_text(f"{len(done)} of {n_hours} hours\n{status}\n{temperatures_filled} temperatures filled\n{span}\n", encoding="ascii")
     np.save(work / "conc.npy", conc)
-    config.write_csv(work / "settings.csv", settings)
     con.unlink()
-    return conc
+    return status
 
 
 def emission_rates(sources: list[dict]) -> dict:
@@ -470,6 +513,12 @@ def emission_rates(sources: list[dict]) -> dict:
     boiler_id = config.site()["boiler"]["id"]
     return {s["id"]: (inventory.boiler_case() if s["id"] == boiler_id else inventory.generator_case(s["load"]))["rates_g_per_s"]["NOx"]
             for s in sources}
+
+
+def _balance_rows(work) -> list[list[str]]:
+    """The species lines of CALPUFF's hourly mass balance file, one an hour, as fields."""
+    lines = (work / "MASSBAL.DAT").read_text(encoding="ascii", errors="replace").splitlines()
+    return [parts for parts in map(str.split, lines) if len(parts) == 12 and parts[3] == SPECIES]
 
 
 def mass_balance(work) -> dict:
@@ -480,15 +529,12 @@ def mass_balance(work) -> dict:
     the grid at the end of the hour.
     """
     emitted = advected = last = 0.0
-    count = 0
-    for line in (work / "MASSBAL.DAT").read_text(encoding="ascii", errors="replace").splitlines():
-        parts = line.split()
-        if len(parts) == 12 and parts[3] == SPECIES:
-            emitted += float(parts[4])
-            advected += float(parts[5])
-            last = float(parts[9])
-            count += 1
-    return {"hours": count, "emitted_g": emitted, "advected_out_g": advected, "left_in_domain_g": last}
+    rows = _balance_rows(work)
+    for parts in rows:
+        emitted += float(parts[4])
+        advected += float(parts[5])
+        last = float(parts[9])
+    return {"hours": len(rows), "emitted_g": emitted, "advected_out_g": advected, "left_in_domain_g": last}
 
 
 # -------------------------------------------------------------------- comparison
@@ -511,7 +557,7 @@ def _row(period: str, model: str, downwash: str, series: np.ndarray, reference: 
     """One row of the comparison: a model's values in the hours ``use``, beside the reference model's.
 
     ``three_year_form`` forms the statistic as the three-year mean of the
-    annual 98th percentile daily maximum; otherwise it is the daily maximum of
+    annual 98th percentile daily maximum. Otherwise it is the daily maximum of
     rank ``comparison.period_rank`` over the hours used. Hours outside ``use``
     count as zero. Ratios are left empty for the reference itself.
     """
@@ -548,7 +594,8 @@ def build() -> list[dict]:
     rise routine and a month is then the most that is lost. Returns the rows
     of ``results/calpuff_comparison.csv``.
     """
-    comparison, runs = SETTINGS["comparison"], SETTINGS["runs"]
+    comparison, plan = SETTINGS["comparison"], SETTINGS["runs"]
+    sensitivity.base_run()                                    # follows the case, and is kept when nothing has changed
     unit = aermod.load_unit("sens_base")
     clock = post.Clock(unit["dates"], flags=unit["flags"])
     rows = sensitivity.near_receptors()
@@ -556,21 +603,19 @@ def build() -> list[dict]:
     rates = emission_rates(sources)
     downwash = bpip.run("base")
     first = clock.years[0]
-    prime_year = clock.years[runs["prime_year_index"]]
+    prime_year = clock.years[plan["prime_year_index"]]
 
     # The runs: one per year with ISC-type downwash, one per listed month with PRIME.
     jobs = []
     for year in clock.years:
         index = np.nonzero(clock.year == year)[0]
         jobs.append((f"isc_{year}", MBDW["isc"], slice(int(index[0]), int(index[-1]) + 1), (year, 1, 1), downwash))
-    for month in runs["prime_months"]:
+    for month in plan["prime_months"]:
         index = np.nonzero((clock.year == prime_year) & (clock.month == month))[0]
         jobs.append((f"prime_{prime_year}_{month:02d}", MBDW["prime"], slice(int(index[0]), int(index[-1]) + 1), (prime_year, month, 1), downwash))
-    with ThreadPoolExecutor(max_workers=runs["workers"]) as pool:
+    with ThreadPoolExecutor(max_workers=plan["workers"]) as pool:
         results = list(pool.map(lambda job: run(*job), jobs))
     isc = np.vstack(results[:len(clock.years)])
-    if np.isnan(isc).any():
-        raise RuntimeError("a CALPUFF run with ISC-type downwash did not finish; see status.txt in its folder")
     prime = np.full_like(isc, np.nan)
     status_rows = []
     for job, result in zip(jobs[len(clock.years):], results[len(clock.years):]):
@@ -695,6 +740,6 @@ def build() -> list[dict]:
     config.write_csv(config.RESULTS / "calpuff_quantiles.csv",
                      [{"percentile": round(float(q), 2), **{k: round(float(np.percentile(v, q)), 3) for k, v in sets.items()}} for q in levels])
     for row in out:
-        print(f"calpuff: {row['period'][:28]:<28} {row['model']:<8} {row['downwash']:<9} highest hour {row['highest_1h']:>8}  statistic {row['statistic']:>8}  "
-              f"mean {row['mean']:>6}  within a factor of {SETTINGS['comparison']['pair_factor']:g} {row[PAIRS_FIELD]}  calm {row['highest_in_calm_hours']}")
+        LOG.info(f"calpuff: {row['period'][:28]:<28} {row['model']:<8} {row['downwash']:<9} highest hour {row['highest_1h']:>8}  statistic {row['statistic']:>8}  "
+                 f"mean {row['mean']:>6}  within a factor of {SETTINGS['comparison']['pair_factor']:g} {row[PAIRS_FIELD]}  calm {row['highest_in_calm_hours']}")
     return out

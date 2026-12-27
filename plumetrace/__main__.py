@@ -11,7 +11,10 @@ function of one module, imported only when the step runs.
 from __future__ import annotations
 
 import importlib
+import logging
 import sys
+
+from .runs import RunError
 
 # step name: (module in the package, function to call, one-line description for the usage text)
 STEPS = {
@@ -71,6 +74,14 @@ def usage() -> None:
     print("  --confirm=    (record) the code that record prints with the differences")
 
 
+def start_logging() -> None:
+    """Show the package's own messages from INFO up among the printed output, and those of other packages from WARNING up."""
+    console = logging.StreamHandler(sys.stdout)
+    console.addFilter(lambda entry: entry.levelno >= (logging.INFO if entry.name.split(".")[0] == "plumetrace" else logging.WARNING))
+    logging.basicConfig(format="%(message)s", handlers=[console])
+    logging.getLogger("plumetrace").setLevel(logging.INFO)
+
+
 def refuse(message: str) -> int:
     """Print what is wrong with the command line, then the usage. Returns the exit status of a usage error."""
     print(f"error: {message}\n", file=sys.stderr)
@@ -90,9 +101,14 @@ def main(argv: list[str]) -> int:
     if unknown:
         # A mistyped option must not fall back silently to the default, such as reusing old check runs.
         return refuse(f"{argv[1]} does not take {' '.join(unknown)}")
+    start_logging()
     for step in steps:
         print(f"--- {step}")
-        run(step, argv[2:])
+        try:
+            run(step, argv[2:])
+        except RunError as error:
+            print(f"error: {step}: {error}", file=sys.stderr)
+            return 1
     return 0
 
 

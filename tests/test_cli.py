@@ -7,6 +7,7 @@ import pytest
 
 from plumetrace import __main__ as cli
 from plumetrace import config, reference
+from plumetrace.runs import RunError
 
 
 @pytest.fixture
@@ -83,6 +84,15 @@ def test_record_receives_its_options_by_name(monkeypatch):
     assert received == [{"reason": "", "confirm": ""}, {"reason": "stack = 8 m, new", "confirm": "ab12"}]
 
 
+def test_failed_model_run_ends_with_its_message(monkeypatch, capsys):
+    def fail(step, args):
+        raise RunError("AERMOD processed 47 hours, not 48")
+
+    monkeypatch.setattr(cli, "run", fail)
+    assert cli.main(["plumetrace", "all"]) == 1
+    assert capsys.readouterr().err == f"error: {cli.ALL[0]}: AERMOD processed 47 hours, not 48\n"
+
+
 def test_all_runs_its_steps_in_order(calls):
     assert cli.main(["plumetrace", "all", "--rerun"]) == 0
     assert [step for step, _ in calls] == cli.ALL
@@ -126,6 +136,31 @@ def test_exit_status_reaches_the_shell():
     )
     assert done.returncode == 2
     assert "error: check-runs does not take --rerunn" in done.stderr
+
+
+def test_messages_of_the_modules_reach_the_console_in_order():
+    # A fresh process, because pytest installs log handlers of its own.
+    code = """
+import logging, sys
+from plumetrace import __main__ as cli, report
+
+def build():
+    print("printed")
+    logging.getLogger("plumetrace.aermod").info("logged")
+    logging.getLogger("plumetrace.aermod").debug("hidden")
+    for name in ["matplotlib", "plumetrace_other", "plumetrace.met"]:
+        logging.getLogger(name).setLevel(logging.DEBUG)
+        logging.getLogger(name).debug("hidden")
+    logging.getLogger("matplotlib").info("hidden")
+    logging.getLogger("plumetrace_other").info("hidden")
+    print("printed again")
+
+report.build = build
+sys.exit(cli.main(["plumetrace", "tables"]))
+"""
+    done = subprocess.run([sys.executable, "-c", code], cwd=config.ROOT, capture_output=True, text=True)
+    assert (done.returncode, done.stderr) == (0, "")
+    assert done.stdout.splitlines() == ["--- tables", "printed", "logged", "printed again"]
 
 
 def test_getting_started_lists_every_step_with_its_module():
