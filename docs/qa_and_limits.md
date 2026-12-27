@@ -2,7 +2,7 @@
 
 ## What is checked
 
-`python -m plumetrace check` runs every check and writes [results/check_report.csv](../results/check_report.csv). The step fails if any check fails.
+`python -m plumetrace validate` runs the checks on the existing output and changes none of it. `python -m plumetrace check-report` runs the same checks, rebuilds the tables of the pages, compares them again and writes [results/check_report.csv](../results/check_report.csv). Both fail if any check fails.
 
 <!-- table:check_summary -->
 | Group | Checks | Pass | Values reported, not tested |
@@ -27,6 +27,30 @@ Each group shows a different thing. A row marked reported states a value, cannot
 | Screening against the refined model | The two models agree in the expected direction | The screened engine alone, highest hour, with the other engines reported beside it |
 | CALPUFF comparison | The optional CALPUFF runs are consistent with the case | Emitted mass against the rates times the hours, the hours compared against the hours AERMOD models, the two clocks lined up, and the reader of CALPUFF's output tried on good and malformed files |
 | Pages and tables | The tables cannot drift from the result files. Numbers in the running text are not covered | Every table in the README and these notes is compared with the result files as found, then regenerated and compared again |
+
+### Which step holds each check
+
+`validate` tests existing output, and the other two steps rebuild it. The groups are those of [results/check_report.csv](../results/check_report.csv).
+
+| Check or file | `validate` | `check-runs` | `check-report` |
+|---|---|---|---|
+| Worked cases, every row | tested | | tested |
+| Hand calculations, every row | tested | | tested |
+| `results/hand_checks.csv` | compared with this run | | written |
+| Meteorology, every row | tested | | tested |
+| The four direct AERMOD runs, and `--rerun` to repeat them | | run | |
+| Their input files in `models/aermod/check_*` | | written | |
+| Direct AERMOD runs, every comparison with the unit responses | tested | | tested |
+| Screening against the refined model, every row | tested | | tested |
+| CALPUFF comparison, every row | tested | | tested |
+| Pages and tables, the tables as found | tested | | tested |
+| Pages and tables, the text between two table blocks | tested | | tested |
+| Pages and tables, the sensitivity base case against the full run | tested | | tested |
+| Pages and tables, the tables rebuilt and compared again | | | rebuilt and tested |
+| `results/check_report.csv` | compared with this run | | written |
+| `results/ozone_month_hour_ppb.csv` | compared with the station data | | compared with the station data |
+
+A row that states a value is reported by the same steps that test the rest of its group. The comparisons with saved files are printed and counted, and they are not rows of the report. `check-report` names the saved check files whose content changes. The ozone table is written by the `results` step. `check-runs` keeps a run whose output is there, so `check-runs --rerun` is needed after a change to the case or an interrupted run.
 
 ### Direct runs
 

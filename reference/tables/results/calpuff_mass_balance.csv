@@ -1,0 +1,4 @@
+downwash,year,hours,emitted_t,expected_t,advected_out_t,left_in_domain_at_end_kg
+ISC-type,2021,8760,716.561,716.561,716.54,21.05
+ISC-type,2022,8760,716.561,716.561,716.468,92.96
+ISC-type,2023,8760,716.561,716.561,716.516,45.46

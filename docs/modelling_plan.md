@@ -97,4 +97,4 @@ AERMOD's regulatory default options (7.7). No deposition, no decay. One run with
 
 ## 10. QA/QC
 
-Section 9 of the guideline. The checks are listed in [qa_and_limits.md](qa_and_limits.md) and run with `python -m plumetrace check`.
+Section 9 of the guideline. The checks are listed in [qa_and_limits.md](qa_and_limits.md) and run with `python -m plumetrace validate`.

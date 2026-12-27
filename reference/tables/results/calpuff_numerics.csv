@@ -1,0 +1,5 @@
+quantity,value
+"hours compared (2021-01, ISC-type downwash)",690
+"highest 1-hour value, fine cells over base cells",1.001
+"mean over all receptors and hours, fine cells over base cells",1.043
+"receptor-hours within 10% of each other, where either exceeds 10 ug/m3 (%)",64.0

@@ -1,8 +1,7 @@
 """Shared helpers for the tests.
 
-The tests cover the unit conversions, the NO2 methods, the statistics and the
-command line, which run without the model programs or downloaded data. The
-model runs themselves are checked by ``python -m plumetrace check``.
+The tests run without the model programs or downloaded data. The model runs
+themselves are checked by ``python -m plumetrace validate``.
 """
 
 import numpy as np

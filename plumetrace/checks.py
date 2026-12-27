@@ -1,4 +1,4 @@
-"""Checks: ``python -m plumetrace check``.
+"""Checks: the steps ``validate``, ``check-runs`` and ``check-report``.
 
 The checks fall into seven groups, each showing a different thing.
 
@@ -16,19 +16,25 @@ The checks fall into seven groups, each showing a different thing.
    result files, and the sensitivity base case equals the full run.
 
 A row whose result is "reported" states a value and cannot pass or fail. It is
-counted apart. The fourth group needs four model runs of a few minutes each.
-``check`` reuses their output when it exists and ``check --rerun`` repeats them.
+counted apart.
+
+``validate`` runs the checks on the existing output and compares the saved
+check results and ozone table with this run. It starts no model and writes
+nothing in the repository. The other two steps rebuild. ``check-runs`` makes the four direct
+runs of the fourth group, a few minutes each. It keeps a run whose output is
+there, and ``check-runs --rerun`` repeats them all. ``check-report`` runs the
+same checks, saves their results and rebuilds the tables of the pages.
 
 Reads the tolerances and plausibility ranges from ``config/checks.toml``, the
 case from ``config/site.toml`` and the evidence register, the result files and
-the saved model output. Writes ``results/hand_checks.csv`` and
-``results/check_report.csv``, the direct runs under ``_work/aermod/check_*``
-with their input files in ``models/aermod/check_*``, and rebuilds the tables
-of the pages.
+the saved model output. ``check-runs`` writes ``_work/aermod/check_*`` and the
+input files in ``models/aermod/check_*``. ``check-report`` writes
+``results/hand_checks.csv``, ``results/check_report.csv`` and the pages.
 """
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import shutil
 import struct
@@ -42,6 +48,11 @@ from . import aermod, background, bpip, calpuff, config, inventory, met, post, r
 
 SETTINGS = config.load("checks")
 REPORT: list[dict] = []
+HAND_CHECKS = config.RESULTS / "hand_checks.csv"
+CHECK_REPORT = config.RESULTS / "check_report.csv"
+# The row that check-report adds once it has rebuilt the pages.
+REBUILT = {"group": "pages and tables", "check": "tables in the README and the method notes equal the result files", "result": "pass",
+           "detail": "rebuilt from the result files and compared"}
 
 
 def record(group: str, name: str, ok: bool | None, detail: str) -> None:
@@ -329,15 +340,15 @@ def _register_value(reg: dict, source: str, parameter: str, load: int | None = N
     return float(row["value"]), row["value"]
 
 
-def hand_calculations() -> None:
+def hand_calculations() -> list[dict]:
     """Group 2: the main inventory rates by plain arithmetic, and the data sheet against physical plausibility.
 
     Where a result is compared with the inventory, the conversion factors are
     written out as numbers (3600 s/h, 3.785411784 L/gal, 3.412141633 MMBtu/h
     per MW, 453.59237 g/lb) rather than taken from units.py, so that a wrong
     constant there shows here. The plausibility checks use units.py. The case
-    values in the text are read from site.toml and the register. Writes
-    ``results/hand_checks.csv``.
+    values in the text are read from site.toml and the register. Returns the
+    rows of ``results/hand_checks.csv``.
     """
     g = "hand calculations"
     site = config.site()
@@ -438,7 +449,7 @@ def hand_calculations() -> None:
     pm = circulating * drift / 100 * tds / 3600
     record(g, "cooling tower PM from drift", close(pm, ct["rates_g_per_s"]["PM"], 1e-9),
            f"{circulating:g} m3/h x {drift_text}% x {tds:g} g/m3 = {pm * 3600:.0f} g/h = {pm:.4f} g/s")
-    config.write_csv(config.RESULTS / "hand_checks.csv", rows)
+    return rows
 
 
 # ----------------------------------------------------------------- 3. meteorology
@@ -479,6 +490,13 @@ def meteorology() -> None:
 
 # -------------------------------------------------------------- 4. direct AERMOD
 
+# The direct runs, by folder name under _work/aermod.
+DIRECT_RUNS = ["check_e_bound", "check_t_bound", "check_olm", "check_olm_floor"]
+# Output of the runs whose statistic is AERMOD's own three-year mean of ranked daily maxima.
+RANKED_TABLES = ["   RECTABLE  1 FIRST", "   RECTABLE  1 8TH", "   PLOTFILE  1 ALL 8TH plot_8th.plt", "   PLOTFILE  1 ALL FIRST plot_1st.plt"]
+EIGHTH_HIGHEST = "three-year mean of the annual eighth-highest daily maximum"
+
+
 def _plot_values(path) -> np.ndarray:
     """Concentration column of an AERMOD plot file, in receptor order."""
     values = [float(line.split()[2]) for line in path.read_text(encoding="ascii", errors="replace").splitlines()
@@ -486,167 +504,192 @@ def _plot_values(path) -> np.ndarray:
     return np.array(values)
 
 
+def _run_folder(tag: str) -> Path:
+    """The work folder of one direct run."""
+    return config.WORK / "aermod" / tag
+
+
+def _finished(tag: str) -> bool:
+    """True when the output of a direct run is there."""
+    return (_run_folder(tag) / "aermod.out").exists()
+
+
 def _direct_run(tag: str, pollutant: str, averaging: str, rates: dict, factors: dict | None, tables: list[str], rerun: bool,
-                olm: dict | None = None):
+                olm: dict | None = None) -> None:
     """One AERMOD run with real rates under ``_work/aermod/<tag>``, unless its output is there and ``rerun`` is False.
 
     ``rates`` gives the g/s of every source in the run, ``factors`` the hourly
     emission factors (24 values) of the sources that have them, and ``tables``
     the output keywords. The input file is kept in ``models/aermod/<tag>``.
-    Returns the work folder.
     """
-    work = config.WORK / "aermod" / tag
-    if rerun or not (work / "aermod.out").exists():
-        if work.exists():
-            shutil.rmtree(work)
-        work.mkdir(parents=True)
-        sources = [s for s in aermod.unit_sources() if s["id"] in rates]
-        aermod.stage_met(work)
-        if olm:
-            (work / olm["file"]).write_text("".join(olm["rows"]), encoding="ascii", newline="\n")
-        aermod.write_input(work / "aermod.inp", f"{config.site()['project']['name']} direct check run ({tag})", sources, rates, bpip.run("base"),
-                           {"ALL": [s["id"] for s in sources]}, pollutant=pollutant, averaging=averaging,
-                           hour_factors=factors, tables=tables, olm=olm)
-        aermod.run(work)
-        keep = config.MODELS / "aermod" / tag
-        keep.mkdir(parents=True, exist_ok=True)
-        config.keep_copy(work / "aermod.inp", keep / "aermod.inp")
-    return work
+    if _finished(tag) and not rerun:
+        print(f"check-runs: {tag}: existing output kept")
+        return
+    work = _run_folder(tag)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    sources = [s for s in aermod.unit_sources() if s["id"] in rates]
+    aermod.stage_met(work)
+    if olm:
+        (work / olm["file"]).write_text("".join(olm["rows"]), encoding="ascii", newline="\n")
+    aermod.write_input(work / "aermod.inp", f"{config.site()['project']['name']} direct check run ({tag})", sources, rates, bpip.run("base"),
+                       {"ALL": [s["id"] for s in sources]}, pollutant=pollutant, averaging=averaging,
+                       hour_factors=factors, tables=tables, olm=olm)
+    print(f"check-runs: {tag}: {aermod.run(work)}")
+    keep = config.MODELS / "aermod" / tag
+    keep.mkdir(parents=True, exist_ok=True)
+    config.keep_copy(work / "aermod.inp", keep / "aermod.inp")
 
 
-def _direct_unit() -> tuple[int, str]:
-    """The generator of the T-bound and ozone-limiting direct runs: its 1-based number and its id."""
-    unit_id = SETTINGS["direct_runs"]["unit"]
-    ids = [u["id"] for u in config.site()["generator"]["unit"]]
-    return ids.index(unit_id) + 1, unit_id
-
-
-def direct_runs(rerun: bool = False) -> None:
-    """Group 4, the emergency bound and one engine in the test window, and group 5, the screening against the refined model."""
-    g = "direct AERMOD runs"
-    site = config.site()
-    loads = config.load("aermod")["loads"]
-    tol = SETTINGS["direct_runs"]["rel_tol"]
-    n_units, boiler = _units_and_boiler()
+def _emergency_rates() -> dict:
+    """NOx rates (g/s) of the emergency bound: every engine at its load, and the boiler."""
     q = post.rates()
+    n_units, boiler = _units_and_boiler()
+    rates = {aermod.source_id(n, load): q["gen"][load]["NOx"]
+             for load in config.load("aermod")["loads"]["emergency_percent"]["NOx"] for n in range(1, n_units + 1)}
+    return rates | {boiler: q["boiler"]["NOx"]}
+
+
+def _window_engine() -> tuple[int, str]:
+    """The engine of the runs in the test window: its 1-based number and its source id at the governing load."""
+    ids = [u["id"] for u in config.site()["generator"]["unit"]]
+    number = ids.index(SETTINGS["direct_runs"]["unit"]) + 1
+    return number, aermod.source_id(number, config.load("aermod")["loads"]["governing_percent"]["NOx"])
+
+
+def _window_rates() -> tuple[dict, dict]:
+    """NOx rates (g/s) of that engine and the boiler, and the engine's hourly factors (HROFDY, hour ending 1 to 24)."""
+    q = post.rates()
+    _, engine = _window_engine()
+    _, boiler = _units_and_boiler()
+    window = config.site()["scenarios"]["test_window_hours"]
+    rates = {engine: q["gen"][config.load("aermod")["loads"]["governing_percent"]["NOx"]]["NOx"], boiler: q["boiler"]["NOx"]}
+    return rates, {engine: [1.0 if h in window else 0.0 for h in range(1, 25)]}
+
+
+def _in_stack_ratio() -> float:
+    """The highest in-stack NO2 ratio of the sources, given to every source as the results do for combined plumes."""
+    site = config.site()
+    return max(site["generator"]["no2_in_stack_ratio"], site["boiler"]["no2_in_stack_ratio"])
+
+
+def _hourly_ozone(clock) -> np.ndarray:
+    """Ozone (ppb) of every model hour, from the table by month and hour of the day."""
+    return background.ozone_table()[clock.month - 1, clock.hour - 1]
+
+
+def _ozone_input(clock, sources) -> dict:
+    """The ozone file and the in-stack ratios of the ozone-limiting runs.
+
+    AERMOD turns ozone in ug/m3 into its NO2 equivalent with the ratio of the
+    molar masses, 46/48. The file is written so that this gives the guidance's
+    1.880 ug/m3 of NO2 per ppb.
+    """
+    as_ug = _hourly_ozone(clock) * units.NO2_UG_M3_PER_PPB * units.M_O3 / units.M_NO2_AERMOD     # ozone as NO2, the way AERMOD converts it
+    rows = [f"{int(y)} {int(m)} {int(d)} {int(h)} {v:.4f}\n" for y, m, d, h, v in zip(clock.year, clock.month, clock.day, clock.hour, as_ug)]
+    return {"file": "ozone.dat", "rows": rows, "ratios": {s: _in_stack_ratio() for s in sources}}
+
+
+def build_runs(rerun: bool = False) -> None:
+    """The ``check-runs`` step: the direct AERMOD runs that are not there yet, or all of them with ``rerun``.
+
+    The first is the emergency bound with real NOx rates, as a passive
+    pollutant. The other three have one engine in the test window with the
+    boiler, as NO2: total conversion, then AERMOD's ozone-limiting method
+    without and with its ozone floor.
+    """
+    _direct_run("check_e_bound", "OTHER", "1 24 PERIOD", _emergency_rates(), None,
+                ["   RECTABLE  1 FIRST", "   RECTABLE  24 FIRST", "   PLOTFILE  1 ALL FIRST plot_1h.plt",
+                 "   PLOTFILE  24 ALL FIRST plot_24h.plt", "   PLOTFILE  PERIOD ALL plot_period.plt"], rerun)
+    rates, factors = _window_rates()
+    _direct_run("check_t_bound", "NO2", "1", rates, factors, RANKED_TABLES, rerun)
     unit = aermod.load_unit("unit")
-    clock = post.Clock(unit["dates"], flags=unit["flags"])
+    ozone = _ozone_input(post.Clock(unit["dates"], flags=unit["flags"]), rates)
+    _direct_run("check_olm", "NO2", "1", rates, factors, RANKED_TABLES, rerun, olm=ozone | {"no_ozone_floor": True})
+    _direct_run("check_olm_floor", "NO2", "1", rates, factors, RANKED_TABLES, rerun, olm=ozone)
 
-    # Run 1: emergency bound with real NOx rates, as a passive pollutant: highest hour, calendar-day 24 hours, period mean.
-    rates = {aermod.source_id(n, load): q["gen"][load]["NOx"] for load in loads["emergency_percent"]["NOx"] for n in range(1, n_units + 1)}
-    rates |= {boiler: q["boiler"]["NOx"]}
-    work = _direct_run("check_e_bound", "OTHER", "1 24 PERIOD", rates, None,
-                       ["   RECTABLE  1 FIRST", "   RECTABLE  24 FIRST", "   PLOTFILE  1 ALL FIRST plot_1h.plt",
-                        "   PLOTFILE  24 ALL FIRST plot_24h.plt", "   PLOTFILE  PERIOD ALL plot_period.plt"], rerun)
+
+def _compare(name: str, native: np.ndarray, rebuilt: np.ndarray) -> None:
+    """One row of group 4: AERMOD's own table against the same statistic from the unit responses, at every receptor."""
+    worst = float(np.max(np.abs(rebuilt - native) / np.maximum(native, 1e-6)))
+    record("direct AERMOD runs", name, worst < SETTINGS["direct_runs"]["rel_tol"],
+           f"largest relative difference over {len(native):,} receptors {worst:.1e}; highest receptor {native.max():.2f} native, {rebuilt.max():.2f} from unit responses")
+
+
+def emergency_bound(unit: dict, clock) -> None:
+    """Group 4, the emergency bound: highest hour, highest calendar-day 24 hours and period mean."""
+    work = _run_folder("check_e_bound")
     series = post.scenario_series("E-bound", "NOx", unit, clock)
-    rebuilt = {"highest 1-hour value": series.max(axis=0),
-            "highest calendar-day 24-hour average": post.daily_means(series, clock).max(axis=0),
-            "period mean over valid hours": series[clock.valid].sum(axis=0, dtype=np.float64) / clock.valid.sum()}
-    for name, plot in [("highest 1-hour value", "plot_1h.plt"), ("highest calendar-day 24-hour average", "plot_24h.plt"),
-                       ("period mean over valid hours", "plot_period.plt")]:
-        native = _plot_values(work / plot)
-        worst = float(np.max(np.abs(rebuilt[name] - native) / np.maximum(native, 1e-6)))
-        record(g, f"E-bound, {name}", worst < tol,
-               f"largest relative difference over {len(native):,} receptors {worst:.1e}; highest receptor {native.max():.2f} native, {rebuilt[name].max():.2f} from unit responses")
-    del series
+    _compare("E-bound, highest 1-hour value", _plot_values(work / "plot_1h.plt"), series.max(axis=0))
+    _compare("E-bound, highest calendar-day 24-hour average", _plot_values(work / "plot_24h.plt"), post.daily_means(series, clock).max(axis=0))
+    _compare("E-bound, period mean over valid hours", _plot_values(work / "plot_period.plt"),
+             series[clock.valid].sum(axis=0, dtype=np.float64) / clock.valid.sum())
 
-    # Group 5, the refined model against the screening: one engine alone, highest hour of the whole record.
-    # The screening was run for one engine of the row (screening.unit), so the comparison is made for that engine.
-    load = loads["governing_percent"]["NOx"]
+
+def screened_engine(unit: dict) -> None:
+    """Group 5, the refined model against the screening: one engine alone, highest hour of the whole record.
+
+    The screening was run for one engine of the row (``screening.unit``), so
+    the comparison is made for that engine and the others are reported.
+    """
+    g = "screening against the refined model"
+    site = config.site()
+    load = config.load("aermod")["loads"]["governing_percent"]["NOx"]
+    rate = post.rates()["gen"][load]["NOx"]
     ids = [u["id"] for u in site["generator"]["unit"]]
     screened_id = site["screening"]["unit"]
     k_screened = ids.index(screened_id)
-    each = [float(q["gen"][load]["NOx"] * unit["chi"][aermod.source_id(n, load)].max()) for n in range(1, n_units + 1)]
+    each = [float(rate * unit["chi"][aermod.source_id(n, load)].max()) for n in range(1, len(ids) + 1)]
     screened = max(float(r["max_1h_nox_ug_m3"]) for r in config.read_csv(config.RESULTS / "screening_by_load.csv"))
     others = [i for k, i in enumerate(ids) if k != k_screened]
-    record("screening against the refined model", f"the screened engine ({screened_id}) at full load, highest 1-hour NOx", each[k_screened] <= screened,
+    record(g, f"the screened engine ({screened_id}) at full load, highest 1-hour NOx", each[k_screened] <= screened,
            f"refined {each[k_screened]:,.0f} ug/m3, screening {screened:,.0f} ug/m3")
-    record("screening against the refined model", f"the other engines against the screening of {screened_id}", None,
+    record(g, f"the other engines against the screening of {screened_id}", None,
            "refined " + ", ".join(f"{v:,.0f}" for k, v in enumerate(each) if k != k_screened)
            + f" ug/m3 for {', '.join(others[:-1])} and {others[-1]}, screening {screened:,.0f}. "
            + ("The screening of one engine does not bound an engine at the end of the row." if max(each) > screened else "All below the screening value."))
 
-    # Run 2: one engine in the test window plus the boiler, as NO2 with total conversion: AERMOD's own three-year statistic.
-    number, _ = _direct_unit()
-    engine = aermod.source_id(number, load)
-    window = site["scenarios"]["test_window_hours"]
-    factors = {engine: [1.0 if h in window else 0.0 for h in range(1, 25)]}      # HROFDY factors, hour ending 1 to 24
-    rates = {engine: q["gen"][load]["NOx"], boiler: q["boiler"]["NOx"]}
-    work = _direct_run("check_t_bound", "NO2", "1", rates, factors,
-                       ["   RECTABLE  1 FIRST", "   RECTABLE  1 8TH", "   PLOTFILE  1 ALL 8TH plot_8th.plt", "   PLOTFILE  1 ALL FIRST plot_1st.plt"], rerun)
+
+def engine_in_window(unit: dict, clock) -> None:
+    """Group 4, one engine in the test window plus the boiler, as NO2 with total conversion."""
+    number, _ = _window_engine()
     series = post.scenario_series("T-bound", "NOx", unit, clock, engine=number)
-    dv, _ = post.design_value_98(series, clock)
-    native = _plot_values(work / "plot_8th.plt")
-    worst = float(np.max(np.abs(dv - native) / np.maximum(native, 1e-6)))
-    record(g, f"engine {number} in the test window with the boiler, total conversion, three-year mean of the annual eighth-highest daily maximum", worst < tol,
-           f"largest relative difference over {len(native):,} receptors {worst:.1e}; highest receptor {native.max():.2f} native, {dv.max():.2f} from unit responses")
+    _compare(f"engine {number} in the test window with the boiler, total conversion, {EIGHTH_HIGHEST}",
+             _plot_values(_run_folder("check_t_bound") / "plot_8th.plt"), post.design_value_98(series, clock)[0])
 
 
-def olm_run(rerun: bool = False) -> None:
-    """AERMOD's own ozone-limiting method against the same method applied to the unit responses.
+def ozone_limiting(unit: dict, clock) -> None:
+    """Group 4, AERMOD's own ozone-limiting method against the same method applied to the unit responses.
 
     AERMOD raises the ozone of stable hours to a floor (the lower of 40 ppb and
     the highest ozone of the previous 24 hours, scaled by stability). The
     guidance's equation has no such floor. The first run turns the floor off,
     so that both calculations use the same ozone and must agree. The second
-    run leaves it on and reports what it changes. Both runs give every source
-    the highest in-stack ratio of the sources, the treatment the results use
-    for combined plumes. The case is one engine in the test window with the
-    boiler, not the four-engine cases.
+    run leaves it on, and what it changes is reported. The case is one engine
+    in the test window with the boiler, not the four-engine cases.
     """
-    g = "direct AERMOD runs"
-    site = config.site()
-    tol = SETTINGS["direct_runs"]["rel_tol"]
+    number, engine = _window_engine()
     _, boiler = _units_and_boiler()
-    number, _ = _direct_unit()
-    load = config.load("aermod")["loads"]["governing_percent"]["NOx"]
-    engine = aermod.source_id(number, load)
-    q = post.rates()
-    unit = aermod.load_unit("unit")
-    clock = post.Clock(unit["dates"], flags=unit["flags"])
-
-    # The hourly ozone file. AERMOD turns ozone in ug/m3 into its NO2 equivalent with the ratio of the molar
-    # masses, 46/48. The file is written so that this gives the guidance's 1.880 ug/m3 of NO2 per ppb.
-    ozone = background.ozone_by_month_and_hour()[clock.month - 1, clock.hour - 1]
-    as_ug = ozone * units.NO2_UG_M3_PER_PPB * units.M_O3 / units.M_NO2_AERMOD     # ozone as NO2, the way AERMOD converts it
-    rows = [f"{int(y)} {int(m)} {int(d)} {int(h)} {v:.4f}\n" for y, m, d, h, v in zip(clock.year, clock.month, clock.day, clock.hour, as_ug)]
-    top = max(site["generator"]["no2_in_stack_ratio"], site["boiler"]["no2_in_stack_ratio"])
-    ratios = {engine: top, boiler: top}                   # the highest ratio for both sources, as the results use
-    window = site["scenarios"]["test_window_hours"]
-    factors = {engine: [1.0 if h in window else 0.0 for h in range(1, 25)]}
-    rates = {engine: q["gen"][load]["NOx"], boiler: q["boiler"]["NOx"]}
-    tables = ["   RECTABLE  1 FIRST", "   RECTABLE  1 8TH", "   PLOTFILE  1 ALL 8TH plot_8th.plt", "   PLOTFILE  1 ALL FIRST plot_1st.plt"]
-
-    # The same calculation from the unit responses.
-    mask = clock.window(window).astype(np.float32)[:, None]
-    gen_part = np.float32(rates[engine]) * np.asarray(unit["chi"][engine]) * mask
-    boiler_part = np.float32(rates[boiler]) * np.asarray(unit["chi"][boiler])
-    no2 = post.no2_olm(gen_part + boiler_part, np.float32(top) * (gen_part + boiler_part), ozone)
+    rates, _ = _window_rates()
+    mask = clock.window(config.site()["scenarios"]["test_window_hours"]).astype(np.float32)[:, None]
+    nox = np.float32(rates[engine]) * np.asarray(unit["chi"][engine]) * mask + np.float32(rates[boiler]) * np.asarray(unit["chi"][boiler])
+    no2 = post.no2_olm(nox, np.float32(_in_stack_ratio()) * nox, _hourly_ozone(clock))
+    eighth = post.design_value_98(no2, clock)[0]
     # For NO2, AERMOD's ranked 1-hour tables are means over the years of each year's ranked daily maxima.
     dmax = post.daily_max(no2)
     day_year = clock.year[::24]
-    rebuilt = {"three-year mean of the annual eighth-highest daily maximum": post.design_value_98(no2, clock)[0],
-            "three-year mean of the annual highest daily maximum": np.mean([dmax[day_year == y].max(axis=0) for y in clock.years], axis=0)}
-    plots = {"three-year mean of the annual eighth-highest daily maximum": "plot_8th.plt",
-             "three-year mean of the annual highest daily maximum": "plot_1st.plt"}
+    first = np.mean([dmax[day_year == y].max(axis=0) for y in clock.years], axis=0)
 
-    # First run: no ozone floor, so AERMOD and the unit responses must agree.
-    work = _direct_run("check_olm", "NO2", "1", rates, factors, tables, rerun,
-                       olm={"file": "ozone.dat", "rows": rows, "ratios": ratios, "no_ozone_floor": True})
-    for name, plot in plots.items():
-        native = _plot_values(work / plot)
-        worst = float(np.max(np.abs(rebuilt[name] - native) / np.maximum(native, 1e-6)))
-        record(g, f"ozone-limiting method without AERMOD's ozone floor, engine {number} in the test window with the boiler, {name}", worst < tol,
-               f"largest relative difference over {len(native):,} receptors {worst:.1e}; highest receptor {native.max():.2f} native, {rebuilt[name].max():.2f} from unit responses")
+    work = _run_folder("check_olm")
+    case = f"ozone-limiting method without AERMOD's ozone floor, engine {number} in the test window with the boiler"
+    _compare(f"{case}, {EIGHTH_HIGHEST}", _plot_values(work / "plot_8th.plt"), eighth)
+    _compare(f"{case}, three-year mean of the annual highest daily maximum", _plot_values(work / "plot_1st.plt"), first)
 
-    # Second run: AERMOD's floor on; the difference is reported.
-    work = _direct_run("check_olm_floor", "NO2", "1", rates, factors, tables, rerun,
-                       olm={"file": "ozone.dat", "rows": rows, "ratios": ratios})
-    name = "three-year mean of the annual eighth-highest daily maximum"
-    native = _plot_values(work / plots[name])
-    worst = float(np.max((native - rebuilt[name]) / np.maximum(native, 1e-6)))
-    record(g, "AERMOD's ozone floor in stable hours, same case with the floor on", None,
-           f"AERMOD higher by up to {100 * worst:.1f}% at a single receptor; highest receptor {native.max():.2f} with the floor, {rebuilt[name].max():.2f} without")
+    floor = _plot_values(_run_folder("check_olm_floor") / "plot_8th.plt")
+    worst = float(np.max((floor - eighth) / np.maximum(floor, 1e-6)))
+    record("direct AERMOD runs", "AERMOD's ozone floor in stable hours, same case with the floor on", None,
+           f"AERMOD higher by up to {100 * worst:.1f}% at a single receptor; highest receptor {floor.max():.2f} with the floor, {eighth.max():.2f} without")
 
 
 # --------------------------------------------- 6. CALPUFF and 7. pages and tables
@@ -750,10 +793,7 @@ def calpuff_tables() -> None:
 
 
 def pages(found_stale: list[str]) -> None:
-    """Group 7: the tables of the pages, the table step itself, and the sensitivity base case against the full run.
-
-    Writes ``results/check_report.csv`` and rebuilds the pages from it.
-    """
+    """Group 7: the tables of the pages, the table step itself, and the sensitivity base case against the full run."""
     g = "pages and tables"
     record(g, "tables in the pages equal the result files as found, before any rebuild", not found_stale,
            "current" if not found_stale else "run the tables step for: " + ", ".join(found_stale))
@@ -782,39 +822,109 @@ def pages(found_stale: list[str]) -> None:
     else:
         record(g, name, None, "not run: the sensitivity step has not been run")
 
-    # The pages are rebuilt from the result files, this report included, and must then be current.
-    # If they are not, the row is set to FAIL and the pages are rebuilt once more so that they show it.
-    row = {"group": g, "check": "tables in the README and the method notes equal the result files", "result": "pass",
-           "detail": "rebuilt from the result files and compared"}
+
+def rebuild_pages() -> None:
+    """Write ``results/check_report.csv`` and rebuild the pages from the result files, which must then be current.
+
+    If they are not, the row is set to FAIL and the pages are rebuilt once
+    more so that they show it.
+    """
+    row = dict(REBUILT)
     REPORT.append(row)
-    config.write_csv(config.RESULTS / "check_report.csv", REPORT)
+    config.write_csv(CHECK_REPORT, REPORT)
     report.build()
     stale = report.stale()
     if stale:
         row["result"], row["detail"] = "FAIL", "not current after a rebuild: " + ", ".join(stale)
-        config.write_csv(config.RESULTS / "check_report.csv", REPORT)
+        config.write_csv(CHECK_REPORT, REPORT)
         report.build()
-    print(f"{row['result']}  [{g}] {row['check']}: {row['detail']}")
+    print(f"{row['result']}  [{row['group']}] {row['check']}: {row['detail']}")
 
 
 # ------------------------------------------------------------------------ driver
 
-def build(rerun: bool = False) -> None:
-    """Run every group in order, write the report, and exit with status 1 if any check fails."""
+def evaluate() -> list[dict]:
+    """Run every check on the existing output, in the order of the report. Returns the rows of the hand calculations.
+
+    It writes nothing in the repository and starts no model. A direct run
+    without output stops it before the first check.
+    """
+    missing = [tag for tag in DIRECT_RUNS if not _finished(tag)]
+    if missing:
+        sys.exit(f"error: no output of the direct runs {', '.join(missing)}. Run the check-runs step first.")
     REPORT.clear()
-    found_stale = report.stale()            # the pages as found, before this run rebuilds anything
+    found_stale = report.stale()            # the pages as found, before anything is rebuilt
     worked_cases()
     production_cases()
-    hand_calculations()
+    hand_rows = hand_calculations()
     meteorology()
-    direct_runs(rerun)
-    olm_run(rerun)
+    unit = aermod.load_unit("unit")
+    clock = post.Clock(unit["dates"], flags=unit["flags"])
+    emergency_bound(unit, clock)
+    screened_engine(unit)
+    engine_in_window(unit, clock)
+    ozone_limiting(unit, clock)
     calpuff_reader()
     calpuff_tables()
     pages(found_stale)
+    return hand_rows
+
+
+def finish() -> None:
+    """Print the count of checks, and exit with status 1 if any failed."""
     failed = [r for r in REPORT if r["result"] == "FAIL"]
     reported = [r for r in REPORT if r["result"] == "reported"]
     tested = len(REPORT) - len(reported)
-    print(f"\n{tested - len(failed)} of {tested} checks pass, {len(reported)} values reported")
+    print(f"\n{tested - len(failed)} of {tested} checks pass, {len(reported)} reported only")
     if failed:
         sys.exit(1)
+
+
+def _same_rows(path: Path, rows: list[dict]) -> bool:
+    """True when a saved CSV file holds these rows under the same heading."""
+    if not path.exists():
+        return False
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.reader(handle)) == [list(rows[0]), *([str(v) for v in row.values()] for row in rows)]
+
+
+def _stale_results(hand_rows: list[dict]) -> list[str]:
+    """The saved files of the checks that differ from this run.
+
+    The last row of the saved report describes the rebuild that wrote it, which
+    must have passed.
+    """
+    saved = {HAND_CHECKS: hand_rows, CHECK_REPORT: [*REPORT, REBUILT]}
+    return [path.name for path, rows in saved.items() if not _same_rows(path, rows)]
+
+
+def saved_ozone_table() -> None:
+    """The ozone table saved by the results step against the station data."""
+    path = config.RESULTS / "ozone_month_hour_ppb.csv"
+    same = _same_rows(path, background.ozone_rows(background.ozone_table()))
+    record("saved ozone table", "the saved ozone table equals the station data", same,
+           "current" if same else f"run the results step for: {path.name}")
+
+
+def validate() -> None:
+    """The ``validate`` step: every check on the existing output, then the saved check results and ozone table against this run."""
+    differ = _stale_results(evaluate())
+    record("saved check results", "the saved check results equal this run", not differ,
+           "current" if not differ else "run the check-report step for: " + ", ".join(differ))
+    saved_ozone_table()
+    finish()
+
+
+def build_report() -> None:
+    """The ``check-report`` step: every check, the result files of the checks, and the tables of the pages.
+
+    The row on the ozone table comes after the rebuild, so it is printed and
+    counted but not saved.
+    """
+    hand_rows = evaluate()
+    replaced = _stale_results(hand_rows)
+    print("check-report: " + (f"replacing {' and '.join(replaced)}, not the same as this run" if replaced else "saved check results current"))
+    config.write_csv(HAND_CHECKS, hand_rows)
+    rebuild_pages()
+    saved_ozone_table()
+    finish()

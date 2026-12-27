@@ -86,7 +86,7 @@ Here $`N_0`$ is the concentration at which the polynomial $`P`$ first reaches 0.
 
 ![ARM2 curves](../figures/arm2_curves.png)
 
-The polynomial is a fit to monitoring data and has no meaning far beyond them. Past 571 µg/m³ the urban curve swings to 1.1 at 1,200 µg/m³ and below zero at 1,500, which is why the ratio is held at 0.2 from that concentration on. The check step verifies both numbers.
+The polynomial is a fit to monitoring data and has no meaning far beyond them. Past 571 µg/m³ the urban curve swings to 1.1 at 1,200 µg/m³ and below zero at 1,500, which is why the ratio is held at 0.2 from that concentration on. The checks verify where the curve first reaches 0.2, that it exceeds 1 at 1,200 µg/m³ and that the ratio used there is 0.2.
 
 At the NOx levels of the bounds the curve sits on that floor, so Tier 2 is one fifth of Tier 1 there.
 
@@ -101,7 +101,7 @@ $$\mathrm{NO_2} = ISR \times \mathrm{NO_x} + \min\bigl(\mathrm{O_3},\ (0.9 - ISR
 | Ratio used for combined plumes | 0.100, the highest of the sources | NO2 guidance, section 3.2.1.3.1 |
 | Ozone | One value for each month and hour of the day, the second highest in three years at the baseline station | NO2 guidance, Appendix C, option 2. Table in `results/ozone_month_hour_ppb.csv` |
 
-AERMOD's own ozone-limiting option adds one thing the guidance's equation does not have, a floor on the ozone of stable hours. The results here follow the guidance's equation, and the check step reports what the floor would change.
+AERMOD's own ozone-limiting option adds one thing the guidance's equation does not have, a floor on the ozone of stable hours. The results here follow the guidance's equation, and the checks report what the floor would change.
 
 The two refined tiers rest on different evidence, one on ambient NO2 to NOx ratios across the province and the other on local ozone, and they give nearly the same value for the test bound. That is an agreement between two limits, the floor of the ARM2 curve and the ozone available, and not a confirmation of either. For the emergency bound the ozone-limiting result is lower, because four engines emit far more NO than the ozone at the fence line can convert. Which tier a regulator accepts for a source this close to its boundary is a question for the modelling plan.
 
@@ -230,7 +230,7 @@ The test window ends at 17:00. In December and January the hour ending 17:00 fal
 | roughness 1.0 m | Roughness length of 1.0 m in every sector and season, the table value for built-up land | 1,058 (+32%) | 212 (+32%) | 3,916 (+20%) | 59.5 (+4%) |
 <!-- /table -->
 
-Each row changes one choice of the base case. A change smaller than 0.5% is not shown. The cases use the 785 inner receptors (the property line, the 20 m and 50 m grids, which cover a square of 1 km, and the discrete receptors), and the first row must equal the full run, which the check step verifies.
+Each row changes one choice of the base case. A change smaller than 0.5% is not shown. The cases use the 785 inner receptors (the property line, the 20 m and 50 m grids, which cover a square of 1 km, and the discrete receptors), and the first row must equal the full run, which the checks verify.
 
 The no-building case shows what the wake adds. The ARM2 curve for coastal stations changes nothing, because both curves are on their floor of 0.2 at these concentrations.
 

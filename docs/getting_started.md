@@ -32,9 +32,9 @@ python -m venv .venv
 
 `fetch` downloads AERMOD, AERMET, AERSCREEN with MAKEMET and BPIPPRM from the EPA, the airport's hourly observations and the soundings from NOAA, and the baseline station's files from the BC air data archive. Each model archive is compared with a recorded SHA-256 value. If the EPA has posted a newer version the step stops and says so, because a new version can change the results. To go on with the newer version, replace the recorded value in `config/downloads.toml` and expect the tables to differ.
 
-`all` runs the steps below in order, except the ones marked optional. A single step can be run by its name. `fetch` and the run steps create three folders that are not tracked: `_tools` (programs), `_raw` (downloads) and `_work` (model output). The whole run takes about an hour and a half, plus the downloads.
+`all` runs the steps below in order, except the ones marked optional or not part of `all`. A single step can be run by its name. `fetch` and the run steps create three folders that are not tracked: `_tools` (programs), `_raw` (downloads) and `_work` (model output). The whole run takes about an hour and a half, plus the downloads.
 
-After `all`, the check step reports every check passing, and `git status` should show no change under `results/`, `figures/` or the pages. The model files kept under `models/` and `met/` carry the date and time of their run, so they do change.
+`all` ends with `check-report`, which should report every check passing, and `git status` should show no change under `results/`, `figures/` or the pages. The model files kept under `models/` and `met/` carry the date and time of their run, so they do change.
 
 | Step | Module | What it does | Time |
 |---|---|---|---|
@@ -50,13 +50,57 @@ After `all`, the check step reports every check passing, and `git status` should
 | `sensitivity` | `sensitivity` | Eight more AERMOD runs and three more AERMET runs on the near receptors. Finished runs are kept and reused | about 30 minutes |
 | `figures` | `plots` | Every figure, from the result tables | under a minute |
 | `tables` | `report` | The tables inside the README and the notes | seconds |
-| `check` | `checks` | Worked cases, hand calculations and four direct AERMOD runs. Finished runs are kept and reused. `check --rerun` repeats them | about 15 minutes the first time |
+| `check-runs` | `checks` | The four direct AERMOD runs that the checks compare with. A run whose output is there is kept. `check-runs --rerun` repeats all four, which is needed after an interrupted run | about 15 minutes the first time |
+| `check-report` | `checks` | Every check, from the worked cases to the direct runs. Saves the results of the checks and rebuilds the tables of the pages from them | under a minute |
+| `validate` | `checks` | Not part of `all`. The same checks on the existing output. It starts no model and changes no output | under a minute |
+| `compare` | `reference` | Not part of `all`. The files in `results/`, `figures/` and `models/` against the reference values in `reference/` | seconds |
+| `record` | `reference` | Not part of `all`. Saves the present output as the new reference values, with a reason | seconds |
 | `calpuff` | `calpuff` | Optional. One case in CALPUFF with two downwash treatments, sixteen runs, up to six at a time, and the comparison with AERMOD. Finished runs are kept and reused. The program is obtained separately (see the [CALPUFF note](calpuff.md)) | about 1.5 hours |
 | `workbook` | `workbook` | Optional. Builds the inventory workbook, lets Excel recalculate and save it, and compares its values with the script. Needs Excel | under a minute |
 
+## Check the output
+
+```powershell
+.venv\Scripts\python -m plumetrace validate
+```
+
+`validate` tests the output that is already there and leaves it as it is. It does not test whether that output belongs to the present files in `config/`, so the steps after a change to the case come first. It also compares the saved results of the checks with its own, and the saved ozone table with the station data. To rebuild the check output, run the other two steps in this order.
+
+```powershell
+.venv\Scripts\python -m plumetrace check-runs
+```
+
+```powershell
+.venv\Scripts\python -m plumetrace check-report
+```
+
+`validate` and `check-report` need the model output, the station data and the result files of the steps before them, but not the figures. The base case of the sensitivity runs is compared with the full run when `results/sensitivity.csv` exists. Both stop with a message when a direct run is missing. Both end with exit status 1 if a check fails. An unknown step or option ends with exit status 2 before any step runs. [QA and limits](qa_and_limits.md) lists which step holds each check.
+
+## Compare with the reference values
+
+`reference/` holds a copy of every result table and a hash of every figure and of every file in `models/`. This command lists every number that differs by more than the tolerance and every text that differs, each with its file, row, column and both values. It also lists missing and new files, rows and columns, and the other files whose hash has changed. It ends with exit status 1 if there is any difference.
+
+```powershell
+.venv\Scripts\python -m plumetrace compare
+```
+
+The tables are compared cell by cell. The columns that identify a row are compared as text. The run dates and times that the model programs write are left out of the hashes. The hash of a figure depends on the version of Matplotlib and the fonts of the computer, so a figure drawn elsewhere can differ while its table is the same. The tolerances and the rules for dates are in `reference/settings.toml`, and a change to that file is a difference as well.
+
+A change that is meant to move a value is recorded in two calls. The first prints the differences and a code, and leaves the reference values as they are. The second saves the new values, with the code and the reason that is to be kept.
+
+```powershell
+.venv\Scripts\python -m plumetrace record --reason="why the values change"
+```
+
+```powershell
+.venv\Scripts\python -m plumetrace record --reason="why the values change" --confirm=code
+```
+
+The reason, the differences and the replaced tables are kept in `reference/history/`. Where no values have been recorded yet, `record` saves the present ones without a reason.
+
 ## Tests
 
-The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics and the command line. They need no model program or download and run in a few seconds.
+The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics, the reference values, the check steps and the command line. They need no model program or download and run in a few seconds.
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-dev.txt -e ".[gis,plot]"
@@ -66,7 +110,7 @@ The unit tests in `tests/` cover the unit conversions, the NO2 methods, the stat
 .venv\Scripts\python -m pytest
 ```
 
-They complement the `check` step, which runs the models and compares the results with direct runs and hand calculations.
+They complement the checks, which test the model output against direct runs and hand calculations.
 
 The first command also installs the package in editable mode, so that the Python of `.venv` runs `-m plumetrace` from any folder. The files stay in the repository, and only this mode is supported, because the steps read `config/` and write their results beside the package. `gis` adds the reader of the land cover raster and `plot` adds Matplotlib.
 
@@ -80,7 +124,7 @@ Two more commands check the style and the types of the code. Their rules are in 
 .venv\Scripts\python -m mypy
 ```
 
-GitHub runs the tests and these checks on Windows and Ubuntu, together with `ruff format --check .` for the layout of the files that `pyproject.toml` does not exclude.
+GitHub runs the tests and these checks on Windows and Ubuntu, together with `ruff format --check .` for the layout of the files that `pyproject.toml` does not exclude and `compare` for `results/`, `figures/` and `models/`.
 
 ## Where things are
 
@@ -96,11 +140,11 @@ GitHub runs the tests and these checks on Windows and Ubuntu, together with `ruf
 
 ## Change the case
 
-Edit `config/site.toml` and run the steps that depend on the change. A new stack height, for example, needs `inventory`, `bpip`, `aerscreen`, `aermod`, `results`, `figures` and `tables`, and `workbook` if the workbook is kept current. A new test window or schedule needs only `results`, `figures` and `tables`, because the hourly responses do not change.
+Edit `config/site.toml` and run the steps that depend on the change. A new stack height, for example, needs `inventory`, `bpip`, `aerscreen`, `aermod`, `results`, `sensitivity`, `figures` and `tables`, and `workbook` if the workbook is kept current. A new test window or schedule needs only `results`, `sensitivity`, `figures` and `tables` before the checks, because the hourly responses do not change.
 
-Three steps keep finished model runs. After any change to the case, delete the folders `_work/aermod/sens_*` and the sensitivity meteorology `_work/aermet/yvr_alt`, `_work/aermet/yvr_z0` and `_work/aermet/yvr_z1` before running `sensitivity`, delete `_work/calpuff/*` before running `calpuff`, and run `check --rerun`, or their results will describe the old case.
+Three steps keep finished model runs, `sensitivity`, `calpuff` and `check-runs`. After any change to the case, delete the folders `_work/aermod/sens_*` and the sensitivity meteorology `_work/aermet/yvr_alt`, `_work/aermet/yvr_z0` and `_work/aermet/yvr_z1` before running `sensitivity`, delete `_work/calpuff/*` before running `calpuff`, and run `check-runs --rerun` and then `check-report`, or their results will describe the old case.
 
-After `calpuff` or `workbook` is run on its own, run `figures`, `tables` and `check` again, so that the pages take up the new tables.
+After `calpuff` or `workbook` is run on its own, run `figures`, `tables` and `check-report` again, so that the pages take up the new tables.
 
 Three modules are not steps. `config` holds the paths and reads the configuration files, `units` holds the constants and conversions, and `__main__` is the command line.
 

@@ -19,7 +19,7 @@ the form of the objective.
 
 Reads ``_raw/bc_air/<parameter>_<year>.parquet``. Writes
 ``results/baseline_station.csv`` and ``results/baseline_no2_by_hour.csv``, and
-``results/ozone_month_hour_ppb.csv`` when the ozone table is built.
+``results/ozone_month_hour_ppb.csv`` through ``ozone_by_month_and_hour``.
 """
 
 from __future__ import annotations
@@ -126,7 +126,7 @@ def _ozone_rank(n_years: int) -> int:
     return oz["rank"] if n_years >= oz["rank_min_years"] else oz["rank_fewer_years"]
 
 
-def ozone_by_month_and_hour() -> np.ndarray:
+def ozone_table() -> np.ndarray:
     """Ozone in ppb for each month and hour of the day, for the ozone-limiting method.
 
     The NO2 guidance (Appendix C) lets an applicant build the ozone data set
@@ -134,7 +134,7 @@ def ozone_by_month_and_hour() -> np.ndarray:
     month, the second highest of that month and hour over three or more years
     of data, or the highest when fewer years are used. The array returned has
     twelve rows and twenty-four columns, the column being the hour's start.
-    The table is also written to ``results/ozone_month_hour_ppb.csv``.
+    Nothing is written.
     """
     years = config.site()["baseline"]["years"]
     stack = []
@@ -149,8 +149,18 @@ def ozone_by_month_and_hour() -> np.ndarray:
     table = np.zeros((12, 24))                         # month 1-12 as rows 0-11, hour-starting 0-23 as columns
     for (month, hour), group in data.groupby(["month", "hour"]):
         table[month - 1, hour] = np.sort(group["o3"].to_numpy())[-rank]
-    rows = [{"month": m + 1, **{f"h{h:02d}": round(float(table[m, h]), 1) for h in range(24)}} for m in range(12)]
-    config.write_csv(config.RESULTS / "ozone_month_hour_ppb.csv", rows)
+    return table
+
+
+def ozone_rows(table: np.ndarray) -> list[dict]:
+    """The rows of ``results/ozone_month_hour_ppb.csv``: one month each, in ppb with one decimal."""
+    return [{"month": m + 1, **{f"h{h:02d}": round(float(table[m, h]), 1) for h in range(24)}} for m in range(12)]
+
+
+def ozone_by_month_and_hour() -> np.ndarray:
+    """The array of ``ozone_table``, also written to ``results/ozone_month_hour_ppb.csv``."""
+    table = ozone_table()
+    config.write_csv(config.RESULTS / "ozone_month_hour_ppb.csv", ozone_rows(table))
     return table
 
 

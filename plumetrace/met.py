@@ -37,10 +37,8 @@ TAG = _SETTINGS["run"]["tag"]    # file stem of the base run
 
 
 def work_dir(tag: str = "base"):
-    """The work folder of one AERMET run, created if it does not exist."""
-    path = config.WORK / "aermet" / tag
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    """The work folder of one AERMET run."""
+    return config.WORK / "aermet" / tag
 
 
 def _require_west_of_greenwich() -> None:
@@ -185,6 +183,7 @@ def run(tag: str | None = None, alternate_upper_air: bool = False, roughness: fl
     tag = tag or TAG
     met = config.site()["meteorology"]
     work = work_dir(tag)
+    work.mkdir(parents=True, exist_ok=True)
     prefix = "upper_air_alternate" if alternate_upper_air else "upper_air"
     ua = {"igra": met[f"{prefix}_igra_id"], "id": met[f"{prefix}_id"], "lat": met[f"{prefix}_latitude"],
           "lon": met[f"{prefix}_longitude"], "elev": met[f"{prefix}_elevation_m"]}

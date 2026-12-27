@@ -1,0 +1,23 @@
+pollutant,quantity,g_per_bhp_h,kind
+NOx,"data sheet, 25% load",3.4,"hourly rate at one load, nominal"
+NOx,"data sheet, 50% load",3.2,"hourly rate at one load, nominal"
+NOx,"data sheet, 75% load",5.3,"hourly rate at one load, nominal"
+NOx,"data sheet, 100% load",6.2,"hourly rate at one load, nominal"
+NOx,"data sheet, D2 cycle-weighted NOx + total HC (10% mode from the 25% value)",4.4728,cycle average
+NOx,"EPA Tier 2 engine standard, NMHC + NOx",4.7725,limit on the cycle average
+NOx,"AP-42 section 3.4, uncontrolled",10.8862,"population average, all makers and duty cycles"
+NOx,"AP-42 section 3.4, controlled",5.8967,"population average, all makers and duty cycles"
+CO,"data sheet, 25% load",0.64,"hourly rate at one load, nominal"
+CO,"data sheet, 50% load",0.53,"hourly rate at one load, nominal"
+CO,"data sheet, 75% load",0.21,"hourly rate at one load, nominal"
+CO,"data sheet, 100% load",0.4,"hourly rate at one load, nominal"
+CO,"data sheet, D2 cycle-weighted CO (10% mode from the 25% value)",0.409,cycle average
+CO,"EPA Tier 2 engine standard, CO",2.6099,limit on the cycle average
+CO,AP-42 section 3.4,2.4948,"population average, all makers and duty cycles"
+PM,"data sheet, 25% load",0.22,"hourly rate at one load, nominal"
+PM,"data sheet, 50% load",0.18,"hourly rate at one load, nominal"
+PM,"data sheet, 75% load",0.03,"hourly rate at one load, nominal"
+PM,"data sheet, 100% load",0.08,"hourly rate at one load, nominal"
+PM,"data sheet, D2 cycle-weighted PM (10% mode from the 25% value)",0.1171,cycle average
+PM,"EPA Tier 2 engine standard, PM",0.1491,limit on the cycle average
+PM,AP-42 section 3.4,0.3175,"population average, all makers and duty cycles"

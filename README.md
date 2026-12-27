@@ -323,6 +323,8 @@ More in [docs/calpuff.md](docs/calpuff.md), including the settings, the treatmen
 
 A row marked reported states a value and is not counted as a check. When the `workbook` step is run, the workbook is recalculated and saved by Excel, and its saved values are compared cell by cell with the script. More in [docs/qa_and_limits.md](docs/qa_and_limits.md).
 
+The `validate` step repeats these checks on existing output and changes none of it. The direct runs and the tables are rebuilt by `check-runs` and `check-report`. The `compare` step lists every value of the result tables that has moved from the recorded reference values by more than a small tolerance, and every figure and file in `models/` that has changed in more than its run date and time.
+
 ## Limits
 
 1. The site is hypothetical, and no modelling plan was reviewed.
@@ -358,7 +360,8 @@ The unit tests need no model program or download. They use the packages in `requ
 | `met/` | AERMET control file and report, surface characteristics |
 | `models/` | Inputs and key outputs of BPIPPRM, AERSCREEN and AERMOD, and the CALPUFF settings |
 | `plumetrace/` | The code. The steps and their modules are listed in [docs/getting_started.md](docs/getting_started.md) |
-| `tests/` | Unit tests of the conversions, NO2 methods, statistics and command line |
+| `tests/` | Unit tests of the conversions, NO2 methods, statistics, reference values, check steps and command line |
+| `reference/` | The recorded values of the result tables, and the hashes of the figures and of the files in `models/` |
 | `results/` | Result tables |
 | `figures/` | Figures, drawn from the result tables |
 | `docs/` | Modelling plan, method notes, the CALPUFF note, getting started |

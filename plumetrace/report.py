@@ -3,7 +3,7 @@
 Tables in the Markdown files sit between marker comments and are rewritten
 from the result files by ``python -m plumetrace tables``, so the prose pages
 cannot drift from the result files. Numbers in the running text are not
-covered. The check step verifies that the tables are current.
+covered. The checks verify that the tables are current.
 
 Reads the result files under ``results/``, ``met/`` and ``models/``, the case
 in ``config/site.toml`` and the page list in ``config/report.toml``. Writes
@@ -13,6 +13,7 @@ the pages in place, and only those whose tables differ from the result files.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from . import config
 
@@ -21,6 +22,7 @@ SETTINGS = config.load("report")
 _CALPUFF = config.load("calpuff")["comparison"]
 _PAIRS_FIELD = f"pairs_within_factor_{_CALPUFF['pair_factor']:g}_pct"      # as calpuff.PAIRS_FIELD
 PAGES = SETTINGS["pages"]["files"]
+CHECK_FILES = ("hand_checks.csv", "check_report.csv")      # result files that the check-report step writes
 
 # Words for counts, ranks and loads in table labels and result notes.
 _COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
@@ -118,7 +120,7 @@ def annual() -> str:
 
 
 def hand_checks() -> str:
-    """The hand calculations of the check step."""
+    """The hand calculations of the checks."""
     rows = config.read_csv(config.RESULTS / "hand_checks.csv")
     return _table(["Check", "Steps", "Result", "Expectation"], [[r["check"], r["steps"], r["result"], r["expectation"]] for r in rows], "llll")
 
@@ -352,14 +354,32 @@ def render(text: str) -> str:
     return MARK.sub(lambda m: m.group(1) + BLOCKS[m.group(2)]() + "\n" + m.group(4), text)
 
 
+def _block_is_current(block: re.Match) -> bool:
+    """True when one table block equals its result files.
+
+    It is stale when a file saved by the checks is missing, since
+    ``check-report`` writes it again. Any other missing result file is an error.
+    """
+    try:
+        return render(block.group()) == block.group()
+    except FileNotFoundError as error:
+        if Path(error.filename).name not in CHECK_FILES:
+            raise
+        return False
+
+
+def _is_current(path: Path) -> bool:
+    """True when a page is there and every table in it equals the result files."""
+    if not path.exists():
+        return False
+    # Every block is tested before the answer, so that a stale one does not hide a missing result file further down.
+    blocks = [_block_is_current(m) for m in MARK.finditer(path.read_text(encoding="utf-8"))]
+    return all(blocks)
+
+
 def stale() -> list[str]:
-    """Pages whose tables differ from the result files."""
-    out = []
-    for page in PAGES:
-        path = config.ROOT / page
-        if path.exists() and render(path.read_text(encoding="utf-8")) != path.read_text(encoding="utf-8"):
-            out.append(page)
-    return out
+    """Pages that are missing or whose tables differ from the result files."""
+    return [page for page in PAGES if not _is_current(config.ROOT / page)]
 
 
 def build() -> None:

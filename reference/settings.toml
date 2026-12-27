@@ -1,0 +1,92 @@
+# How the outputs are compared with the recorded reference. Read by plumetrace/reference.py.
+
+folders = ["results", "figures", "models"]
+
+# Files matching these patterns are compared cell by cell. Every other file in the
+# folders is compared by its SHA-256 hash.
+tables = ["results/*.csv"]
+
+# A number passes when |found - expected| <= max(absolute, relative * |expected|).
+# These only absorb floating-point noise. The columns that identify a row are compared as text.
+# Text cells have to match exactly.
+[tolerance]
+absolute = 1e-9
+relative = 1e-9
+
+# Columns that identify a row. Their values have to be unique within the table.
+[keys]
+"results/annual_emissions.csv" = ["source", "activity", "pollutant"]
+"results/baseline_no2_by_hour.csv" = ["hour_starting"]
+"results/baseline_station.csv" = ["parameter", "year"]
+"results/calpuff_alignment.csv" = ["calpuff_hour_minus_aermod_hour"]
+"results/calpuff_carryover.csv" = ["downwash", "hours"]
+"results/calpuff_comparison.csv" = ["period", "model", "downwash"]
+"results/calpuff_hours.csv" = ["quantity"]
+"results/calpuff_mass_balance.csv" = ["downwash", "year"]
+"results/calpuff_numerics.csv" = ["quantity"]
+"results/calpuff_prime_runs.csv" = ["run"]
+"results/calpuff_quantiles.csv" = ["percentile"]
+"results/check_report.csv" = ["group", "check"]
+"results/completeness_consequence.csv" = ["quantity"]
+"results/controlling_conditions.csv" = ["scenario", "quantity", "year"]
+"results/emission_rates.csv" = ["source", "case", "pollutant"]
+"results/evidence_comparison.csv" = ["pollutant", "quantity"]
+"results/hand_checks.csv" = ["check"]
+"results/landcover_sectors_met_station.csv" = ["sector"]
+"results/landcover_shares.csv" = ["place", "land_type"]
+"results/met_completeness_monthly.csv" = ["year", "month"]
+"results/met_summary.csv" = ["quantity"]
+"results/no2_baseline_methods.csv" = ["scenario", "no2_method"]
+"results/ozone_month_hour_ppb.csv" = ["month"]
+"results/receptor_fields.csv" = ["x_m", "y_m"]
+"results/receptors.csv" = ["index"]
+"results/rejected_period_2022_2024/met_completeness_monthly.csv" = ["year", "month"]
+"results/rejected_period_2022_2024/met_summary.csv" = ["quantity"]
+"results/results_summary.csv" = ["scenario", "pollutant", "statistic", "method"]
+"results/screening_by_load.csv" = ["load_percent"]
+"results/sensitivity.csv" = ["case"]
+"results/stack_parameters.csv" = ["source", "case"]
+
+# Run dates and times that the model programs write into their output. Each rule replaces
+# only the matched stamp, in the named files, before the hash is taken.
+
+[[normalize]]
+files = "models/aermod/*/summary.txt"
+pattern = '(?m)^([ \t\f]*\*\*\* AERMOD - VERSION[^\n]*\*\*\*[ \t]+)\d\d/\d\d/\d\d(?=[ \t\r]*$)'
+replacement = '\g<1><date>'
+
+[[normalize]]
+files = "models/aermod/*/summary.txt"
+pattern = '(?m)^([ \t\f]*\*\*\* AERMET - VERSION[^\n]*\*\*\*[ \t]+)\d\d:\d\d:\d\d(?=[ \t\r]*$)'
+replacement = '\g<1><time>'
+
+# The time stands alone on the line under the dated banner. It comes first because it needs the date as written.
+[[normalize]]
+files = "models/aerscreen/*/AERSCREEN.OUT"
+pattern = '(?m)^([ \t]*AERSCREEN \d+ / AERMOD \d+[ \t]+\d\d/\d\d/\d\d[ \t\r]*\n[ \t]+)\d\d:\d\d:\d\d(?=[ \t\r]*$)'
+replacement = '\g<1><time>'
+
+[[normalize]]
+files = "models/aerscreen/*/AERSCREEN.OUT"
+pattern = '(?m)^([ \t]*AERSCREEN \d+ / AERMOD \d+[ \t]+)\d\d/\d\d/\d\d'
+replacement = '\g<1><date>'
+
+[[normalize]]
+files = "models/bpip/bpip.out"
+pattern = '(?m)^([ \t]*DATE : )[ \d]?\d/[ \d]?\d/\d{4}'
+replacement = '\g<1><date>'
+
+[[normalize]]
+files = "models/bpip/bpip.out"
+pattern = '(?m)^([ \t]*TIME : )[ \d]?\d:[ \d]?\d:[ \d]?\d'
+replacement = '\g<1><time>'
+
+[[normalize]]
+files = "models/bpip/bpip.sum"
+pattern = '(?m)^([ \t]*DATE : )[ \d]?\d/[ \d]?\d/\d{4}'
+replacement = '\g<1><date>'
+
+[[normalize]]
+files = "models/bpip/bpip.sum"
+pattern = '(?m)^([ \t]*TIME : )[ \d]?\d:[ \d]?\d:[ \d]?\d'
+replacement = '\g<1><time>'

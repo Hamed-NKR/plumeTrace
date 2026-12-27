@@ -1,0 +1,13 @@
+case,what_changes,tbound_no2_tier1_ug_m3,tbound_no2_tier1_change_pct,tbound_no2_tier2_ug_m3,tbound_no2_tier2_change_pct,ebound_nox_highest_hour_ug_m3,ebound_nox_highest_hour_change_pct,boiler_no2_tier1_ug_m3,boiler_no2_tier1_change_pct
+base,Base case on the inner receptors,798.55,0.0,159.71,0.0,3266.65,0.0,57.43,0.0
+stack 17 m,Generator stacks at 17 m instead of 12 m,571.07,-28.5,115.08,-27.9,2196.09,-32.8,57.43,0.0
+stack 25 m,"Generator stacks at 25 m, the good engineering practice formula height for this building",267.19,-66.5,89.42,-44.0,819.13,-74.9,57.43,0.0
+no building,"The same stacks with no building, so no downwash",113.41,-85.8,80.03,-49.9,743.81,-77.2,7.92,-86.2
+test at 75% load,Maintenance test at 75% load instead of full load,598.41,-25.1,126.99,-20.5,3266.65,0.0,57.43,0.0
+midday window,Test window 11:00 to 15:00 instead of 09:00 to 17:00,699.3,-12.4,139.86,-12.4,3266.65,0.0,57.43,0.0
+night window,"Test window 00:00 to 06:00, to show what the daytime window avoids",1169.89,46.5,233.98,46.5,3266.65,0.0,57.43,0.0
+"ARM2, coastal",BC ARM2 curve for coastal stations instead of the urban curve,798.55,0.0,159.71,0.0,3266.65,0.0,57.43,0.0
+urban option,"AERMOD's urban option for every source, population 2,600,000",888.68,11.3,177.74,11.3,3561.88,9.0,55.65,-3.1
+second sounding,"Soundings from Port Hardy, British Columbia instead of the first choice",805.86,0.9,161.17,0.9,3266.65,0.0,57.43,0.0
+roughness 0.51 m,"Roughness length of 0.51 m in every sector and season, the value of the land around the site",979.17,22.6,195.83,22.6,3702.81,13.4,58.15,1.2
+roughness 1.0 m,"Roughness length of 1.0 m in every sector and season, the table value for built-up land",1057.97,32.5,211.59,32.5,3916.03,19.9,59.51,3.6

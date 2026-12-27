@@ -1,0 +1,13 @@
+run,hours_completed,how_it_ended
+2021-01,744 of 744 hours,completed
+2021-02,672 of 672 hours,completed
+2021-03,560 of 744 hours,"stopped by a numerical error (a negative square root in a wind profile routine, reached from the plume rise step)"
+2021-04,128 of 720 hours,"stopped by a numerical error (a negative square root in a wind profile routine, reached from the plume rise step)"
+2021-05,744 of 744 hours,completed
+2021-06,720 of 720 hours,completed
+2021-07,744 of 744 hours,completed
+2021-08,744 of 744 hours,completed
+2021-09,720 of 720 hours,completed
+2021-10,744 of 744 hours,completed
+2021-11,720 of 720 hours,completed
+2021-12,443 of 744 hours,"stopped by a numerical error (a negative square root in a wind profile routine, reached from the plume rise step)"
