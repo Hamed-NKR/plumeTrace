@@ -97,14 +97,6 @@ stack_temperature_k = 423.15
 excess_o2_percent_dry = 3.0
 natural_gas_hhv_btu_per_scf = 1020.0
 
-[cooling_tower]
-id = "CT1"
-description = "Induced-draft wet cooling tower, inventory only"
-circulating_flow_m3_per_h = 300.0
-total_dissolved_solids_mg_per_l = 1500.0   # assumed circulating-water quality
-pm25_fraction_of_drift_pm = 1.0            # stated assumption, upper bound
-operating_hours_per_year = 8760
-
 # ---------------------------------------------------------------- scenarios
 
 [scenarios]

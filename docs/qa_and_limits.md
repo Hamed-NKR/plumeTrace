@@ -8,7 +8,7 @@
 | Group | Checks | Pass | Values reported, not tested |
 | --- | ---: | ---: | ---: |
 | Worked cases | 23 | 23 | 1 |
-| Hand calculations | 8 | 8 |  |
+| Hand calculations | 7 | 7 |  |
 | Meteorology | 4 | 4 | 1 |
 | Direct AERMOD runs | 6 | 6 | 1 |
 | Screening against the refined model | 1 | 1 | 1 |
@@ -72,7 +72,7 @@ The agreement is at the level of the precision AERMOD writes its tables with. It
 
 ### Workbook
 
-The inventory workbook holds live formulas. When the `workbook` step is run, Excel recalculates and saves it, and 56 saved values are compared with the script's values. The comparison would catch, for example, a rounded molar-mass ratio in the sulphur balance. The step needs Excel and is not part of `all`.
+The inventory workbook holds live formulas. When the `workbook` step is run, Excel recalculates and saves it, and 54 saved values are compared with the script's values. The comparison would catch, for example, a rounded molar-mass ratio in the sulphur balance. The step needs Excel and is not part of `all`.
 
 ### Installed programs
 
@@ -95,6 +95,6 @@ The model archives are compared with recorded SHA-256 values when they are downl
 6. **Bounds, not forecasts.** The test bound and the emergency bound describe what the rules of each scenario allow, not what an operator would do.
 7. **NO2.** The ARM2 curves and the ozone-limiting inputs are provincial guidance, applied here by analogy. Tier 3 uses ozone by month and hour of the day, not hourly ozone matched to the meteorology, and it needs the Ministry's approval in a real assessment.
 8. **Baseline.** One station, with the guidance's fixed-baseline method and its hour-of-day method. The monthly or seasonal hour-of-day method was not used.
-9. **PM.** Primary combustion PM only. The cooling tower is in the inventory and not in the model, and secondary particulate is not treated.
+9. **PM.** Primary combustion PM only. Secondary particulate is not treated.
 10. **Downwash of a squat building.** The building's width to height ratio is 4 to 7, depending on wind direction. The guideline reports that the older ISC treatment performed better than PRIME for ratios above 5 (section 7.6). AERMOD offers PRIME only, and every high value occurs in the building wake. The no-building case of the sensitivity table shows how much the wake adds, and the [CALPUFF note](calpuff.md) compares the two downwash treatments for this case.
 11. **One building.** Neighbouring structures, which would change the downwash, are not included.

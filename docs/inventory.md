@@ -1,13 +1,13 @@
 # Emissions inventory
 
-Every rate in this package starts from a row of [inventory/evidence_register.csv](../inventory/evidence_register.csv). A row holds one value with its unit, the kind of evidence it is, the basis it was measured or published on, the document and table it comes from, and the limit on its use. The documents are listed in [inventory/documents.csv](../inventory/documents.csv). Emission factors and equipment data come from the register. The few values that define the case (fuel sulphur, boiler size and firing, tower flow and water quality) come from the case file `config/site.toml`.
+Every rate in this package starts from a row of [inventory/evidence_register.csv](../inventory/evidence_register.csv). A row holds one value with its unit, the kind of evidence it is, the basis it was measured or published on, the document and table it comes from, and the limit on its use. The documents are listed in [inventory/documents.csv](../inventory/documents.csv). Emission factors and equipment data come from the register. The few values that define the case (fuel sulphur, boiler size and firing) come from the case file `config/site.toml`.
 
 ## Kinds of evidence
 
 | Kind | Used for | What it is, and its limit |
 |---|---|---|
 | Manufacturer specification | Generator NOx, CO, PM, HC, fuel rate, exhaust flow and temperature at four loads | Steady-state test of one engine of the exact model and rating. Nominal values. A permit would rest on guaranteed or not-to-exceed values |
-| Published emission factor | Boiler (AP-42 section 1.4), cooling tower drift (section 13.4), generator cross-check (section 3.4) | Averages over many units, each with a quality rating from A to E |
+| Published emission factor | Boiler (AP-42 section 1.4), generator cross-check (section 3.4) | Averages over many units, each with a quality rating from A to E |
 | Mass balance | SO2 from fuel sulphur | Exact for the stated fuel, with all sulphur leaving as SO2 |
 | Certification standard | Cross-check only | A limit on a weighted average over a test cycle. It is not an hourly rate at any load |
 
@@ -32,7 +32,6 @@ The exit velocity follows from the exhaust flow at the stated exhaust temperatur
 | Source | NOx (g/s) | CO (g/s) | PM (g/s) | SO2 (g/s) | Exhaust (K) | Exit velocity (m/s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Boiler, full firing | 0.126 | 0.106 | 0.0096 | 0.00076 | 423 | 14.6 |
-| Cooling tower drift (inventory only) |  |  | 0.025 |  |  |  |
 <!-- /table -->
 
 Three points decide how these numbers may be used.
@@ -86,10 +85,6 @@ $$V_{dry,\,3\%} = F_d \times \frac{20.9}{20.9 - 3}$$
 
 The burner type is not specified, so the uncontrolled NOx factor for small boilers is used. A low-NOx burner would halve it.
 
-## Cooling tower
-
-Drift is a fraction of the circulating flow, and the solids left when a droplet evaporates are the dissolved solids it carried. All of it is counted as PM2.5, which is an upper bound. The tower is in the inventory and not in the model, since drift is not a combustion plume and deposits near the tower.
-
 ## Annual totals
 
 <!-- table:annual -->
@@ -101,7 +96,6 @@ Drift is a fraction of the circulating flow, and the solids left when a droplet 
 | generators (4 units) | emergency operation at full load (assumed hours) | 24 | PM | 0.025 |
 | boiler | full firing, bound | 8760 | NOx | 3.99 |
 | boiler | full firing, bound | 8760 | PM | 0.3 |
-| cooling tower | drift | 8760 | PM | 0.79 |
 <!-- /table -->
 
 The annual totals take the tests at full load. At half load the PM total of the tests would be 12% higher and their NOx total about a quarter of the value shown. The boiler, not the generators, carries the annual NOx. Standby engines matter for short averaging periods.
@@ -123,4 +117,4 @@ The fuel rate, the brake power and the exhaust flow come from different columns 
 
 ## Workbook
 
-[inventory/plumeTrace_inventory.xlsx](../inventory/plumeTrace_inventory.xlsx) repeats the inventory with live formulas. Input cells hold register values, and every other number is a formula a reader can follow. The file is recalculated and saved by Excel, and 56 of its saved values are compared with the script's values whenever the `workbook` step is run.
+[inventory/plumeTrace_inventory.xlsx](../inventory/plumeTrace_inventory.xlsx) repeats the inventory with live formulas. Input cells hold register values, and every other number is a formula a reader can follow. The file is recalculated and saved by Excel, and 54 of its saved values are compared with the script's values whenever the `workbook` step is run.

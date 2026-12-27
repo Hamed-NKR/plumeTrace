@@ -10,7 +10,7 @@ A worked air quality assessment of a hypothetical standby-generator site, organi
 
 ## What it does
 
-- **Inventory.** Emission rates for four standby diesel generators, a natural gas boiler and a cooling tower, each traced to its document, table and operating basis. A manufacturer's data sheet, published emission factors and a mass balance are kept apart, because they are different kinds of evidence.
+- **Inventory.** Emission rates for four standby diesel generators and a natural gas boiler, each traced to its document, table and operating basis. A manufacturer's data sheet, published emission factors and a mass balance are kept apart, because they are different kinds of evidence.
 - **Screening.** One generator is screened with AERSCREEN at four loads, since emissions, exhaust flow and exhaust temperature change together with load.
 - **Meteorology.** Three years of airport observations and soundings are processed with AERMET and checked month by month against the BC guideline's recovery rule. Surface characteristics come from the federal land cover raster.
 - **Refined modelling.** AERMOD is run once with unit emission rates. Scenarios, NO2 conversion and the objective statistics are then formed from its hourly output.
@@ -56,7 +56,7 @@ flowchart TD
 
 ## The case
 
-Four standby generator sets (2,250 kW electrical each, 12 m stacks) stand beside a building 60 m by 40 m and 10 m high. A 3 MW gas boiler exhausts through the roof. A wet cooling tower is carried in the inventory only. The site sits on flat industrial land on the Fraser River delta, about 8 km east of the airport weather station.
+Four standby generator sets (2,250 kW electrical each, 12 m stacks) stand beside a building 60 m by 40 m and 10 m high. A 3 MW gas boiler exhausts through the roof. The site sits on flat industrial land on the Fraser River delta, about 8 km east of the airport weather station.
 
 ![Site plan](figures/site_plan.png)
 
@@ -89,7 +89,6 @@ $$Q_{SO_2} = \dot m_{fuel} \times w_S \times \frac{M_{SO_2}}{M_S}$$
 | Source | NOx (g/s) | CO (g/s) | PM (g/s) | SO2 (g/s) | Exhaust (K) | Exit velocity (m/s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Boiler, full firing | 0.126 | 0.106 | 0.0096 | 0.00076 | 423 | 14.6 |
-| Cooling tower drift (inventory only) |  |  | 0.025 |  |  |  |
 <!-- /table -->
 
 The data sheet, the certification standard and AP-42 give three different numbers for the same engine, and they answer three different questions. The standard limits a weighted average over a five-mode test cycle. Weighted the same way, the data sheet's NOx plus total hydrocarbons is under the limit, while its full-load NOx alone is above the number. AP-42 is an average over many engines and duty cycles.
@@ -301,7 +300,7 @@ More in [docs/calpuff.md](docs/calpuff.md), including the settings, the treatmen
 | Group | Checks | Pass | Values reported, not tested |
 | --- | ---: | ---: | ---: |
 | Worked cases | 23 | 23 | 1 |
-| Hand calculations | 8 | 8 |  |
+| Hand calculations | 7 | 7 |  |
 | Meteorology | 4 | 4 | 1 |
 | Direct AERMOD runs | 6 | 6 | 1 |
 | Screening against the refined model | 1 | 1 | 1 |

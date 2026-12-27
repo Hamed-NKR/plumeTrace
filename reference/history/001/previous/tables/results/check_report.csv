@@ -1,0 +1,57 @@
+group,check,result,detail
+worked cases,schedule before the statistic,pass,mean of rate times response = 1.000; product of the two means = 3.000
+worked cases,ARM2 coastal curve at 100 and 200 ug/m3,pass,76.013292 and 83.089536
+worked cases,ARM2 applied to the summed NOx,pass,once on 200: 83.09; twice on 100: 152.03
+worked cases,ARM2 all: ratio within 0.2 to 0.9,pass,0.200 to 0.900
+worked cases,ARM2 urban: ratio within 0.2 to 0.9,pass,0.200 to 0.900
+worked cases,ARM2 rural: ratio within 0.2 to 0.9,pass,0.200 to 0.900
+worked cases,ARM2 industrial: ratio within 0.2 to 0.9,pass,0.200 to 0.900
+worked cases,ARM2 coastal: ratio within 0.2 to 0.9,pass,0.200 to 0.900
+worked cases,ARM2 us_epa: ratio within 0.2 to 0.9,pass,0.200 to 0.900
+worked cases,ARM2 urban: NO2 behaviour as NOx rises,reported,largest fall of NO2 between neighbouring NOx values: -0.027 ug/m3 (a fall is a property of the published curve where the ratio drops quickly)
+worked cases,24-hour average with twelve calm hours,pass,"12.000 (9 if divided by 24, 18 if by 12)"
+worked cases,rolling 24 hours across midnight,pass,"calendar days 50 and 50, highest rolling window 100"
+worked cases,three-year statistic formed at each receptor,pass,highest receptor 66.6667; averaging the yearly maxima over receptors would give 100
+worked cases,engines combined hour by hour before the statistic,pass,combined first: 100; highest of the single-engine statistics: 0
+worked cases,98th percentile rank follows the count of valid days,pass,"366, 351, 350, 301, 300 and 251 valid days give ranks [8, 8, 7, 7, 6, 6]"
+worked cases,ozone-limiting method at high and low NOx,pass,156.4 and 45.0
+worked cases,annual 98th percentile is the eighth highest,pass,357 of 0 to 364
+worked cases,unit conversions,pass,"885 F = 747.04 K, 16700 acfm = 7.8815 m3/s, 3280 bhp = 2445.9 kW, 42 ppb NO2 = 78.98 ug/m3"
+worked cases,"scenario function, monthly schedule: the whole year equals the schedule written out by hand",pass,"48 test hours on twelve first Wednesdays, every other hour zero, at two receptors"
+worked cases,"scenario function, test bound: the highest engine in a window hour, nothing outside the window",pass,"window hour 5.7121 and 5.1472 (a sum of the engines would give 10.7961); night hour 0.0632, the boiler alone"
+worked cases,"scenario function, test bound: engines combined before the statistic",pass,"engines combined 5.6489, the full-load rate; highest single engine 0.0"
+worked cases,"scenario function, test bound with ARM2: each engine converted, the highest NO2 kept",pass,NOx of 569.5 and 570.0 give NO2 of 114.116 and 114.090; the function returns 114.116
+worked cases,"scenario function, emergency bound for PM: one load for the fleet, the one that gives more",pass,"half load governs at one receptor (0.4920), full load at the other (0.5831); a load chosen engine by engine would give 0.7744"
+worked cases,ARM2 urban curve held at its floor past the fitted range,pass,"the polynomial first reaches 0.2 at 571 ug/m3 and would give 1.12 at 1,200; the ratio used there is 0.2"
+hand calculations,generator NOx at full load,pass,6.20 g/bhp-h x 3280 bhp / 3600 s/h = 5.6489 g/s = 20.34 kg/h
+hand calculations,specific fuel consumption at full load,pass,157.9 gal/h x 3.7854 L/gal x 0.85 kg/L = 508.1 kg/h; x 1000 g/kg / (3280 bhp x 0.7457) = 208 g/kWh (a large diesel engine runs near 200 to 215)
+hand calculations,exhaust flow implies a plausible air to fuel ratio,pass,"7.882 m3/s x 0.4715 kg/m3 x 3600 s/h = 13377 kg/h of exhaust; air to fuel = 25.3, excess-air ratio 1.75 (turbocharged diesel at full load: about 1.6 to 2.1)"
+hand calculations,SO2 by sulphur balance,pass,"508.1 kg/h x 15 mg/kg x 1e-6 kg/mg x 64.066/32.065 = 0.01523 kg/h = 0.00423 g/s; the data sheet's own figure, for fuel at 300 to 500 mg/kg, is 0.100 g/s"
+hand calculations,cycle-weighted NOx + total HC against the EPA Tier 2 engine standard for NMHC + NOx,pass,"data sheet weighted over the D2 cycle 4.47 g/bhp-h, limit 4.77, full-load NOx alone 6.20"
+hand calculations,boiler NOx,pass,3.0 MW x 3.4121 = 10.236 MMBtu/h; x 1e6 Btu/MMBtu / 1020 Btu/scf = 10036 scf/h; x 100 lb/1e6 scf = 1.004 lb/h = 0.1264 g/s
+hand calculations,boiler exit velocity is in a normal range,pass,14.6 m/s from 1.403 m3/s wet at 423 K
+hand calculations,cooling tower PM from drift,pass,300 m3/h x 0.020% x 1500 g/m3 = 90 g/h = 0.0250 g/s
+meteorology,hours in the surface file,pass,"26280 of 26280 expected for [2021, 2022, 2023]"
+meteorology,period ends on the last hour of the last year,pass,2023-12-31 hour 24
+meteorology,calm and missing hours equal AERMOD's own list,pass,"977 calm and 1046 missing, 0 hours differ"
+meteorology,screening temperature range equals the record,pass,"record 259.1 to 305.1 K, screening 259.15 to 305.15 K"
+meteorology,months below the 90% recovery rule,reported,"2 month(s) below 90%: 2021-02, 2023-07"
+direct AERMOD runs,"E-bound, highest 1-hour value",pass,"largest relative difference over 1,409 receptors 2.0e-07; highest receptor 3266.65 native, 3266.65 from unit responses"
+direct AERMOD runs,"E-bound, highest calendar-day 24-hour average",pass,"largest relative difference over 1,409 receptors 1.5e-06; highest receptor 1788.28 native, 1788.28 from unit responses"
+direct AERMOD runs,"E-bound, period mean over valid hours",pass,"largest relative difference over 1,409 receptors 3.9e-05; highest receptor 223.41 native, 223.41 from unit responses"
+screening against the refined model,"the screened engine (GEN2) at full load, highest 1-hour NOx",pass,"refined 1,156 ug/m3, screening 1,485 ug/m3"
+screening against the refined model,the other engines against the screening of GEN2,reported,"refined 1,488, 1,138, 1,354 ug/m3 for GEN1, GEN3 and GEN4, screening 1,485. The screening of one engine does not bound an engine at the end of the row."
+direct AERMOD runs,"engine 1 in the test window with the boiler, total conversion, three-year mean of the annual eighth-highest daily maximum",pass,"largest relative difference over 1,409 receptors 4.4e-06; highest receptor 718.95 native, 718.95 from unit responses"
+direct AERMOD runs,"ozone-limiting method without AERMOD's ozone floor, engine 1 in the test window with the boiler, three-year mean of the annual eighth-highest daily maximum",pass,"largest relative difference over 1,409 receptors 4.7e-06; highest receptor 158.86 native, 158.86 from unit responses"
+direct AERMOD runs,"ozone-limiting method without AERMOD's ozone floor, engine 1 in the test window with the boiler, three-year mean of the annual highest daily maximum",pass,"largest relative difference over 1,409 receptors 8.7e-07; highest receptor 208.76 native, 208.76 from unit responses"
+direct AERMOD runs,"AERMOD's ozone floor in stable hours, same case with the floor on",reported,"AERMOD higher by up to 1.5% at a single receptor; highest receptor 158.86 with the floor, 158.86 without"
+CALPUFF comparison,the reader of CALPUFF's output reads a good file and the hours before an incomplete last hour,pass,"two hours read with their end times and values, and the same two from a file whose third hour is cut short"
+CALPUFF comparison,the reader of CALPUFF's output refuses malformed files,pass,"refused 9 of 9: a first hour on a day of the year that does not exist, a first hour with one receptor value where two are expected, a later hour on a day of the year that does not exist, an hour that is two hours long, a later hour with one receptor value, another species, record lengths that do not agree, a negative record length between two hours, a header whose comment records are not as declared"
+CALPUFF comparison,mass emitted by CALPUFF equals the emission rates times the hours,pass,2021: 716.561 t against 716.561 t; 2022: 716.561 t against 716.561 t; 2023: 716.561 t against 716.561 t
+CALPUFF comparison,hours compared equal the hours AERMOD models,pass,"24,257 hours compared, 24,257 hours modelled by AERMOD"
+CALPUFF comparison,the two models' hours are lined up: their concentrations correlate best with no shift,pass,"shift -2 h: 0.276, shift -1 h: 0.327, no shift: 0.526, shift +1 h: 0.335, shift +2 h: 0.284"
+CALPUFF comparison,PRIME runs that stopped before the end of their month,reported,"3 of 12: 2021-03, 2021-04, 2021-12"
+pages and tables,"tables in the pages equal the result files as found, before any rebuild",pass,current
+pages and tables,the table step keeps the text between two table blocks,pass,"two empty blocks filled, the sentence between them kept"
+pages and tables,sensitivity base case on the near receptors equals the full run,pass,"test bound, Tier 1 798.55 and 798.55; test bound, Tier 2 159.71 and 159.71; emergency bound, highest hour 3266.65 and 3266.65; boiler alone 57.43 and 57.43"
+pages and tables,tables in the README and the method notes equal the result files,pass,rebuilt from the result files and compared

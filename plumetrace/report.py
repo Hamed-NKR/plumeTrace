@@ -83,7 +83,7 @@ def _n(value, digits: int = 3) -> str:
 
 
 def rates() -> str:
-    """Generator rates and exhaust by load, then the boiler and the cooling tower."""
+    """Generator rates and exhaust by load, then the boiler."""
     site = config.site()
     rows = config.read_csv(config.RESULTS / "emission_rates.csv")
     stacks = {r["case"]: r for r in config.read_csv(config.RESULTS / "stack_parameters.csv")}
@@ -95,12 +95,10 @@ def rates() -> str:
                     _n(r["PM"]["g_per_s"]), _n(r["SO2"]["g_per_s"], 2), f"{float(s['temperature_k']):.0f}", f"{float(s['velocity_m_per_s']):.1f}"])
     text = _table(["Load", "NOx (g/s)", "NOx (kg/h)", "CO (g/s)", "PM (g/s)", "SO2 (g/s)", "Exhaust (K)", "Exit velocity (m/s)"], out)
     boiler = {x["pollutant"]: x for x in rows if x["source"] == site["boiler"]["id"]}
-    tower = {x["pollutant"]: x for x in rows if x["source"] == site["cooling_tower"]["id"]}
     s = next(v for k, v in stacks.items() if k == "full firing")
     text += "\n\n" + _table(["Source", "NOx (g/s)", "CO (g/s)", "PM (g/s)", "SO2 (g/s)", "Exhaust (K)", "Exit velocity (m/s)"], [
         ["Boiler, full firing", _n(boiler["NOx"]["g_per_s"]), _n(boiler["CO"]["g_per_s"]), _n(boiler["PM"]["g_per_s"], 2),
-         _n(boiler["SO2"]["g_per_s"], 2), f"{float(s['temperature_k']):.0f}", f"{float(s['velocity_m_per_s']):.1f}"],
-        ["Cooling tower drift (inventory only)", "", "", _n(tower["PM"]["g_per_s"], 2), "", "", ""]])
+         _n(boiler["SO2"]["g_per_s"], 2), f"{float(s['temperature_k']):.0f}", f"{float(s['velocity_m_per_s']):.1f}"]])
     return text
 
 

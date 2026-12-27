@@ -330,7 +330,7 @@ def _register_value(reg: dict, source: str, parameter: str, load: int | None = N
     """A value of the evidence register, as a number and as written in the register.
 
     With ``load`` None the source has a single row for the parameter (the
-    boiler and the cooling tower), and that row is taken.
+    boiler), and that row is taken.
     """
     if load is None:
         row = next(r for (s, p, _), r in reg.items() if s == source and p == parameter)
@@ -439,15 +439,6 @@ def hand_calculations() -> list[dict]:
     lo, hi = limits["boiler_velocity_range_m_per_s"]
     velocity_ok = lo <= b["velocity_m_per_s"] <= hi
     record(g, "boiler exit velocity is in a normal range", velocity_ok, f"{b['velocity_m_per_s']:.1f} m/s from {b['flow_m3_per_s']:.3f} m3/s wet at {b['temperature_k']:.0f} K")
-
-    # (g) Cooling tower: drift as a percentage of the circulating flow, carrying the dissolved solids (mg/L = g/m3).
-    ct = inventory.cooling_tower_case()
-    ct_cfg = site["cooling_tower"]
-    circulating, tds = ct_cfg["circulating_flow_m3_per_h"], ct_cfg["total_dissolved_solids_mg_per_l"]
-    drift, drift_text = _register_value(reg, ct_cfg["id"], "drift")
-    pm = circulating * drift / 100 * tds / 3600
-    record(g, "cooling tower PM from drift", close(pm, ct["rates_g_per_s"]["PM"], 1e-9),
-           f"{circulating:g} m3/h x {drift_text}% x {tds:g} g/m3 = {pm * 3600:.0f} g/h = {pm:.4f} g/s")
     return rows
 
 

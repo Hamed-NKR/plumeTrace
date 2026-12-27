@@ -5,8 +5,8 @@ and the case definition (``config/site.toml``). The register rows used, the
 certification-cycle weights and the load of the annual totals are set in
 ``config/inventory.toml``. Three kinds of evidence are kept apart: the
 manufacturer's data sheet (used for the generators), published emission
-factors (used for the boiler and the cooling tower, and shown beside the data
-sheet for comparison) and a mass balance (fuel sulphur).
+factors (used for the boiler, and shown beside the data sheet for comparison)
+and a mass balance (fuel sulphur).
 
 Outputs, all under ``results/``:
     emission_rates.csv       g/s and kg/h by source, case and pollutant
@@ -28,7 +28,7 @@ ANNUAL_LOAD = int(_CFG["annual"]["load_percent"])
 # TOML keys are strings; the weights are keyed by mode load in percent, in file order.
 D2_CYCLE_WEIGHTS = {int(mode): weight for mode, weight in _CFG["d2_cycle"]["weights"].items()}
 
-SINGLE_POINT = 100   # register load key of the boiler and cooling tower rows, which have one operating point
+SINGLE_POINT = 100   # register load key of the boiler rows, which have one operating point
 
 
 def register() -> dict[tuple[str, str, str], dict]:
@@ -135,28 +135,6 @@ def boiler_case() -> dict:
     }
 
 
-# ------------------------------------------------------------------ cooling tower
-
-def cooling_tower_case() -> dict:
-    """Particulate from cooling tower drift, by the AP-42 section 13.4 method, in g/s.
-
-    Drift is a fraction of the circulating flow. The solids left when a drift
-    droplet evaporates are the dissolved solids it carried. Evaporated water is
-    not an emission of particulate.
-    """
-    site = config.site()
-    ct = site["cooling_tower"]
-    reg = register()
-    drift_fraction = _value(reg, ct["id"], "drift", SINGLE_POINT) / units.PERCENT   # register value is % of flow
-    drift_m3_per_h = ct["circulating_flow_m3_per_h"] * drift_fraction
-    pm_g_per_h = drift_m3_per_h * ct["total_dissolved_solids_mg_per_l"]  # mg/L equals g/m3
-    pm = pm_g_per_h / units.SECONDS_PER_HOUR
-    return {
-        "drift_m3_per_h": drift_m3_per_h,
-        "rates_g_per_s": {"PM": pm, "PM2.5": pm * ct["pm25_fraction_of_drift_pm"]},
-    }
-
-
 # -------------------------------------------------------------------- comparisons
 
 def _d2_stand_in(mode: int, loads: list[int]) -> int:
@@ -259,15 +237,11 @@ def annual_emissions() -> list[dict]:
                          "hours_per_unit_per_year": hours, "pollutant": pollutant,
                          "t_per_year": units.tonnes_per_year(rate, hours) * n_units})
 
-    # Boiler and cooling tower at their single operating point for the hours in the case.
+    # Boiler at its single operating point for the hours in the case.
     boiler = boiler_case()
     for pollutant, rate in boiler["rates_g_per_s"].items():
         rows.append({"source": "boiler", "activity": "full firing, bound", "hours_per_unit_per_year": float(sc["boiler_hours_per_year"]),
                      "pollutant": pollutant, "t_per_year": units.tonnes_per_year(rate, sc["boiler_hours_per_year"])})
-    ct = cooling_tower_case()
-    hours = float(site["cooling_tower"]["operating_hours_per_year"])
-    rows.append({"source": "cooling tower", "activity": "drift", "hours_per_unit_per_year": hours,
-                 "pollutant": "PM", "t_per_year": units.tonnes_per_year(ct["rates_g_per_s"]["PM"], hours)})
     for row in rows:
         row["t_per_year"] = round(row["t_per_year"], 5)
     return rows
@@ -278,7 +252,7 @@ def rate_rows() -> tuple[list[dict], list[dict]]:
     site = config.site()
     to_kg_h = units.KG_PER_H_PER_G_PER_S
     gen_label = f"{GEN_SOURCE} (each unit)"
-    boiler_id, tower_id = site["boiler"]["id"], site["cooling_tower"]["id"]
+    boiler_id = site["boiler"]["id"]
     rates, stacks = [], []
     for load in site["generator"]["loads_percent"]:
         case = generator_case(load)
@@ -295,10 +269,6 @@ def rate_rows() -> tuple[list[dict], list[dict]]:
     stacks.append({"source": boiler_id, "case": "full firing", "height_m": boiler["height_m"], "diameter_m": boiler["diameter_m"],
                    "temperature_k": round(boiler["temperature_k"], 2), "velocity_m_per_s": round(boiler["velocity_m_per_s"], 3),
                    "flow_m3_per_s": round(boiler["flow_m3_per_s"], 4)})
-    ct = cooling_tower_case()
-    for pollutant, value in ct["rates_g_per_s"].items():
-        rates.append({"source": tower_id, "case": "drift, inventory only", "pollutant": pollutant,
-                      "g_per_s": round(value, 6), "kg_per_h": round(value * to_kg_h, 5)})
     return rates, stacks
 
 

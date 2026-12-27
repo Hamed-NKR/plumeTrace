@@ -1,0 +1,2 @@
+2026-12-24
+The cooling tower is no longer part of the site. It was only in the emissions inventory, so no modelled concentration changes.

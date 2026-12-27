@@ -28,7 +28,6 @@ Section numbers refer to the *British Columbia Air Quality Dispersion Modelling 
 |---|---|---|---|
 | Generators | Manufacturer's emission data sheet for the exact model and rating, by load | 3.3.3 | Guaranteed or not-to-exceed values from the supplier, and the control configuration actually bought |
 | Boiler | Published emission factors (AP-42), with their ratings | 3.3.4 | Burner data from the supplier |
-| Cooling tower | Drift by the AP-42 method, in the inventory only. It is not in the dispersion results, which therefore cover combustion PM and not the PM of the whole facility. Its assumed PM rate (0.025 g/s) is 2.6 times the boiler's | 3.3.4 | A drift rate from the tower supplier, a droplet size distribution, and a model run with deposition |
 | SO2 | Mass balance on fuel sulphur | 3.3 | |
 | Load | Screened at 25, 50, 75 and 100% | 3.4.2 | |
 | Normal operation | Maintenance testing, as a bound (T-bound) and as a stated schedule (T-sched), with the boiler on. The bound lets any one engine run at full load in any hour of the window on any day. The engines are combined hour by hour before the statistic is formed | 3.4.1 | The operator's real test schedule |

@@ -14,4 +14,3 @@ boiler,"full firing, bound",8760.0,CO,3.34963
 boiler,"full firing, bound",8760.0,PM,0.30306
 boiler,"full firing, bound",8760.0,SO2,0.02393
 boiler,"full firing, bound",8760.0,VOC,0.21932
-cooling tower,drift,8760.0,PM,0.7884

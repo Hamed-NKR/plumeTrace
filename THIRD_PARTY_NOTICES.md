@@ -34,7 +34,7 @@ Values taken from these documents are listed one by one, with table and basis, i
 | Document | Publisher | Use |
 |---|---|---|
 | Exhaust emission data sheet of the generator set | The engine's manufacturer, as reproduced in a public permit file of the Washington State Department of Ecology | Emission factors, fuel rate, exhaust flow and temperature by load |
-| AP-42, Compilation of Air Pollutant Emission Factors, sections 1.4, 3.4 and 13.4 | US EPA | Boiler and cooling tower factors, generator cross-check |
+| AP-42, Compilation of Air Pollutant Emission Factors, sections 1.4 and 3.4 | US EPA | Boiler factors, generator cross-check |
 | Method 19, Table 19-2 | US EPA | Flue gas volume of the boiler |
 | 40 CFR Part 1039, Appendix I | US EPA | Certification standard, as a cross-check |
 | British Columbia Air Quality Dispersion Modelling Guideline, July 2026 | Province of British Columbia | Method. Its tables of surface characteristics by land use and season are held as data in `config/landcover.toml` |

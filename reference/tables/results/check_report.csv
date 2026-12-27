@@ -30,7 +30,6 @@ hand calculations,SO2 by sulphur balance,pass,"508.1 kg/h x 15 mg/kg x 1e-6 kg/m
 hand calculations,cycle-weighted NOx + total HC against the EPA Tier 2 engine standard for NMHC + NOx,pass,"data sheet weighted over the D2 cycle 4.47 g/bhp-h, limit 4.77, full-load NOx alone 6.20"
 hand calculations,boiler NOx,pass,3.0 MW x 3.4121 = 10.236 MMBtu/h; x 1e6 Btu/MMBtu / 1020 Btu/scf = 10036 scf/h; x 100 lb/1e6 scf = 1.004 lb/h = 0.1264 g/s
 hand calculations,boiler exit velocity is in a normal range,pass,14.6 m/s from 1.403 m3/s wet at 423 K
-hand calculations,cooling tower PM from drift,pass,300 m3/h x 0.020% x 1500 g/m3 = 90 g/h = 0.0250 g/s
 meteorology,hours in the surface file,pass,"26280 of 26280 expected for [2021, 2022, 2023]"
 meteorology,period ends on the last hour of the last year,pass,2023-12-31 hour 24
 meteorology,calm and missing hours equal AERMOD's own list,pass,"977 calm and 1046 missing, 0 hours differ"

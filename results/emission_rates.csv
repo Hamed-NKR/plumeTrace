@@ -24,5 +24,3 @@ BOIL,full firing,CO,0.106216,0.38238
 BOIL,full firing,PM,0.00961,0.0346
 BOIL,full firing,SO2,0.000759,0.00273
 BOIL,full firing,VOC,0.006955,0.02504
-CT1,"drift, inventory only",PM,0.025,0.09
-CT1,"drift, inventory only",PM2.5,0.025,0.09

@@ -86,7 +86,7 @@ def build_file() -> dict:
     """
     site = config.site()
     reg = inventory.register()
-    gen, boil, ct = site["generator"], site["boiler"], site["cooling_tower"]
+    gen, boil = site["generator"], site["boiler"]
     loads = gen["loads_percent"]
     src_gen = inventory.GEN_SOURCE
     gen_pollutants = inventory.GEN_POLLUTANTS
@@ -101,10 +101,10 @@ def build_file() -> dict:
     ws = _sheet(wb, "Read me", [110])
     lines = [
         TITLE,
-        f"Hypothetical site: {_count(len(gen['unit']))} standby diesel generator sets, one natural gas boiler, one wet cooling tower.",
+        f"Hypothetical site: {_count(len(gen['unit']))} standby diesel generator sets and one natural gas boiler.",
         "Blue cells are inputs, copied from the evidence register (sheet Evidence) or the case definition (sheet Constants).",
         "Black cells are formulas. Each derived number can be traced to its inputs in the sheet.",
-        "Sheets: Constants, Generator (by load), Boiler, Cooling tower, Annual, Evidence, Documents.",
+        "Sheets: Constants, Generator (by load), Boiler, Annual, Evidence, Documents.",
         "Rates in g/s feed the dispersion model. Annual totals in t/y use the hours stated beside them.",
         "The generator rates are nominal data-sheet values at one load. They are not guaranteed values.",
         "Modelled results built on this inventory describe a hypothetical site and are not a compliance demonstration.",
@@ -134,8 +134,6 @@ def build_file() -> dict:
         ("BOILER_O2", boil["excess_o2_percent_dry"], "% dry", "flue gas oxygen, case definition"),
         ("BOILER_T", boil["stack_temperature_k"], "K", "stack temperature, case definition"),
         ("BOILER_STACK_D", boil["stack_diameter_m"], "m", "case definition"),
-        ("CT_FLOW", ct["circulating_flow_m3_per_h"], "m3/h", "circulating water, case definition"),
-        ("CT_TDS", ct["total_dissolved_solids_mg_per_l"], "mg/L", "assumed water quality"),
     ]
     ref = {}                                            # constant name -> absolute cell reference
     for i, (name, value, unit, note) in enumerate(constants, start=2):
@@ -225,16 +223,6 @@ def build_file() -> dict:
     expected[("Boiler", f"B{rb_flue + 5}")] = b["flow_m3_per_s"]
     expected[("Boiler", f"B{rb_flue + 6}")] = b["velocity_m_per_s"]
 
-    # Cooling tower: drift fraction of the circulating flow, and the solids it carries.
-    ws = _sheet(wb, "Cooling tower", [50, 16, 26, 70])
-    _header(ws, 1, ["Wet cooling tower, drift", "Value", "Unit", "Source or formula"])
-    c = inventory.cooling_tower_case()
-    _row(ws, 3, "Total liquid drift", [float(reg[(ct["id"], "drift", point)]["value"])], "% of circulating flow",
-         "AP-42 section 13.4, induced draft", True, "0.000")
-    _row(ws, 4, "Drift", [f"={ref['CT_FLOW']}*B3/{_lit(units.PERCENT)}"], "m3/h", "circulating flow x drift fraction", fmt="0.0000")
-    _row(ws, 5, "PM in drift", [f"=B4*{ref['CT_TDS']}/{s_per_h}"], "g/s", f"drift x dissolved solids (mg/L equals g/m3) / {s_per_h}", fmt="0.000000")
-    expected[("Cooling tower", "B5")] = c["rates_g_per_s"]["PM"]
-
     # Annual totals: rate x s/h x hours x units / g per tonne. Hours are inputs, shown in blue.
     ws = _sheet(wb, "Annual", [34, 44, 12, 14, 14, 12, 14])
     _header(ws, 1, ["Source", "Activity", "Pollutant", "Rate (g/s)", "Hours per unit", "Units", "t per year"])
@@ -261,12 +249,6 @@ def build_file() -> dict:
         ws.cell(r, 7).number_format = "0.00000"
         expected[("Annual", f"G{r}")] = next(a["t_per_year"] for a in annual if a["source"] == "boiler" and a["pollutant"] == p)
         r += 1
-    row = ["cooling tower", "drift", "PM", "='Cooling tower'!B5", float(ct["operating_hours_per_year"]), 1,
-           f"=D{r}*{s_per_h}*E{r}*F{r}/{to_t}"]
-    for i, v in enumerate(row, start=1):
-        ws.cell(r, i, v).font = INPUT if i == 5 else PLAIN
-    ws.cell(r, 7).number_format = "0.00000"
-    expected[("Annual", f"G{r}")] = next(a["t_per_year"] for a in annual if a["source"] == "cooling tower")
 
     # Evidence and documents, copied as recorded.
     for name, file, widths in [("Evidence", "evidence_register.csv", [10, 26, 8, 10, 22, 30, 52, 14, 28, 60]),

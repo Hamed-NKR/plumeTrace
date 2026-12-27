@@ -47,4 +47,3 @@ BOIL,SO2,100,0.6,lb/1e6 scf,published emission factor,"rating A, for 2000 grains
 BOIL,VOC,100,5.5,lb/1e6 scf,published emission factor,"rating C",AP42-1.4,Table 1.4-2,"Inventory only"
 BOIL,Fd,100,8710,dscf/MMBtu,published factor,"dry flue gas at 0% oxygen, 20 degC, 760 mm Hg",EPA-M19,Table 19-2,"Natural gas"
 BOIL,Fw,100,10610,wscf/MMBtu,published factor,"wet flue gas at 0% oxygen, 20 degC, 760 mm Hg",EPA-M19,Table 19-2,"Natural gas"
-CT1,drift,100,0.020,percent of circulating flow,published emission factor,"total liquid drift, induced draft, rating D",AP42-13.4,Table 13.4-1,"Older towers. A modern drift eliminator would give less."
