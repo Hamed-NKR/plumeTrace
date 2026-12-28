@@ -14,7 +14,11 @@ steps.
 
 from __future__ import annotations
 
+import contextlib
 import csv
+import io
+import os
+import time
 import tomllib
 from functools import lru_cache
 from pathlib import Path
@@ -30,6 +34,10 @@ MODELS = ROOT / "models"
 TOOLS = ROOT / "_tools"
 RAW = ROOT / "_raw"
 WORK = ROOT / "_work"
+
+
+class DataError(ValueError):
+    """Input data that cannot be used, such as a table without the row a check needs."""
 
 
 @lru_cache(maxsize=None)
@@ -50,13 +58,38 @@ def site() -> dict:
     return load("site")
 
 
+def write_whole(path: Path, content: bytes) -> None:
+    """Write a file in one step, so that an interrupt leaves the old file or the new one and never a part.
+
+    The content goes to a second file in the same folder, which then takes the
+    place of the first. While another program holds either file, that is
+    tried again for the time set in ``[placement]`` of ``config/runs.toml``.
+    """
+    placement = load("runs")["placement"]
+    partial = path.with_name(f"{path.name}.{os.getpid()}.partial")  # its own for each program that writes here
+    try:
+        partial.write_bytes(content)
+        for left in reversed(range(placement["attempts"])):
+            try:
+                partial.replace(path)
+                return
+            except PermissionError:
+                if not left:
+                    raise
+                time.sleep(placement["wait_s"])
+    except BaseException:  # an interrupt from the keyboard as well
+        with contextlib.suppress(OSError):  # the first error is the one to report
+            partial.unlink()
+        raise
+
+
 def keep_copy(source: Path, target: Path) -> None:
     """Copy a model program's text file into a tracked folder with LF line ends.
 
     The programs write CRLF on Windows. The kept copies are stored with LF, so
     that a rerun shows only real changes.
     """
-    target.write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
+    write_whole(target, source.read_bytes().replace(b"\r\n", b"\n"))
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -69,7 +102,8 @@ def write_csv(path: Path, rows: list[dict], columns: list[str] | None = None) ->
     """Write dictionaries to a CSV file with LF line ends and a fixed column order."""
     path.parent.mkdir(parents=True, exist_ok=True)
     columns = columns or list(rows[0].keys())
-    with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=columns, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    text = io.StringIO(newline="")
+    writer = csv.DictWriter(text, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    write_whole(path, text.getvalue().encode("utf-8"))

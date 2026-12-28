@@ -3,10 +3,18 @@
 # themselves come from the result files.
 
 [pages]
-# Markdown pages, relative to the repository root, whose blocks between
-# <!-- table:name --> and <!-- /table --> the tables step rewrites.
-files = ["README.md", "docs/inventory.md", "docs/meteorology.md", "docs/screening.md",
-         "docs/refined_modelling.md", "docs/qa_and_limits.md", "docs/calpuff.md"]
+# Markdown pages, relative to the repository root, and the tables of each. The
+# tables step rewrites the block between <!-- table:name --> and <!-- /table -->
+# of every table. A page has to hold each table listed for it once and no other.
+"README.md" = ["rates", "screening", "met_summary", "headline", "baseline_methods", "conditions",
+               "sensitivity", "calpuff_comparison", "check_summary", "direct_checks"]
+"docs/inventory.md" = ["rates", "evidence", "annual", "hand_checks"]
+"docs/meteorology.md" = ["surface", "met_summary", "completeness"]
+"docs/screening.md" = ["screening"]
+"docs/refined_modelling.md" = ["baseline", "results_no2", "baseline_methods", "results_pm", "conditions", "sensitivity"]
+"docs/qa_and_limits.md" = ["check_summary", "direct_checks"]
+"docs/calpuff.md" = ["calpuff_settings", "calpuff_alignment", "calpuff_hours", "calpuff_mass",
+                     "calpuff_carryover", "calpuff_numerics", "calpuff_prime_runs", "calpuff_comparison"]
 
 [annual]
 pollutants = ["NOx", "PM"]       # rows of annual_emissions.csv shown in the annual table

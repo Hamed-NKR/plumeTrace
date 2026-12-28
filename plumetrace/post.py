@@ -27,11 +27,13 @@ Writes ``results/results_summary.csv``, ``controlling_conditions.csv``,
 from __future__ import annotations
 
 import datetime as dt
+from functools import reduce
 
 import numpy as np
 
 from . import aermod, config, inventory, met, units
 from .report import count_word, load_text, rank_words
+from .schema import ConfigError
 
 NO2 = config.load("no2")
 _SITE = config.site()
@@ -75,11 +77,14 @@ def arm2_ratio(nox_ug_m3, category: str = ARM2_CATEGORY):
 def arm2_floor_from(category: str = ARM2_CATEGORY) -> float:
     """The NOx concentration (ug/m3) at which the ARM2 polynomial first reaches its lower bound.
 
-    Found on a 1 ug/m3 grid; infinity when the curve never reaches it within the search range.
+    Found on the grid of ``arm2.floor_search_ug_m3`` in ``config/no2.toml``. A grid that ends before the
+    curve gets there is an error, since the ratio would then follow the polynomial far beyond its data.
     """
     grid = np.arange(*FLOOR_SEARCH_UG_M3)
     below = np.nonzero(np.polynomial.polynomial.polyval(grid, ARM2_COEFFICIENTS[category]) <= ARM2_MIN)[0]
-    return float(grid[below[0]]) if len(below) else float("inf")
+    if not len(below):
+        raise ConfigError(f"arm2.floor_search_ug_m3 in config/no2.toml ends before the curve {category!r} falls to {ARM2_MIN:g}, the lowest ratio")
+    return float(grid[below[0]])
 
 
 def no2_arm2(nox_ug_m3, category: str = ARM2_CATEGORY):
@@ -227,6 +232,14 @@ def rates() -> dict:
             "boiler": boiler["rates_g_per_s"]}
 
 
+def _engine_numbers() -> range:
+    """The numbers of the generators, from 1. The test bound is the highest of them, so there has to be one."""
+    count = len(config.site()["generator"]["unit"])
+    if not count:
+        raise ConfigError("generator.unit in config/site.toml lists no generator, and the test bound needs one")
+    return range(1, count + 1)
+
+
 def scenario_series(name: str, pollutant: str, unit: dict, clock: Clock, engine: int | None = None,
                     with_boiler: bool = True) -> np.ndarray:
     """Hourly concentration of one scenario at every receptor, in ug/m3.
@@ -259,7 +272,7 @@ def scenario_series(name: str, pollutant: str, unit: dict, clock: Clock, engine:
         # Highest unit response of the engines in each hour and at each receptor, inside the window.
         mask = clock.window(sc["test_window_hours"]).astype(np.float32)
         worst = None
-        for number in ([engine] if engine else numbers):
+        for number in ([engine] if engine else _engine_numbers()):
             part = chi[aermod.source_id(number, load)]
             worst = np.array(part) if worst is None else np.maximum(worst, part)
         total += np.float32(q["gen"][load][key]) * worst * mask[:, None]
@@ -317,11 +330,8 @@ def _design_events(series: np.ndarray, clock: Clock, receptor: int) -> list[dict
 
 def test_bound_no2(unit: dict, clock: Clock, category: str, **kwargs) -> np.ndarray:
     """Hourly NO2 of the test bound by ARM2: each engine's hour is converted, then the highest is kept."""
-    out = None
-    for engine in range(1, len(config.site()["generator"]["unit"]) + 1):
-        no2 = no2_arm2(scenario_series("T-bound", "NOx", unit, clock, engine=engine, **kwargs), category)
-        out = no2 if out is None else np.maximum(out, no2)
-    return out
+    return reduce(np.maximum, (no2_arm2(scenario_series("T-bound", "NOx", unit, clock, engine=engine, **kwargs), category)
+                               for engine in _engine_numbers()))
 
 
 def completeness_consequence(series: np.ndarray, clock: Clock) -> list[dict]:

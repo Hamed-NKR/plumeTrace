@@ -25,6 +25,7 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Polygon, Rectangle
 
 from . import config, landcover, met, post, units
+from .schema import ConfigError
 
 # ------------------------------------------------------------------- style
 
@@ -544,6 +545,14 @@ LAND_LABELS = {"water": "water", "urban": "urban and built-up", "cultivated land
                "desert shrubland": "shrubland", "coniferous forest": "needleleaf forest", "deciduous forest": "broadleaf and mixed forest", "swamp": "wetland"}
 
 
+def _edition(coverage: str) -> str:
+    """The year of the land cover map, the first four digits in a row of its coverage identifier."""
+    year = re.search(r"\d{4}", coverage)
+    if not year:
+        raise ConfigError(f"the land cover coverage {coverage!r} has no year of four digits, which the location map shows")
+    return year.group()
+
+
 def location_map() -> None:
     """Land cover around the airport station, with the baseline station and the notional site.
 
@@ -607,7 +616,7 @@ def location_map() -> None:
 
     # Legend of the land use types that cover a visible share of the window.
     present = [n for n in names if (types == names.index(n)).mean() > cfg["min_legend_share"]]
-    year = re.search(r"\d{4}", config.load("landcover")["service"]["coverage"]).group()   # edition of the land cover map
+    year = _edition(config.load("landcover")["service"]["coverage"])
     ax.legend([Rectangle((0, 0), 1, 1, color=LAND_COLOURS[n]) for n in present], [LAND_LABELS[n] for n in present],
               loc="upper left", bbox_to_anchor=(1.01, 1.0), title=f"land cover, {year}")
     setting = site["site"]["name"].partition(" on ")[2]               # "the Fraser River delta"

@@ -4,7 +4,9 @@ The checks fall into seven groups, each showing a different thing.
 
 1. Worked cases with known answers for the statistics that AERMOD does not
    produce itself: the schedule applied before a statistic, the NO2 curve,
-   rolling windows, calm and missing hours, the three-year statistic.
+   rolling windows, calm and missing hours, the three-year statistic. They
+   have a small plant of their own, so their answers hold for any case. The
+   ARM2 curves in use are checked against their bounds beside them.
 2. Hand calculations on the inventory, written out step by step.
 3. Consistency of the processed meteorology with the model's own record.
 4. Direct AERMOD runs with real emission rates and hourly schedules, whose
@@ -25,10 +27,11 @@ runs of the fourth group, a few minutes each. It keeps a finished run of the
 same case, and ``check-runs --rerun`` repeats them all. ``check-report`` runs the
 same checks, saves their results and rebuilds the tables of the pages.
 
-Reads the tolerances and plausibility ranges from ``config/checks.toml``, the
-case from ``config/site.toml`` and the evidence register, the result files and
-the saved model output. ``check-runs`` writes ``_work/aermod/check_*`` and the
-input files in ``models/aermod/check_*``. ``check-report`` writes
+Reads the tolerances, the plausibility ranges and the inputs of the worked
+cases from ``config/checks.toml``, the case from ``config/site.toml`` and the
+evidence register, the result files and the saved model output. ``check-runs``
+writes ``_work/aermod/check_*`` and the input files in
+``models/aermod/check_*``. ``check-report`` writes
 ``results/hand_checks.csv``, ``results/check_report.csv`` and the pages.
 """
 
@@ -39,6 +42,8 @@ import datetime as dt
 import struct
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -74,6 +79,50 @@ def _units_and_boiler() -> tuple[int, str]:
 
 # ------------------------------------------------------------- 1. worked cases
 
+@contextmanager
+def _worked_plant() -> Iterator[None]:
+    """The inputs of ``[worked_cases]`` in the place of the configured case, until the decorated function returns.
+
+    The production modules read their settings when they are imported. These
+    are set to the fixed inputs here and put back afterwards, so a worked case
+    calls the same functions as the result steps, and its answer does not
+    depend on the site, the engines, the schedule or the statistics in use. The
+    checks run one after another, since the settings are those of the process.
+    """
+    fixed = SETTINGS["worked_cases"]
+    scenarios, loads, arm2 = fixed["scenarios"], fixed["loads"], fixed["arm2"]
+    site = {"generator": {"unit": [{"id": name} for name in scenarios["scheduled_hours"]]}, "boiler": {"id": fixed["boiler_id"]},
+            "scenarios": scenarios, "baseline": {"station_category_for_arm2": fixed["no2_category"]}}
+    rates = fixed["rates_g_per_s"]
+    settings = [
+        (config, "site", lambda: site),
+        (inventory, "generator_case", lambda load: {"rates_g_per_s": rates[str(load)]}),
+        (inventory, "boiler_case", lambda: {"rates_g_per_s": rates["boiler"]}),
+        (aermod, "SETTINGS", aermod.SETTINGS | {"sources": {"id_format": fixed["source_id_format"]}}),
+        (aermod, "REFINED_LOADS", loads["refined_percent"]),
+        (post, "RATE_FROM", {"NOx": "NOx", "PM2.5": "PM"}),
+        (post, "GOVERNING_LOAD", loads["governing_percent"]),
+        (post, "EMERGENCY_LOADS", loads["emergency_percent"]),
+        (post, "MIN_VALID_HOURS", fixed["statistics"]["min_valid_hours"]),
+        (post, "P98_RANK_STEP_DAYS", fixed["statistics"]["p98_rank_step_days"]),
+        (background, "STATISTICS", {"daily": fixed["statistics"]}),
+        (post, "OLM_EQUILIBRIUM", fixed["olm"]["equilibrium_ratio"]),
+        (post, "ARM2_COEFFICIENTS", arm2["coefficients"]),
+        (post, "ARM2_MIN", arm2["ratio_bounds"][0]),
+        (post, "ARM2_MAX", arm2["ratio_bounds"][1]),
+        (post, "FLOOR_SEARCH_UG_M3", arm2["floor_search_ug_m3"]),
+    ]
+    # A name in this list that its module no longer has is an error, not a new attribute.
+    kept = [(module, name, getattr(module, name)) for module, name, _ in settings]
+    try:
+        for module, name, value in settings:
+            setattr(module, name, value)
+        yield
+    finally:
+        for module, name, value in kept:
+            setattr(module, name, value)
+
+
 class _FakeClock:
     """A clock for synthetic hours: every hour valid unless flagged."""
 
@@ -87,13 +136,16 @@ class _FakeClock:
 
 
 def worked_cases() -> None:
-    """Group 1: the statistics on small synthetic series whose answers are known.
+    """Group 1: the conversions and statistics on small synthetic series whose answers are known."""
+    _conversion_cases()
+    _curve_bounds()
+    _statistic_cases()
 
-    The inputs, the years (2001 to 2003) and the expected values are fixtures
-    of the checks, not settings of the case.
-    """
+
+@_worked_plant()
+def _conversion_cases() -> None:
+    """The order of schedule and mean, and the ARM2 curve at two concentrations."""
     g = "worked cases"
-    site = config.site()
     # The schedule is applied before the mean: responses [2, 10], emissions [1, 0] give 1, not 3.
     response, emission = np.array([2.0, 10.0]), np.array([1.0, 0.0])
     record(g, "schedule before the statistic", close(float((response * emission).mean()), 1.0),
@@ -107,6 +159,10 @@ def worked_cases() -> None:
     # Conversion once on the summed NOx: two plumes of 100 are not twice one plume of 100.
     record(g, "ARM2 applied to the summed NOx", not close(2 * a, b, 1e-3), f"once on 200: {b:.2f}; twice on 100: {2 * a:.2f}")
 
+
+def _curve_bounds() -> None:
+    """The ARM2 curves of ``config/no2.toml`` that the results use, over the whole range of NOx."""
+    g = "worked cases"
     # Every curve stays within the guidance's bounds over the whole NOx range, sampled every 0.5 ug/m3.
     nox = np.arange(0.0, 3000.0, 0.5)
     for category in post.ARM2_COEFFICIENTS:
@@ -120,6 +176,15 @@ def worked_cases() -> None:
            f"largest fall of NO2 between neighbouring NOx values: {drop:.3f} ug/m3 "
            "(a fall is a property of the published curve where the ratio drops quickly)")
 
+
+@_worked_plant()
+def _statistic_cases() -> None:
+    """The statistics, the ozone-limiting method and the unit conversions.
+
+    The inputs, the years (2001 to 2003) and the expected values are fixtures
+    of the checks, not settings of the case.
+    """
+    g = "worked cases"
     # Calm hours in a 24-hour average: twelve valid hours at 18 and twelve calm hours give 216 / 18 = 12.
     series = np.zeros((24, 1), dtype=np.float32)
     series[:12, 0] = 18.0
@@ -162,9 +227,10 @@ def worked_cases() -> None:
            f"combined first: {together:.0f}; highest of the single-engine statistics: {separate:.0f}")
 
     # Rank of the 98th percentile by the count of valid days.
-    ranks = [background.percentile_rank(n) for n in (366, 351, 350, 301, 300, 251)]
-    record(g, "98th percentile rank follows the count of valid days", ranks == [8, 8, 7, 7, 6, 6],
-           f"366, 351, 350, 301, 300 and 251 valid days give ranks {ranks}")
+    days, want = (366, 351, 350, 301, 300, 251), [8, 8, 7, 7, 6, 6]
+    ranks, modelled = [background.percentile_rank(n) for n in days], [post.p98_rank(n) for n in days]
+    record(g, "98th percentile rank follows the count of valid days", ranks == want and modelled == want,
+           f"366, 351, 350, 301, 300 and 251 valid days give ranks {ranks}" + (f", and {modelled} for the modelled hours" if modelled != ranks else ""))
 
     # Ozone-limiting method with an in-stack ratio of 0.1 and 30 ppb of ozone (56.4 ug/m3 as NO2).
     # NOx of 1000: 100 in stack plus 56.4 from ozone. NOx of 50: ozone is ample, so the equilibrium ratio holds it at 45.
@@ -177,20 +243,16 @@ def worked_cases() -> None:
     values = np.arange(365, dtype=np.float64).reshape(-1, 1)
     record(g, "annual 98th percentile is the eighth highest", close(float(post.nth_highest(values, 8)[0]), 357.0), "357 of 0 to 364")
 
-    # Unit conversions of units.py against the same conversions written out here, on the full-load
-    # values of the data sheet and the 1-hour NO2 objective. The factors below (0.3048 m per ft,
-    # 0.745699872 kW per bhp, 46.0055 g/mol, 24.465 L/mol) repeat units.py on purpose.
-    reg = inventory.register()
-    source, load = config.load("inventory")["register"]["generator_source"], max(site["generator"]["loads_percent"])
-    deg_f, deg_f_text = _register_value(reg, source, "exhaust_temperature", load)
-    acfm, acfm_text = _register_value(reg, source, "exhaust_flow", load)
-    bhp, bhp_text = _register_value(reg, source, "brake_power", load)
-    ppb = next(o for o in site["objectives"] if o["id"] == site["objectives_used"]["no2_1h"])["value_ppb"]
+    # Unit conversions of units.py against the same conversions written out here. The factors
+    # below (0.3048 m per ft, 0.745699872 kW per bhp, 46.0055 g/mol, 24.465 L/mol) repeat
+    # units.py on purpose.
+    given = SETTINGS["worked_cases"]["unit_conversions"]
+    deg_f, acfm, bhp, ppb = given["temperature_degf"], given["flow_cfm"], given["power_bhp"], given["no2_ppb"]
     record(g, "unit conversions", close(units.degf_to_k(deg_f), (deg_f - 32.0) / 1.8 + 273.15, 1e-6)
            and close(units.CFM_TO_M3_PER_S * acfm, acfm * 0.3048 ** 3 / 60.0, 1e-6)
            and close(units.BHP_TO_KW * bhp, bhp * 0.745699872, 1e-6) and close(units.ppb_to_ug_m3(ppb, units.M_NO2), ppb * 46.0055 / 24.465, 1e-6),
-           f"{deg_f_text} F = {units.degf_to_k(deg_f):.2f} K, {acfm_text} acfm = {units.CFM_TO_M3_PER_S * acfm:.4f} m3/s, "
-           f"{bhp_text} bhp = {units.BHP_TO_KW * bhp:.1f} kW, {ppb:g} ppb NO2 = {units.ppb_to_ug_m3(ppb, units.M_NO2):.2f} ug/m3")
+           f"{deg_f:g} F = {units.degf_to_k(deg_f):.2f} K, {acfm:g} acfm = {units.CFM_TO_M3_PER_S * acfm:.4f} m3/s, "
+           f"{bhp:g} bhp = {units.BHP_TO_KW * bhp:.1f} kW, {ppb:g} ppb NO2 = {units.ppb_to_ug_m3(ppb, units.M_NO2):.2f} ug/m3")
 
 
 class _SyntheticClock(post.Clock):
@@ -210,6 +272,7 @@ class _SyntheticClock(post.Clock):
         self.valid = np.ones(self.n, dtype=bool)
 
 
+@_worked_plant()
 def production_cases() -> None:
     """Synthetic unit responses run through the production scenario functions.
 
@@ -217,7 +280,8 @@ def production_cases() -> None:
     receptors, from the definition of the scenario, and the whole array the
     function returns is compared with it. A wrong mask, a shifted hour, a sum
     in place of a maximum or a load chosen engine by engine all change it.
-    The synthetic year is 2021; the engines named in each case are fixtures.
+    The synthetic year is 2021. The plant is that of ``[worked_cases]`` in
+    ``config/checks.toml``.
     """
     g = "worked cases"
     site = config.site()
@@ -244,8 +308,7 @@ def production_cases() -> None:
         return got.shape == want.shape and bool(np.allclose(got, want, rtol=1e-5, atol=1e-7))
 
     # (a) The monthly schedule. Engine k answers k at the first receptor and 10 k at the second, in every hour.
-    # The first Wednesdays of 2021 are listed here by hand, not computed. They hold for scheduled_weekday = 2
-    # and a test in every month; a change of either in site.toml makes this case fail.
+    # The first Wednesdays of 2021 are listed here by hand, not computed.
     first_wednesdays = [(1, 6), (2, 3), (3, 3), (4, 7), (5, 5), (6, 2), (7, 7), (8, 4), (9, 1), (10, 6), (11, 3), (12, 1)]
     hours = site["scenarios"]["scheduled_hours"]
     unit = responses(0.0)
@@ -286,17 +349,15 @@ def production_cases() -> None:
 
     # (d) The test bound with ARM2 where the curve falls: two engines in one hour give NOx of n1 < n2 with
     # NO2(n1) > NO2(n2). The bound must keep NO2(n1), which converting the highest NOx would miss.
+    # Both answers are worked out by hand from the urban polynomial of Table A-2.
     category = site["baseline"]["station_category_for_arm2"]
-    grid = np.arange(200.0, 600.0, 0.5)                       # ug/m3 of NOx, where the falling part of the curve lies
-    no2 = post.no2_arm2(grid, category)
-    k = int(np.argmin(np.diff(no2)))
-    n1, n2 = float(grid[k]), float(grid[k + 1])
+    n1, want_no2 = 569.5, 114.116490                          # ug/m3 of NOx and of NO2, ratio 0.200380
+    n2, missed = 570.0, 114.089754                            # ratio 0.200157
     unit = responses(0.0)
     unit["chi"][gen(1)][h_in] = n1 / q100["NOx"]
     unit["chi"][gen(2)][h_in] = n2 / q100["NOx"]
     got = float(post.test_bound_no2(unit, clock, category)[h_in, 0])
-    want_no2, missed = float(no2[k]), float(no2[k + 1])
-    record(g, "scenario function, test bound with ARM2: each engine converted, the highest NO2 kept", close(got, want_no2, 1e-5) and want_no2 > missed,
+    record(g, "scenario function, test bound with ARM2: each engine converted, the highest NO2 kept", close(got, want_no2, 1e-5),
            f"NOx of {n1:.1f} and {n2:.1f} give NO2 of {want_no2:.3f} and {missed:.3f}; the function returns {got:.3f}")
 
     # (e) The emergency bound for PM: one load for the whole fleet, the one that gives more in the hour.
@@ -326,17 +387,9 @@ def production_cases() -> None:
 
 # ----------------------------------------------------------- 2. hand calculations
 
-def _register_value(reg: dict, source: str, parameter: str, load: int | None = None) -> tuple[float, str]:
-    """A value of the evidence register, as a number and as written in the register.
-
-    With ``load`` None the source has a single row for the parameter (the
-    boiler), and that row is taken.
-    """
-    if load is None:
-        row = next(r for (s, p, _), r in reg.items() if s == source and p == parameter)
-    else:
-        row = reg[(source, parameter, str(load))]
-    return float(row["value"]), row["value"]
+def _register_value(reg: dict, source: str, parameter: str, load: int, unit: str) -> tuple[float, str]:
+    """A value of the evidence register, as a number and as written in the register."""
+    return inventory.register_value(reg, source, parameter, load, unit), inventory.register_row(reg, source, parameter, load)["value"]
 
 
 def hand_calculations() -> list[dict]:
@@ -358,12 +411,12 @@ def hand_calculations() -> list[dict]:
     load = max(gen["loads_percent"])                            # full load
     rows = []
     full = inventory.generator_case(load)
-    bhp, bhp_text = _register_value(reg, source, "brake_power", load)
-    nox_factor, nox_text = _register_value(reg, source, "NOx", load)
-    fuel_gal_h, fuel_text = _register_value(reg, source, "fuel_rate", load)
-    acfm, acfm_text = _register_value(reg, source, "exhaust_flow", load)
-    deg_f, deg_f_text = _register_value(reg, source, "exhaust_temperature", load)
-    so2_factor, _ = _register_value(reg, source, "SO2_sheet", load)
+    bhp, bhp_text = _register_value(reg, source, "brake_power", load, "bhp")
+    nox_factor, nox_text = _register_value(reg, source, "NOx", load, inventory.PER_BRAKE_POWER)
+    fuel_gal_h, fuel_text = _register_value(reg, source, "fuel_rate", load, "gal/h")
+    acfm, acfm_text = _register_value(reg, source, "exhaust_flow", load, "acfm")
+    deg_f, deg_f_text = _register_value(reg, source, "exhaust_temperature", load, "degF")
+    so2_factor, _ = _register_value(reg, source, "SO2_sheet", load, inventory.PER_BRAKE_POWER)
     density, sulphur = gen["fuel_density_kg_per_l"], gen["fuel_sulphur_mg_per_kg"]
 
     # (a) NOx at full load from the data sheet, by plain arithmetic.
@@ -427,7 +480,7 @@ def hand_calculations() -> list[dict]:
     b = inventory.boiler_case()
     b_cfg = site["boiler"]
     heat, hhv = b_cfg["heat_input_mw_hhv"], b_cfg["natural_gas_hhv_btu_per_scf"]
-    nox_lb, nox_lb_text = _register_value(reg, b_cfg["id"], "NOx")
+    nox_lb, nox_lb_text = _register_value(reg, b_cfg["id"], "NOx", inventory.SINGLE_POINT, inventory.AP42_PER_GAS)
     fuel = heat * 3.412141633 * 1e6 / hhv                        # scf/h
     nox_b = nox_lb * fuel / 1e6 * 453.59237 / 3600
     record(g, "boiler NOx", close(nox_b, b["rates_g_per_s"]["NOx"], 1e-9),
@@ -629,13 +682,24 @@ def screened_engine(unit: dict) -> None:
     screened_id = site["screening"]["unit"]
     k_screened = ids.index(screened_id)
     each = [float(rate * unit["chi"][aermod.source_id(n, load)].max()) for n in range(1, len(ids) + 1)]
-    screened = max(float(r["max_1h_nox_ug_m3"]) for r in config.read_csv(config.RESULTS / "screening_by_load.csv"))
+    table = config.RESULTS / "screening_by_load.csv"
+    try:
+        rows = [float(r["max_1h_nox_ug_m3"]) for r in config.read_csv(table) if int(r["load_percent"]) == load]
+    except (KeyError, ValueError) as error:
+        raise config.DataError(f"{table.name}: load_percent and max_1h_nox_ug_m3 have to be numbers in every row used ({error})") from error
+    if len(rows) != 1:
+        raise config.DataError(f"{table.name}: rows for {load}% load: {len(rows)}, and the comparison needs one")
+    screened = rows[0]
+    if not np.isfinite(screened):
+        raise config.DataError(f"{table.name}: max_1h_nox_ug_m3 for {load}% load is {screened}, and the comparison needs a finite value")
     others = [i for k, i in enumerate(ids) if k != k_screened]
-    record(g, f"the screened engine ({screened_id}) at full load, highest 1-hour NOx", each[k_screened] <= screened,
+    record(g, f"the screened engine ({screened_id}) at {report.load_text(load)}, highest 1-hour NOx", each[k_screened] <= screened,
            f"refined {each[k_screened]:,.0f} ug/m3, screening {screened:,.0f} ug/m3")
+    if not others:
+        return
     record(g, f"the other engines against the screening of {screened_id}", None,
            "refined " + ", ".join(f"{v:,.0f}" for k, v in enumerate(each) if k != k_screened)
-           + f" ug/m3 for {', '.join(others[:-1])} and {others[-1]}, screening {screened:,.0f}. "
+           + f" ug/m3 for {', '.join(others[:-1])}{' and ' if others[:-1] else ''}{others[-1]}, screening {screened:,.0f}. "
            + ("The screening of one engine does not bound an engine at the end of the row." if max(each) > screened else "All below the screening value."))
 
 
@@ -655,7 +719,7 @@ def ozone_limiting(unit: dict, clock) -> None:
     guidance's equation has no such floor. The first run turns the floor off,
     so that both calculations use the same ozone and must agree. The second
     run leaves it on, and what it changes is reported. The case is one engine
-    in the test window with the boiler, not the four-engine cases.
+    in the test window with the boiler, not the cases with every engine.
     """
     number, engine = _window_engine()
     _, boiler = _units_and_boiler()

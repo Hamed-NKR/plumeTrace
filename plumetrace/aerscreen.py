@@ -32,6 +32,7 @@ from . import config, inventory, runs
 LOG = logging.getLogger(__name__)
 CODE = runs.code_version(__file__)
 _SETTINGS = config.load("screening")
+_NUMBER = r"([-+]?(?:\d+\.?\d*|\.\d+)(?:E[-+]?\d+)?)"           # 1354. or 0.2700E+05 or 0.8415E-02, as the program prints them
 
 
 def _distance_to_boundary(xy: list[float]) -> float:
@@ -141,36 +142,45 @@ def answers(title: str, rate: float, case: dict, xy: list[float], screening: dic
     return "\n".join(lines) + "\n\n\n"
 
 
+def _numbers(count: int) -> str:
+    """A pattern for numbers side by side on one line, each a group of its own."""
+    return " +".join([_NUMBER] * count)
+
+
+def _read(pattern: str, text: str, what: str) -> list[float]:
+    """The numbers that a pattern takes from AERSCREEN.OUT, or an error that names the part they should come from."""
+    found = re.search(pattern, text)
+    numbers = [float(number) for number in found.groups()] if found else []
+    if not numbers or not all(map(math.isfinite, numbers)):
+        raise runs.RunError(f"AERSCREEN.OUT lacks part of its summary, {what}")
+    return numbers
+
+
 def parse(text: str) -> dict:
     """Maximum one-hour result, its place and its meteorology from AERSCREEN.OUT.
 
     Concentrations in ug/m3, distance in m, the flow direction in degrees.
-    The 24-hour and annual values are AERSCREEN's scaled one-hour result.
+    The 24-hour and annual values are AERSCREEN's scaled one-hour result. A
+    part that is missing, or a value that is no number, raises ``RunError``.
+    Each pattern takes a whole row, so that a value left out does not move
+    the next one into its place.
     """
-    out = {}
     # Summary table, flat-terrain row: 1-hour, 3-hour, 8-hour, 24-hour and
     # annual values, then the distance and direction of the maximum.
-    m = re.search(r"FLAT TERRAIN\s+([\d.E+]+)\s+([\d.E+]+)\s+([\d.E+]+)\s+([\d.E+]+)\s+([\d.E+]+)\s+"
-                  r"DISTANCE FROM SOURCE\s+([\d.]+) meters directed toward\s+(\d+) degrees", text)
-    out["max_1h"] = float(m.group(1))
-    out["scaled_24h"] = float(m.group(4))
-    out["scaled_annual"] = float(m.group(5))
-    out["distance_m"] = float(m.group(6))
-    out["flow_direction_deg"] = int(m.group(7))
-    m = re.search(r"AMBIENT BOUNDARY\s+([\d.E+]+)", text)
-    out["boundary_1h"] = float(m.group(1))
-    # Meteorology of the overall maximum: the first row under the REF WS header.
-    # Columns 5 and 6 are the convective and mechanical mixing heights.
-    m = re.search(r"OVERALL MAXIMUM IMPACT.*?REF WS\s*\n[ -]+\n\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+"
-                  r"([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)", text, re.S)
-    out["heat_flux_w_m2"] = float(m.group(1))
-    out["ustar_m_s"] = float(m.group(2))
-    out["mixing_height_m"] = max(float(m.group(5)), float(m.group(6)))
-    out["monin_obukhov_m"] = float(m.group(7))
-    out["wind_speed_m_s"] = float(m.group(11))
-    m = re.search(r"REF TA\s+HT\s*\n[ -]+\n\s*[\d.]+\s+([\d.]+)", text)
-    out["ambient_k"] = float(m.group(1))
-    return out
+    peak, _, _, daily, annual, distance, direction = _read(
+        rf"FLAT TERRAIN +{_numbers(5)} *\n\s*DISTANCE FROM SOURCE +{_numbers(1)} meters directed toward +(\d+) degrees", text,
+        "the maximum on flat terrain with its place")
+    boundary = _read(rf"AMBIENT BOUNDARY +{_numbers(5)} *\n", text, "the value at the ambient boundary")[0]
+    # The meteorology of the overall maximum is read with its title, the date and the rows under REF WS and REF TA.
+    # The block after it has the same headers and holds the hour of the ambient boundary, so no line may be missing here
+    # and the title of that block has to follow.
+    heat_flux, ustar, _, _, convective, mechanical, length, _, _, _, wind, _, ambient, _ = _read(
+        r"OVERALL MAXIMUM IMPACT *\n[ -]+\n\s*YR MO DY JDY HR *\n[ -]+\n(?: +\d+){5} *\n"
+        rf"\s*H0 .*REF WS *\n[ -]+\n *{_numbers(11)} *\n"
+        rf"\s*HT +REF TA +HT *\n[ -]+\n *{_numbers(3)} *\n(?s:.*)PREDICT AMBIENT BOUNDARY IMPACT", text, "the meteorology of the overall maximum")
+    return {"max_1h": peak, "scaled_24h": daily, "scaled_annual": annual, "distance_m": distance, "flow_direction_deg": int(direction),
+            "boundary_1h": boundary, "heat_flux_w_m2": heat_flux, "ustar_m_s": ustar, "mixing_height_m": max(convective, mechanical),
+            "monin_obukhov_m": length, "wind_speed_m_s": wind, "ambient_k": ambient}
 
 
 def _probe_distance() -> int:
@@ -195,8 +205,8 @@ def _check_output(work) -> runs.Facts:
         raise runs.RunError(f"AERSCREEN left no {kept.name} in {work}")
     try:
         parse(text)
-    except AttributeError:                                       # a table that the reader could not find
-        raise runs.RunError(f"{work / 'AERSCREEN.OUT'} lacks part of its summary") from None
+    except runs.RunError as error:
+        raise runs.RunError(f"{error}. See {work}") from None
     return {"outcome": "completed", "distances": len(pairs)}
 
 

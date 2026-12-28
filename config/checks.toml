@@ -1,7 +1,6 @@
-# plumeTrace checks: tolerances of the comparisons and plausibility ranges of
-# the hand calculations. The worked cases carry their own inputs and answers in
-# checks.py; they are fixtures, not settings. Values of the case are read from
-# site.toml and the evidence register.
+# plumeTrace checks: tolerances of the comparisons, plausibility ranges of the
+# hand calculations, and the inputs of the worked cases. The other checks read
+# the case from site.toml and the evidence register.
 
 [hand_calculations]
 bsfc_range_g_per_kwh = [190.0, 230.0]         # g/kWh, specific fuel consumption accepted for a large diesel engine at full load
@@ -22,3 +21,52 @@ mass_balance_rel_tol = 1e-4                   # mass CALPUFF emitted against the
 [pages]
 sensitivity_rel_tol = 1e-4                    # sensitivity base case on the near receptors against the full run, relative
 sensitivity_abs_tol_ug_m3 = 0.011             # ug/m3, the same comparison, absolute; both tables round to 0.01
+
+# The worked cases have a small plant of their own, so that their answers hold
+# for any site, engine or schedule. checks.py calculates the answers that follow
+# from the rates, the scheduled hours and the unit conversion inputs. The ARM2
+# answers, the 24-hour average with calm hours, the percentile ranks, the answers
+# of the ozone-limiting method and the scheduled days of the year are fixed
+# there. New ones are needed after a change of the curves and their bounds, the
+# daily statistics, the equilibrium ratio, or the scheduled weekday and months.
+[worked_cases]
+source_id_format = "W{number}L{load}"         # AERMOD source id of a generator, as sources.id_format in aermod.toml
+boiler_id = "WB"
+no2_category = "urban"                        # curve of [worked_cases.arm2.coefficients] for the scenario functions
+
+[worked_cases.scenarios]                      # keys of [scenarios] in site.toml, one generator for each scheduled hour
+test_window_hours = [10, 11, 12, 13, 14, 15, 16, 17]
+scheduled_weekday = 2                         # Monday is 0
+scheduled_hours = { W1 = 10, W2 = 11, W3 = 13, W4 = 14 }
+scheduled_months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+[worked_cases.loads]                          # same keys as [loads] in aermod.toml, %
+refined_percent = [100, 50]
+governing_percent = { NOx = 100, "PM2.5" = 50 }
+emergency_percent = { NOx = [100], "PM2.5" = [100, 50] }
+
+[worked_cases.rates_g_per_s]                  # emission rate of one generator by load, and of the boiler
+100 = { NOx = 5.6489, PM = 0.072889 }
+50 = { NOx = 1.4578, PM = 0.082 }             # more PM than at full load, which the emergency bound has to notice
+boiler = { NOx = 0.12645, PM = 0.00961 }
+
+[worked_cases.statistics]                     # same keys as [daily] in statistics.toml
+min_valid_hours = 18
+p98_rank_step_days = 50
+
+[worked_cases.olm]
+equilibrium_ratio = 0.9
+
+[worked_cases.arm2]                           # two curves of BC NO2 guidance (July 2022), Table A-2, as in no2.toml
+ratio_bounds = [0.2, 0.9]
+floor_search_ug_m3 = [0.0, 3000.0, 1.0]
+
+[worked_cases.arm2.coefficients]
+urban = [1.4081e+00, -8.4309e-03, 2.2008e-05, -1.8692e-08, -1.4082e-11, 2.9761e-14, -1.1526e-17]
+coastal = [1.4097e+00, -8.6617e-03, 2.6443e-05, -5.9049e-08, 1.3159e-10, -2.0684e-13, 1.3132e-16]
+
+[worked_cases.unit_conversions]
+temperature_degf = 885
+flow_cfm = 16700
+power_bhp = 3280
+no2_ppb = 42

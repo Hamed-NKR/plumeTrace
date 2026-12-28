@@ -5,7 +5,8 @@ them from the inventory to the check report, except ``fetch``, ``workbook`` (it
 needs Excel), ``calpuff`` (its program is obtained separately), ``validate``,
 which checks existing output and rebuilds nothing, and ``compare`` and
 ``record``, which work with the reference values. Each step is the named
-function of one module, imported only when the step runs.
+function of one module, imported only when the step runs. The configuration is
+checked first, because several modules read it when they are imported.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import importlib
 import logging
 import sys
 
+from . import config, schema
 from .runs import RunError
 
 # step name: (module in the package, function to call, one-line description for the usage text)
@@ -90,7 +92,7 @@ def refuse(message: str) -> int:
 
 
 def main(argv: list[str]) -> int:
-    """Run the step named on the command line, or every step of ``all``. Returns the exit status."""
+    """Check the configuration and run the step named on the command line, or every step of ``all``. Returns the exit status."""
     if len(argv) < 2:
         return refuse("no step was given")
     if argv[1] not in STEPS and argv[1] != "all":
@@ -101,12 +103,17 @@ def main(argv: list[str]) -> int:
     if unknown:
         # A mistyped option must not fall back silently to the default, such as reusing old check runs.
         return refuse(f"{argv[1]} does not take {' '.join(unknown)}")
+    try:
+        schema.validate()
+    except schema.ConfigError as problems:
+        print(f"error: the configuration has to be corrected before a step can run\n\n{problems}", file=sys.stderr)
+        return 2
     start_logging()
     for step in steps:
         print(f"--- {step}")
         try:
             run(step, argv[2:])
-        except RunError as error:
+        except (RunError, schema.ConfigError, config.DataError) as error:
             print(f"error: {step}: {error}", file=sys.stderr)
             return 1
     return 0

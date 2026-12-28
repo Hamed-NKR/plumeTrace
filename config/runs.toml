@@ -51,7 +51,7 @@ marks = [
 marks = ["SQRT", "risewind"]
 
 [placement]
-# Moving a finished folder into place can fail for a moment on Windows while
+# Moving a finished folder or file into place can fail for a moment on Windows while
 # another program, such as a virus scanner, still reads a new file.
 attempts = 20
 wait_s = 0.5                 # s between two attempts

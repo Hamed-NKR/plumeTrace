@@ -125,11 +125,6 @@ disable_error_code = ["arg-type"]
 module = ["plumetrace.sensitivity"]
 disable_error_code = ["arg-type"]
 
-# Regular expression matches on model output, used without a None test.
-[[tool.mypy.overrides]]
-module = ["plumetrace.aerscreen"]
-disable_error_code = ["union-attr"]
-
 # An empty list without an annotation, sums that start from the integer zero and a mapping with mixed value types.
 [[tool.mypy.overrides]]
 module = ["plumetrace.calpuff"]
@@ -138,7 +133,7 @@ disable_error_code = ["arg-type", "index", "operator", "var-annotated"]
 # A dictionary holds both lists and arrays, and the hourly maxima are None until the first generator is processed.
 [[tool.mypy.overrides]]
 module = ["plumetrace.post"]
-disable_error_code = ["assignment", "operator", "return-value"]
+disable_error_code = ["assignment", "operator"]
 
 # A stand-in clock in the worked cases, and one name reused for an array and a number.
 [[tool.mypy.overrides]]
@@ -150,10 +145,10 @@ disable_error_code = ["arg-type", "assignment"]
 module = ["plumetrace.landcover"]
 disable_error_code = ["arg-type", "attr-defined"]
 
-# Coordinates unpacked from config lists, and a match on a config string used without a None test.
+# Coordinates unpacked from config lists.
 [[tool.mypy.overrides]]
 module = ["plumetrace.plots"]
-disable_error_code = ["call-arg", "union-attr"]
+disable_error_code = ["call-arg"]
 
 # One name reused for a list and a dictionary, and integer column widths passed where list[float] is annotated.
 [[tool.mypy.overrides]]

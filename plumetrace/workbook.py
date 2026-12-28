@@ -12,8 +12,10 @@ named after ``project.name``. The step needs Excel on Windows.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import zipfile
+from xml.etree import ElementTree
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -91,7 +93,6 @@ def build_file() -> dict:
     src_gen = inventory.GEN_SOURCE
     gen_pollutants = inventory.GEN_POLLUTANTS
     boiler_pollutants = inventory.BOILER_POLLUTANTS
-    point = str(inventory.SINGLE_POINT)
     s_per_h = _lit(units.SECONDS_PER_HOUR)
     expected: dict[tuple[str, str], float] = {}
     wb = Workbook()
@@ -156,16 +157,16 @@ def build_file() -> dict:
     r_kgh = r_so2 + 2                                   # kg/h of every g/s row
     r_exhaust = r_kgh + n + 2                           # flow, temperature, velocity
 
-    def val(parameter):
-        """Data-sheet values of one register parameter, one per load."""
-        return [float(reg[(src_gen, parameter, str(l))]["value"]) for l in loads]
+    def val(parameter, unit):
+        """Data-sheet values of one register parameter in the unit the register has to give, one per load."""
+        return [inventory.register_value(reg, src_gen, parameter, l, unit) for l in loads]
 
-    _row(ws, 3, "Brake power", val("brake_power"), "bhp", "data sheet", True, "0")
-    _row(ws, 4, "Fuel rate", val("fuel_rate"), "US gal/h", "data sheet", True, "0.0")
-    _row(ws, 5, "Exhaust flow, actual", val("exhaust_flow"), "acfm", "data sheet", True, "0")
-    _row(ws, 6, "Exhaust temperature", val("exhaust_temperature"), "degF", "data sheet", True, "0")
+    _row(ws, 3, "Brake power", val("brake_power", "bhp"), "bhp", "data sheet", True, "0")
+    _row(ws, 4, "Fuel rate", val("fuel_rate", "gal/h"), "US gal/h", "data sheet", True, "0.0")
+    _row(ws, 5, "Exhaust flow, actual", val("exhaust_flow", "acfm"), "acfm", "data sheet", True, "0")
+    _row(ws, 6, "Exhaust temperature", val("exhaust_temperature", "degF"), "degF", "data sheet", True, "0")
     for r, p in zip(range(r_factor, r_factor + n), gen_pollutants):
-        _row(ws, r, f"{p} factor", val(p), "g/bhp-h", "data sheet, nominal", True, "0.00")
+        _row(ws, r, f"{p} factor", val(p, inventory.PER_BRAKE_POWER), "g/bhp-h", "data sheet, nominal", True, "0.00")
     _row(ws, r_kw, "Brake power", [f"={c}3*{ref['BHP_TO_KW']}" for c in cols], "kW", "bhp x kW/bhp", fmt="0.0")
     _row(ws, r_kw + 1, "Fuel rate", [f"={c}4*{ref['GAL_TO_L']}" for c in cols], "L/h", "gal/h x L/gal", fmt="0.0")
     _row(ws, r_kw + 2, "Fuel rate", [f"={c}{r_kw + 1}*{ref['FUEL_DENSITY']}" for c in cols], "kg/h", "L/h x density", fmt="0.0")
@@ -194,6 +195,10 @@ def build_file() -> dict:
         expected[("Generator", f"{cols[i]}{r_exhaust + 1}")] = case["temperature_k"]
         expected[("Generator", f"{cols[i]}{r_exhaust + 2}")] = case["velocity_m_per_s"]
 
+    def boiler_val(parameter, unit):
+        """One register value of the boiler in the unit the register has to give."""
+        return [inventory.register_value(reg, boil["id"], parameter, inventory.SINGLE_POINT, unit)]
+
     # Boiler: heat input and fuel, AP-42 factors and rates, then the Method 19 flue gas volume.
     ws = _sheet(wb, "Boiler", [50, 16, 16, 70])
     _header(ws, 1, ["Natural gas boiler, full firing", "Value", "Unit", "Source or formula"])
@@ -206,13 +211,13 @@ def build_file() -> dict:
     _row(ws, 3, "Heat input", [f"={ref['BOILER_MW']}*{ref['MW_TO_MMBTU_H']}"], "MMBtu/h", f"MW x {units.MW_TO_MMBTU_PER_H:.4f}", fmt="0.000")
     _row(ws, 4, "Fuel use", [f"=B3*{_lit(units.BTU_PER_MMBTU)}/{ref['GAS_HHV']}"], "scf/h", "heat input / heating value", fmt="0")
     for r, p in zip(range(rb_factor, rb_factor + nb), boiler_pollutants):
-        _row(ws, r, f"{p} factor", [float(reg[(boil["id"], p, point)]["value"])], "lb/1e6 scf", "AP-42 section 1.4", True, "0.0")
+        _row(ws, r, f"{p} factor", boiler_val(p, inventory.AP42_PER_GAS), "lb/1e6 scf", "AP-42 section 1.4", True, "0.0")
     for r, src, p in zip(range(rb_rate, rb_rate + nb), range(rb_factor, rb_factor + nb), boiler_pollutants):
         _row(ws, r, f"{p} rate", [f"=B{src}*B4/{_lit(units.SCF_PER_MMSCF)}*{ref['LB_TO_G']}/{s_per_h}"], "g/s",
              f"factor x fuel x g/lb / {s_per_h}", fmt="0.000000")
         expected[("Boiler", f"B{r}")] = b["rates_g_per_s"][p]
-    _row(ws, rb_flue, "Dry F factor", [float(reg[(boil["id"], "Fd", point)]["value"])], "dscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
-    _row(ws, rb_flue + 1, "Wet F factor", [float(reg[(boil["id"], "Fw", point)]["value"])], "wscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
+    _row(ws, rb_flue, "Dry F factor", boiler_val("Fd", "dscf/MMBtu"), "dscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
+    _row(ws, rb_flue + 1, "Wet F factor", boiler_val("Fw", "wscf/MMBtu"), "wscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
     _row(ws, rb_flue + 2, "Dry flue gas at the stated oxygen", [f"=B{rb_flue}*{o2_air}/({o2_air}-{ref['BOILER_O2']})"], "dscf/MMBtu",
          f"Fd x {o2_air} / ({o2_air} - O2)", fmt="0.0")
     _row(ws, rb_flue + 3, "Wet flue gas at the stated oxygen", [f"=B{rb_flue + 1}+(B{rb_flue + 2}-B{rb_flue})"], "wscf/MMBtu",
@@ -273,13 +278,13 @@ def build_file() -> dict:
 
 # PowerShell run by final_save: Excel opens the file, recalculates every
 # formula, sets the document properties and saves. __PATH__, __AUTHOR__ and
-# __TITLE__ are replaced before the script runs.
+# __TITLE__ are replaced by quoted texts before the script runs.
 FINAL_SAVE = r"""
 $ErrorActionPreference = 'Stop'
 $xl = New-Object -ComObject Excel.Application
 $xl.Visible = $false; $xl.DisplayAlerts = $false
 try {
-  $wb = $xl.Workbooks.Open('__PATH__')
+  $wb = $xl.Workbooks.Open(__PATH__)
   $xl.CalculateFull()
   $props = $wb.BuiltinDocumentProperties
   $flags = [System.Reflection.BindingFlags]
@@ -287,8 +292,8 @@ try {
     $item = [System.__ComObject].InvokeMember('Item', $flags::GetProperty, $null, $props, @($name))
     [System.__ComObject].InvokeMember('Value', $flags::SetProperty, $null, $item, @($value))
   }
-  SetProp 'Author' '__AUTHOR__'
-  SetProp 'Title' '__TITLE__'
+  SetProp 'Author' __AUTHOR__
+  SetProp 'Title' __TITLE__
   foreach ($name in 'Subject','Keywords','Comments','Category','Manager','Company') {
     try { SetProp $name '' } catch { }
   }
@@ -298,16 +303,30 @@ try {
 """
 
 
+def _quoted(text: str) -> str:
+    """A text as a PowerShell string that is taken as it stands.
+
+    PowerShell ends such a string at a straight or a curly apostrophe, and a
+    doubled one is part of the text.
+    """
+    return "'" + re.sub("(['\u2018-\u201b])", r"\1\1", text) + "'"
+
+
+def _save_script() -> str:
+    """``FINAL_SAVE`` with the workbook's path, author and title."""
+    texts = {"__PATH__": str(PATH), "__AUTHOR__": AUTHOR, "__TITLE__": TITLE}
+    return re.sub("|".join(texts), lambda found: _quoted(texts[found.group()]), FINAL_SAVE)
+
+
 def final_save() -> None:
     """Let Excel recalculate every formula and make the final save."""
-    script = FINAL_SAVE.replace("__PATH__", str(PATH)).replace("__AUTHOR__", AUTHOR).replace("__TITLE__", TITLE)
+    script = _save_script()
     subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], check=True, capture_output=True, text=True)
     strip_local_path()
 
 
 def strip_local_path() -> None:
     """Remove the folder path that Excel writes into the workbook part when it saves."""
-    import re
     import shutil
     temporary = PATH.with_suffix(".tmp")
     with zipfile.ZipFile(PATH) as source, zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as target:
@@ -361,7 +380,8 @@ def verify(expected: dict) -> tuple[int, float, list[str]]:
     for needle in ("openpyxl", "python"):
         if needle in (core + app).lower():
             problems.append(f"file properties mention {needle}")
-    if f"<dc:creator>{AUTHOR}</dc:creator>" not in core or f"<cp:lastModifiedBy>{AUTHOR}</cp:lastModifiedBy>" not in core:
+    properties = {item.tag.rpartition("}")[2]: item.text for item in ElementTree.fromstring(core)}     # by name, without the namespace
+    if properties.get("creator") != AUTHOR or properties.get("lastModifiedBy") != AUTHOR:
         problems.append("author or last author is not the owner")
     if any(p.startswith("docProps/custom") or "comments" in p.lower() for p in parts):
         problems.append("custom properties or comments are present")

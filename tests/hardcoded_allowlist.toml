@@ -1,0 +1,3619 @@
+# Literals of the package that test_hardcoded.py accepts, with the reason for each.
+#
+# An entry belongs to one function of one file, or to "<module>" for the code
+# outside functions. "values" gives each literal as the scan reads it and how
+# often it is used there. {} stands for a part that is filled in at run time.
+#
+# "kind" is for a value that stays in the code.
+#   calendar     hours in a day, months in a year, first and last day of a year
+#   index        a position, a count, or a start value of a loop or search
+#   file-format  layout, keyword, column, message or name of a file
+#   unit         a unit conversion, physical constant, geometry or arithmetic guard
+#   key          a name by which the code finds a setting, a rule or a run, or
+#                the one setting of an option that it can use
+#   layout       a position, offset, margin, line width or marker size in one
+#                figure, for plots.py only
+# "topic" is for a value of the case that the code holds. It names the file and
+# the table of the configuration with the settings of the same subject.
+#
+# An entry without a match in the code is an error, so the list stays equal to
+# the code.
+
+# -------------------- __main__.py
+
+[[entry]]
+file = "__main__.py"
+scope = "<module>"
+values = { "bpip" = 3, "aerscreen" = 3 }
+kind = "key"
+reason = "Name of a step on the command line."
+
+# -------------------- aermod.py
+
+[[entry]]
+file = "aermod.py"
+scope = "<module>"
+values = { "100" = 2 }
+kind = "calendar"
+reason = "Splits a year into century and two digits, as AERMOD writes dates."
+
+[[entry]]
+file = "aermod.py"
+scope = "_on_edge"
+values = { "0.5" = 1 }
+kind = "unit"
+reason = "Exponent of a square root."
+
+[[entry]]
+file = "aermod.py"
+scope = "receptors"
+values = { "0.5" = 1 }
+kind = "unit"
+reason = "Exponent of a square root."
+
+[[entry]]
+file = "aermod.py"
+scope = "unit_sources"
+values = { "1" = 1 }
+kind = "index"
+reason = "Units are counted from 1."
+
+[[entry]]
+file = "aermod.py"
+scope = "unit_sources"
+values = { "100" = 1 }
+topic = "site.toml [boiler] load_percent"
+reason = "Load of the boiler, which has one operating point."
+
+[[entry]]
+file = "aermod.py"
+scope = "write_input"
+values = { "CO STARTING" = 1, "CO FINISHED" = 1 }
+kind = "file-format"
+reason = "Keyword line of the AERMOD input file. CO stands for the control pathway."
+
+[[entry]]
+file = "aermod.py"
+scope = "write_input"
+values = { " OLM" = 1, " NOMINO3" = 1 }
+topic = "aermod.toml [run] ozone_limiting_options"
+reason = "Model options added for the ozone-limiting run."
+
+[[entry]]
+file = "aermod.py"
+scope = "write_input"
+kind = "file-format"
+reason = "Keyword line of the AERMOD input file, or a message about it."
+[entry.values]
+"   ERRORFIL  errors.out" = 1
+"   URBANOPT  {}" = 1
+"   URBANSRC  ALL" = 1
+"   SURFFILE  {}.sfc" = 1
+"   PROFFILE  {}.pfl" = 1
+"   POSTFILE  1 {} UNFORM post_{}.bin" = 1
+"   SUMMFILE  summary.txt" = 1
+
+[[entry]]
+file = "aermod.py"
+scope = "write_input"
+values = { "24" = 1, "6" = 2 }
+kind = "file-format"
+reason = "Hours in a day, written six to a line."
+
+[[entry]]
+file = "aermod.py"
+scope = "_program"
+values = { "aermod" = 1 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work and models folders share the name."
+
+[[entry]]
+file = "aermod.py"
+scope = "_program"
+values = { "aermod.exe" = 1 }
+topic = "downloads.toml [[programs.archive]] executable"
+reason = "Program file of one archive."
+
+[[entry]]
+file = "aermod.py"
+scope = "_execute"
+values = { "aermod.inp" = 1, "aermod.out" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "_met_dates"
+values = { "5" = 1, "100" = 4 }
+kind = "file-format"
+reason = "Field position, record length or date layout of an AERMOD or AERMET file."
+
+[[entry]]
+file = "aermod.py"
+scope = "_met_files"
+values = { "aermod.inp" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "_check_listing"
+values = { "aermod.inp" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "_check_listing"
+values = { "3" = 1, "0" = 1, "0.005" = 1 }
+kind = "file-format"
+reason = "Field position, record length or date layout of an AERMOD or AERMET file."
+
+[[entry]]
+file = "aermod.py"
+scope = "finished"
+values = { "aermod.out" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "read_postfile"
+values = { "16" = 1, "8" = 1, "4" = 1 }
+kind = "file-format"
+reason = "Field position, record length or date layout of an AERMOD or AERMET file."
+
+[[entry]]
+file = "aermod.py"
+scope = "read_postfile"
+values = { "{}: the values are not 1-hour averages" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "hour_flags"
+values = { "1000000" = 1, "3" = 1 }
+kind = "file-format"
+reason = "Field position, record length or date layout of an AERMOD or AERMET file."
+
+[[entry]]
+file = "aermod.py"
+scope = "hour_flags"
+values = { "I440" = 2, "I460" = 1 }
+kind = "file-format"
+reason = "Number of the AERMOD message that marks a calm or a missing hour."
+
+[[entry]]
+file = "aermod.py"
+scope = "_store_responses"
+values = { "post_{}.bin" = 2, "dates.npy" = 1, "chi_{}.npy" = 1, "hour_flags.npy" = 1, "errors.out" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "_check_arrays"
+values = { "post_*.bin" = 1, "dates.npy" = 1, "receptors.csv" = 1, "chi_*.npy" = 1, "hour_flags.npy" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "_check_unit"
+values = { "summary.txt" = 1, "hour_flags.npy" = 1, "aermod.inp" = 1, "chi_*.npy" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "unit_run"
+values = { "aermod" = 2 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work and models folders share the name."
+
+[[entry]]
+file = "aermod.py"
+scope = "unit_run"
+values = { "base" = 1 }
+kind = "key"
+reason = "Tag of the base run."
+
+[[entry]]
+file = "aermod.py"
+scope = "unit_run"
+values = { "aermod.inp" = 3, "receptors.csv" = 2, "summary.txt" = 2 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "unit_run"
+values = { "unit" = 1 }
+kind = "key"
+reason = "Folder of the unit-rate run, when a caller names no other."
+
+[[entry]]
+file = "aermod.py"
+scope = "load_unit"
+values = { "aermod" = 1 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work and models folders share the name."
+
+[[entry]]
+file = "aermod.py"
+scope = "met_used"
+values = { "aermod" = 1 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work and models folders share the name."
+
+[[entry]]
+file = "aermod.py"
+scope = "load_unit"
+values = { "receptors.csv" = 1, "chi_*.npy" = 1, "dates.npy" = 1, "hour_flags.npy" = 1 }
+kind = "file-format"
+reason = "File name of an AERMOD run or of its saved arrays, or the message that names it."
+
+[[entry]]
+file = "aermod.py"
+scope = "load_unit"
+values = { "4" = 1 }
+kind = "file-format"
+reason = "Length of the prefix of a saved array file name."
+
+# -------------------- aerscreen.py
+
+[[entry]]
+file = "aerscreen.py"
+scope = "_distance_to_boundary"
+values = { "inf" = 1 }
+kind = "index"
+reason = "Starting value of a search for the smallest number."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "building_geometry"
+values = { "90.0" = 1, "360.0" = 2 }
+kind = "unit"
+reason = "Angles of a circle in degrees."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "surface_values"
+values = { "surface_characteristics.csv" = 1 }
+kind = "file-format"
+reason = "File name of an AERSCREEN run or of a result table, or a message that names it."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "answers"
+values = { "flat" = 1 }
+kind = "key"
+reason = "Terrain setting that this function supports. Any other is refused."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "answers"
+values = { "R" = 1, "1" = 3, "Y" = 1, "N" = 6, "screening.toml [{}] {} = {}: only {} is written out here" = 1 }
+kind = "file-format"
+reason = "Answer to an AERSCREEN prompt that is written out here. Another setting is refused with this message."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "_read"
+values = { "AERSCREEN.OUT lacks part of its summary, {}" = 1 }
+kind = "file-format"
+reason = "Message that names the output file."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "parse"
+kind = "file-format"
+reason = "Text pattern or column of the AERSCREEN output."
+[entry.values]
+'FLAT TERRAIN +{} *\n\s*DISTANCE FROM SOURCE +{} meters directed toward +(\d+) degrees' = 1
+'OVERALL MAXIMUM IMPACT *\n[ -]+\n\s*YR MO DY JDY HR *\n[ -]+\n(?: +\d+){5} *\n\s*H0 .*REF WS *\n[ -]+\n *{} *\n\s*HT +REF TA +HT *\n[ -]+\n *{} *\n(?s:.*)PREDICT AMBIENT BOUNDARY IMPACT' = 1
+"scaled_24h" = 1
+"3" = 1
+"5" = 2
+"11" = 1
+
+[[entry]]
+file = "aerscreen.py"
+scope = "_check_output"
+values = { "aerscreen" = 1 }
+kind = "key"
+reason = "Name of the success rule in runs.toml."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "_check_output"
+values = { "transcript.txt" = 1, "AERSCREEN.OUT" = 3, "aerscreen.inp" = 1 }
+kind = "file-format"
+reason = "File name of an AERSCREEN run or of a result table, or a message that names it."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "run_case"
+values = { "aerscreen" = 4, "aermod" = 1, "bpip" = 1 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work and models folders share the name."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "run_case"
+topic = "downloads.toml [[programs.archive]] executable"
+reason = "Program file of one archive, or the name under which AERSCREEN starts it."
+[entry.values]
+"aerscreen.exe" = 2
+"AERSCREEN.exe" = 1
+"makemet.exe" = 1
+"MAKEMET.exe" = 1
+"aermod.exe" = 2
+"bpipprm.exe" = 1
+"Bpipprm.exe" = 1
+
+[[entry]]
+file = "aerscreen.py"
+scope = "run_case"
+kind = "file-format"
+reason = "File name of an AERSCREEN run or of a result table, or a message that names it."
+[entry.values]
+"answers.txt" = 3
+"transcript.txt" = 1
+"AERSCREEN ended with exit code {}. See transcript.txt" = 1
+"AERSCREEN.OUT" = 2
+"aerscreen.inp" = 1
+
+[[entry]]
+file = "aerscreen.py"
+scope = "build"
+values = { "4" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "build"
+values = { "aerscreen: %3d%% load, %s %.3f g/s -> maximum 1-hour %.0f ug/m3 at %.0f m (wind %s m/s, L %s m)" = 1 }
+kind = "file-format"
+reason = "Layout of the summary line for one load."
+
+[[entry]]
+file = "aerscreen.py"
+scope = "build"
+values = { "screening_by_load.csv" = 1 }
+kind = "file-format"
+reason = "File name of an AERSCREEN run or of a result table, or a message that names it."
+
+# -------------------- background.py
+
+[[entry]]
+file = "background.py"
+scope = "hourly"
+values = { "bc_air" = 1, "{}_{}.parquet" = 1 }
+topic = "downloads.toml [bc_air] folder and file"
+reason = "Folder and file name pattern of one data source."
+
+[[entry]]
+file = "background.py"
+scope = "hourly"
+values = { "1" = 1 }
+kind = "index"
+reason = "Step or count of one."
+
+[[entry]]
+file = "background.py"
+scope = "hourly"
+values = { "{}-12-31 23:00" = 1 }
+kind = "calendar"
+reason = "First and last hour of a year."
+
+[[entry]]
+file = "background.py"
+scope = "_p98"
+values = { "nan" = 1 }
+kind = "index"
+reason = "Marks a missing value."
+
+[[entry]]
+file = "background.py"
+scope = "yearly_statistics"
+values = { "NO2" = 1 }
+topic = "baseline.toml [parameters] unit of each parameter"
+reason = "The parameter that the archive reports in ppb."
+
+[[entry]]
+file = "background.py"
+scope = "yearly_statistics"
+values = { "24" = 2, "3" = 1, "4" = 1 }
+kind = "calendar"
+reason = "Hours in a day and quarters in a year."
+
+[[entry]]
+file = "background.py"
+scope = "ozone_table"
+values = { "O3" = 1 }
+topic = "baseline.toml [parameters] ozone"
+reason = "Parameter that serves the ozone-limiting method."
+
+[[entry]]
+file = "background.py"
+scope = "ozone_table"
+values = { "12" = 1, "24" = 1 }
+kind = "calendar"
+reason = "Months in a year and hours in a day."
+
+[[entry]]
+file = "background.py"
+scope = "ozone_rows"
+values = { "24" = 1, "12" = 1 }
+kind = "calendar"
+reason = "Months in a year and hours in a day."
+
+[[entry]]
+file = "background.py"
+scope = "ozone_by_month_and_hour"
+values = { "ozone_month_hour_ppb.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "background.py"
+scope = "_baseline_year"
+values = { "latest" = 1 }
+kind = "key"
+reason = "Rule name that baseline.toml chooses. This is the code that carries it out."
+
+[[entry]]
+file = "background.py"
+scope = "build"
+values = { "24" = 2 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "background.py"
+scope = "build"
+values = { "baseline_station.csv" = 1, "baseline_no2_by_hour.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "background.py"
+scope = "build"
+values = { "NO2" = 2 }
+topic = "baseline.toml [parameters] by_hour_of_day"
+reason = "Parameter whose baseline is given by hour of the day."
+
+# -------------------- bpip.py
+
+[[entry]]
+file = "bpip.py"
+scope = "<module>"
+values = { "36" = 1 }
+kind = "file-format"
+reason = "Layout and file names of BPIPPRM and of the AERMOD building keywords, with 36 wind directions."
+
+[[entry]]
+file = "bpip.py"
+scope = "parse_output"
+values = { "3" = 2, "BPIPPRM output for {} {} holds {} values, not 36" = 1 }
+kind = "file-format"
+reason = "Layout and file names of BPIPPRM and of the AERMOD building keywords, with 36 wind directions."
+
+[[entry]]
+file = "bpip.py"
+scope = "_check_output"
+values = { "bpip.out" = 2, "bpip.sum" = 2 }
+kind = "file-format"
+reason = "Layout and file names of BPIPPRM and of the AERMOD building keywords, with 36 wind directions."
+
+[[entry]]
+file = "bpip.py"
+scope = "<module>"
+values = { "base" = 1 }
+kind = "key"
+reason = "Tag of the base run."
+
+[[entry]]
+file = "bpip.py"
+scope = "run"
+values = { "bpip" = 4 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work and models folders share the name."
+
+[[entry]]
+file = "bpip.py"
+scope = "run"
+values = { "Bpipprm.exe" = 1 }
+topic = "downloads.toml [[programs.archive]] executable"
+reason = "Program file of one archive."
+
+[[entry]]
+file = "bpip.py"
+scope = "run"
+values = { "bpip.inp" = 3, "bpip.out" = 3, "bpip.sum" = 2, "BPIPPRM ended with exit code {}. See run.log" = 1 }
+kind = "file-format"
+reason = "File name of a BPIPPRM run, or the message that names it."
+
+[[entry]]
+file = "bpip.py"
+scope = "run"
+values = { "base" = 1 }
+kind = "key"
+reason = "Tag of the base run."
+
+[[entry]]
+file = "bpip.py"
+scope = "aermod_lines"
+values = { "6" = 2 }
+kind = "file-format"
+reason = "Layout and file names of BPIPPRM and of the AERMOD building keywords, with 36 wind directions."
+
+# -------------------- calpuff.py
+
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+values = { "1" = 1, "2" = 1 }
+kind = "file-format"
+reason = "Number of the downwash option in the control file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+values = { "ISC-type" = 1, "PRIME" = 1 }
+topic = "calpuff.toml [runs] downwash options and labels"
+reason = "Downwash methods that are compared."
+
+[[entry]]
+file = "calpuff.py"
+scope = "work_dir"
+values = { "calpuff" = 1 }
+topic = "downloads.toml [programs.calpuff]"
+reason = "Folder of the CALPUFF program, whose name the work folder shares."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_fields"
+values = { "8" = 2, "18" = 2 }
+kind = "file-format"
+reason = "Field of the AERMET files."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_fields"
+values = { "90.0" = 1, "900.0" = 1 }
+kind = "file-format"
+reason = "Cutoff between data and the missing-value codes of the AERMET files, 99.9 for the profile temperature and 999 for the surface temperature."
+
+[[entry]]
+file = "calpuff.py"
+scope = "prepare_met"
+values = { "{}.sfc" = 1, "{}.pfl" = 1, "5" = 2, "4" = 2, "SURFACE.DAT" = 1, "PROFILE.DAT" = 1 }
+kind = "file-format"
+reason = "Field, missing-value code or file name of the AERMET and CALPUFF meteorological files."
+
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+values = { "0" = 10, "1" = 12, "2" = 4, "3" = 2, "4" = 1, "5" = 1 }
+kind = "file-format"
+reason = "Setting of an option in the control file, beside its note."
+
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+kind = "file-format"
+reason = "Note on one setting of an option in the control file."
+[entry.values]
+"ISC-type terrain adjustment (flat here)" = 1
+"dispersion by stability class, Pasquill-Gifford curves of the ISC model and McElroy-Pooler curves in urban areas" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+values = { "50.0" = 1 }
+kind = "file-format"
+reason = "Lowest mixing height that the program takes by default, m."
+
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+values = { "-8" = 1 }
+kind = "unit"
+reason = "Hours from UTC of Pacific Standard Time, by which its name is chosen."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_note"
+values = { "control.{} = {} in config/calpuff.toml has no note in calpuff.py on what it does" = 1 }
+kind = "file-format"
+reason = "Message that names the file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_set"
+values = { "1" = 1 }
+kind = "file-format"
+reason = "Line layout of the control file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_one_species"
+kind = "file-format"
+reason = "Line of the control file template that names its species."
+[entry.values]
+"SO2" = 1
+"NO2" = 1
+'^!\s*CSPEC\s*=\s*([A-Z0-9]+)\s*!' = 1
+'^!\s*([A-Z0-9]+)\s*=(.*)!\s*$' = 1
+"4" = 1
+"7" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "_values"
+values = { "6" = 2, "16" = 1 }
+kind = "file-format"
+reason = "Line layout of the control file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "control_file"
+values = { "180.0" = 1, "6.0" = 1 }
+kind = "unit"
+reason = "Width and origin of the UTM zones, in degrees."
+
+[[entry]]
+file = "calpuff.py"
+scope = "control_file"
+values = { "Pacific Standard Time" = 1 }
+topic = "site.toml [site] time_zone_name"
+reason = "Name of the time zone, which has to follow utc_offset_h."
+
+[[entry]]
+file = "calpuff.py"
+scope = "control_file"
+values = { "one species, NOx as a passive tracer" = 1 }
+topic = "calpuff.toml [species] pollutant"
+reason = "Pollutant that the one species carries."
+
+[[entry]]
+file = "calpuff.py"
+scope = "control_file"
+kind = "file-format"
+reason = "Line of the control file, its note or a message about it."
+[entry.values]
+"building downwash: 1 ISC-type, 2 PRIME" = 1
+"local coordinates in km, carried as a UTM frame" = 1
+"options in calpuff.toml that the control file does not set: {}" = 1
+"PROFILE.DAT" = 1
+"SURFACE.DAT" = 1
+"Subgroup (13b)" = 1
+"Subgroup (13c)" = 1
+"Subgroup (17b)" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "control_file"
+values = { "1" = 4, "0" = 1 }
+kind = "index"
+reason = "Counting value."
+
+[[entry]]
+file = "calpuff.py"
+scope = "control_file"
+topic = "calpuff.toml [control] notes"
+reason = "Judgement about the meteorology of this station."
+[entry.values]
+"lowest lateral turbulence velocity by stability class, six values over land and six over water (m/s). The guideline's 0.2 is for sites where calms and stagnation are significant, which they are not at this station" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "_moment"
+values = { "366" = 1, "23" = 1, "3600" = 1 }
+kind = "calendar"
+reason = "Limits of the day of the year, the hour and the second."
+
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+values = { "5" = 1 }
+kind = "file-format"
+reason = "Header records of the concentration file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "read_con"
+values = { "4" = 8, "8" = 2, "132" = 1, "15" = 3, "3" = 1, "32" = 2, "<8i" = 1, "1" = 1, "12" = 1 }
+kind = "file-format"
+reason = "Record length, field position or file name of a CALPUFF output file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_how_it_ended"
+values = { "run.log" = 1 }
+kind = "file-format"
+reason = "File name of a CALPUFF run or of a result table, a row label, or a message that names it."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_how_it_ended"
+values = { "-12" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table, a position, or the length of a printed text."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_check_run"
+kind = "file-format"
+reason = "Record length, field position or file name of a CALPUFF output file."
+[entry.values]
+"conc.npy" = 2
+"status.txt" = 2
+"{} does not describe the {} hours in conc.npy" = 1
+"4" = 1
+"{} does not hold each of the {} hours in conc.npy once, in order and as numbers" = 1
+"MASSBAL.DAT" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "run"
+values = { "DEMO" = 1, "CALPUFF" = 2, "calpuff" = 2, "CPUF.INP" = 1, "calpuff.exe" = 1 }
+topic = "downloads.toml [programs.calpuff]"
+reason = "Folder and file of the CALPUFF program, which is not fetched from an address."
+
+[[entry]]
+file = "calpuff.py"
+scope = "run"
+values = { "CALPUFF.INP" = 2, "settings.csv" = 1, "conc.npy" = 1 }
+kind = "file-format"
+reason = "File name of a CALPUFF run or of a result table, a row label, or a message that names it."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_store_hours"
+kind = "file-format"
+reason = "File name of a CALPUFF run or of a result table, a row label, or a message that names it."
+[entry.values]
+"CPUF.CON" = 1
+"CALPUFF wrote no concentration file in {}. See CPUF.LST and run.log" = 1
+"status.txt" = 1
+"conc.npy" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "emission_rates"
+values = { "NOx" = 1 }
+topic = "calpuff.toml [species] pollutant"
+reason = "Pollutant whose rate the one species carries."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_balance_rows"
+values = { "MASSBAL.DAT" = 1 }
+kind = "file-format"
+reason = "File name of a CALPUFF run or of a result table, a row label, or a message that names it."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_balance_rows"
+values = { "12" = 1, "3" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table, a position, or the length of a printed text."
+
+[[entry]]
+file = "calpuff.py"
+scope = "mass_balance"
+values = { "4" = 1, "5" = 1, "9" = 1 }
+kind = "file-format"
+reason = "Record length, field position or file name of a CALPUFF output file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_pairs"
+values = { "1e-06" = 1 }
+kind = "unit"
+reason = "Keeps a division away from zero."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_pairs"
+values = { "neither model exceeds comparison.pair_threshold_ug_m3 = {} in config/calpuff.toml, so no pair is left" = 1 }
+kind = "file-format"
+reason = "Message that names the file."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_carry_row"
+values = { "3" = 2 }
+kind = "file-format"
+reason = "Decimal places of a table."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_carry_row"
+kind = "file-format"
+reason = "Message that names the file."
+[entry.values]
+"no hour with a value above zero is left for {} downwash, {}. List more months in runs.prime_months or lower comparison.carryover_hours in config/calpuff.toml" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "_row"
+values = { "24" = 1 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "calpuff.py"
+scope = "_row"
+kind = "file-format"
+reason = "Message that names the file."
+[entry.values]
+"the {} lie on {} days, and comparison.period_rank in config/calpuff.toml asks for rank {} of the daily maxima. List more months in runs.prime_months or lower the rank" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "_row"
+values = { "3" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table, a position, or the length of a printed text."
+
+[[entry]]
+file = "calpuff.py"
+scope = "build"
+values = { "base" = 1 }
+kind = "key"
+reason = "Tag of the base run."
+
+[[entry]]
+file = "calpuff.py"
+scope = "build"
+kind = "file-format"
+reason = "File name of a CALPUFF run or of a result table, a row label, or a message that names it."
+[entry.values]
+"status.txt" = 2
+"calpuff_carryover.csv" = 1
+"calpuff_numerics.csv" = 1
+"highest 1-hour value, fine cells over base cells" = 1
+"calpuff_comparison.csv" = 1
+"calpuff_prime_runs.csv" = 1
+"calpuff_mass_balance.csv" = 1
+"settings.csv" = 1
+"calpuff_hours.csv" = 1
+"calpuff_alignment.csv" = 1
+"calpuff_quantiles.csv" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "build"
+values = { "3" = 8, "28" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table, a position, or the length of a printed text."
+
+[[entry]]
+file = "calpuff.py"
+scope = "build"
+topic = "calpuff.toml [runs] downwash options and labels"
+reason = "Downwash methods that are compared, in a label or message."
+[entry.values]
+"hours of {} that the PRIME runs completed" = 1
+"PRIME" = 2
+"hours of {} completed by the PRIME runs" = 1
+"hours compared, PRIME downwash" = 1
+
+[[entry]]
+file = "calpuff.py"
+scope = "build"
+values = { "calpuff" = 2 }
+topic = "downloads.toml [programs.calpuff]"
+reason = "Folder of the CALPUFF program, whose name the work folder shares."
+
+[[entry]]
+file = "calpuff.py"
+scope = "build"
+values = { "DEMO" = 1, "CALPUFF" = 1, "CPUF.INP" = 1 }
+topic = "downloads.toml [programs.calpuff]"
+reason = "Folder and file of the CALPUFF program, which is not fetched from an address."
+
+# -------------------- config.py
+
+[[entry]]
+file = "config.py"
+scope = "<module>"
+values = { "config" = 1, "_tools" = 1, "_raw" = 1, "_work" = 1 }
+kind = "file-format"
+reason = "Folder of the repository, the same for every case."
+
+[[entry]]
+file = "config.py"
+scope = "<module>"
+values = { "site.toml" = 1, "inventory" = 1, "results" = 1, "figures" = 1, "met" = 1, "models" = 1 }
+topic = "site.toml [project]"
+reason = "The folders and the case file belong to one case."
+
+[[entry]]
+file = "config.py"
+scope = "load"
+values = { "{}.toml" = 1 }
+kind = "file-format"
+reason = "Ending of the configuration files."
+
+[[entry]]
+file = "config.py"
+scope = "write_whole"
+values = { "{}.{}.partial" = 1 }
+kind = "file-format"
+reason = "Ending of a file that is not yet in place."
+
+# -------------------- fetch.py
+
+[[entry]]
+file = "fetch.py"
+scope = "programs"
+values = { "dl" = 1 }
+kind = "file-format"
+reason = "Folder for the downloaded archives, the same for every case."
+
+[[entry]]
+file = "fetch.py"
+scope = "programs"
+kind = "file-format"
+reason = "Message that names the setting to change."
+[entry.values]
+"fetch: {} differs from the archive these results were made with.\n  expected {}\n  found    {}\nA newer model version may be posted. Results can then differ from the tables here. To accept the newer version, update the recorded value in config/downloads.toml." = 1
+
+[[entry]]
+file = "fetch.py"
+scope = "data"
+values = { "noaa" = 2, "bc_air" = 1 }
+topic = "downloads.toml [noaa] and [bc_air] folder"
+reason = "Folder of one data source under _raw."
+
+[[entry]]
+file = "fetch.py"
+scope = "data"
+values = { "{}-{}.gz" = 1, "{}-data.txt.zip" = 1, "{}_{}.parquet" = 1 }
+topic = "downloads.toml [noaa] and [bc_air] file"
+reason = "File name pattern of one data source."
+
+# -------------------- inventory.py
+
+[[entry]]
+file = "inventory.py"
+scope = "<module>"
+values = { "100" = 1 }
+topic = "site.toml [boiler] load_percent"
+reason = "Load of the boiler, which has one operating point. The register rows are found by it."
+
+[[entry]]
+file = "inventory.py"
+scope = "<module>"
+values = { "lb/1e6 scf" = 1 }
+kind = "unit"
+reason = "Unit of the AP-42 section 1.4 factors, as the register writes it."
+
+[[entry]]
+file = "inventory.py"
+scope = "register"
+values = { "evidence_register.csv" = 1 }
+topic = "site.toml [project] register"
+reason = "Evidence register of one case."
+
+[[entry]]
+file = "inventory.py"
+scope = "register_row"
+kind = "file-format"
+reason = "Message that names the register row that is missing."
+[entry.values]
+"inventory/evidence_register.csv has no row for source {}, parameter {} and load {}, which the configuration asks for" = 1
+
+[[entry]]
+file = "inventory.py"
+scope = "register_value"
+kind = "file-format"
+reason = "Message that names the register row that is in another unit or holds no number."
+[entry.values]
+"inventory/evidence_register.csv gives source {}, parameter {} and load {} in {}, and the inventory converts it from {}" = 1
+"inventory/evidence_register.csv gives {} for source {}, parameter {} and load {}, which is not a number" = 1
+
+[[entry]]
+file = "inventory.py"
+scope = "load_text"
+values = { "100" = 1 }
+kind = "key"
+reason = "Load that is written as full load."
+
+[[entry]]
+file = "inventory.py"
+scope = "generator_case"
+values = { "SO2" = 1 }
+kind = "key"
+reason = "Result of the sulphur balance, which no factor of the data sheet gives."
+
+[[entry]]
+file = "inventory.py"
+scope = "_d2_stand_in"
+values = { "lowest" = 1 }
+kind = "key"
+reason = "Rule name that inventory.toml chooses. This is the code that carries it out."
+
+[[entry]]
+file = "inventory.py"
+scope = "evidence_comparison"
+values = { "4" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table."
+
+[[entry]]
+file = "inventory.py"
+scope = "annual_emissions"
+values = { "SO2" = 1 }
+kind = "key"
+reason = "Result of the sulphur balance, which no factor of the data sheet gives."
+
+[[entry]]
+file = "inventory.py"
+scope = "annual_emissions"
+values = { "5" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table."
+
+[[entry]]
+file = "inventory.py"
+scope = "rate_rows"
+values = { "6" = 2, "5" = 2, "3" = 2, "4" = 2 }
+kind = "file-format"
+reason = "Decimal places of a table."
+
+[[entry]]
+file = "inventory.py"
+scope = "build"
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+[entry.values]
+"emission_rates.csv" = 1
+"stack_parameters.csv" = 1
+"annual_emissions.csv" = 1
+"evidence_comparison.csv" = 1
+
+# -------------------- landcover.py
+
+[[entry]]
+file = "landcover.py"
+scope = "<module>"
+values = { "6378137.0" = 1, "0.003352810681182319" = 1 }
+kind = "unit"
+reason = "GRS80 ellipsoid."
+
+[[entry]]
+file = "landcover.py"
+scope = "<module>"
+values = { "49.0" = 2, "77.0" = 1, "-95.0" = 1 }
+topic = "landcover.toml [grid] projection"
+reason = "Parallels and origin of the projection of the national grid."
+
+[[entry]]
+file = "landcover.py"
+scope = "_t"
+values = { "4" = 1 }
+kind = "unit"
+reason = "Constant of the projection formula, a half cell or a full circle in degrees."
+
+[[entry]]
+file = "landcover.py"
+scope = "to_geographic"
+values = { "8" = 1 }
+kind = "index"
+reason = "Number of iterations, enough for the latitude to converge."
+
+[[entry]]
+file = "landcover.py"
+scope = "fetch"
+values = { "landcover" = 1, "{}_{}.tif" = 1 }
+topic = "landcover.toml [service] folder and file"
+reason = "Folder and file name pattern of one data source."
+
+[[entry]]
+file = "landcover.py"
+scope = "fetch"
+topic = "landcover.toml [service] request"
+reason = "Request of the coverage service, with its grid and format."
+[entry.values]
+"{}?service=WCS&version=1.1.1&request=GetCoverage&identifier={}&BoundingBox={},{},{},{},urn:ogc:def:crs:EPSG::3979&format=image/geotiff" = 1
+
+[[entry]]
+file = "landcover.py"
+scope = "fetch"
+values = { "33550" = 1, "33922" = 1, "3" = 1, "4" = 1 }
+kind = "file-format"
+reason = "Tag, position or rounding of the GeoTIFF position data."
+
+[[entry]]
+file = "landcover.py"
+scope = "fetch"
+values = { "1e-06" = 1 }
+topic = "landcover.toml [grid] cell_tolerance"
+reason = "Largest difference between the cell size of the file and the grid."
+
+[[entry]]
+file = "landcover.py"
+scope = "cell_geometry"
+values = { "0.5" = 2, "360.0" = 2 }
+kind = "unit"
+reason = "Constant of the projection formula, a half cell or a full circle in degrees."
+
+[[entry]]
+file = "landcover.py"
+scope = "_season_index"
+values = { "winter" = 1, "autumn" = 1 }
+kind = "key"
+reason = "Season or land use of the guideline tables that the rule in landcover.toml is about."
+
+[[entry]]
+file = "landcover.py"
+scope = "_weighted_z0"
+values = { "urban" = 1 }
+kind = "key"
+reason = "Season or land use of the guideline tables that the rule in landcover.toml is about."
+
+[[entry]]
+file = "landcover.py"
+scope = "station_characteristics"
+values = { "360.0" = 1 }
+kind = "unit"
+reason = "Constant of the projection formula, a half cell or a full circle in degrees."
+
+[[entry]]
+file = "landcover.py"
+scope = "build"
+values = { "3" = 7, "4" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table."
+
+[[entry]]
+file = "landcover.py"
+scope = "build"
+values = { "average" = 1 }
+kind = "key"
+reason = "Moisture class of the AERMET sector table, which has a column for each of the three."
+
+[[entry]]
+file = "landcover.py"
+scope = "build"
+values = { "surface_characteristics.csv" = 1, "landcover_sectors_met_station.csv" = 1, "landcover_shares.csv" = 1 }
+kind = "file-format"
+reason = "Name of a table, the same for every case."
+
+[[entry]]
+file = "landcover.py"
+scope = "build"
+values = { "summer" = 2 }
+topic = "landcover.toml [method] season_shown"
+reason = "Season of the summary line."
+
+# -------------------- met.py
+
+[[entry]]
+file = "met.py"
+scope = "<module>"
+values = { "base" = 1 }
+kind = "key"
+reason = "Folder of the base run, when a caller names no other."
+
+[[entry]]
+file = "met.py"
+scope = "work_dir"
+values = { "aermet" = 1 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work, met and models folders share the name."
+
+[[entry]]
+file = "met.py"
+scope = "prepare_surface"
+values = { "noaa" = 1 }
+topic = "downloads.toml [noaa] folder"
+reason = "Folder of one data source under _raw."
+
+[[entry]]
+file = "met.py"
+scope = "prepare_surface"
+values = { "{}-{}.gz" = 1 }
+topic = "downloads.toml [noaa] file"
+reason = "File name pattern of one data source."
+
+[[entry]]
+file = "met.py"
+scope = "prepare_surface"
+values = { "19" = 1, "23" = 1 }
+kind = "file-format"
+reason = "Column or date of an ISD or IGRA record, with the month of December kept as a margin."
+
+[[entry]]
+file = "met.py"
+scope = "prepare_surface"
+values = { "0101" = 1 }
+kind = "calendar"
+reason = "1 January, the one day kept of the padding year."
+
+[[entry]]
+file = "met.py"
+scope = "prepare_upper_air"
+values = { "noaa" = 1 }
+topic = "downloads.toml [noaa] folder"
+reason = "Folder of one data source under _raw."
+
+[[entry]]
+file = "met.py"
+scope = "prepare_upper_air"
+values = { "{}-data.txt.zip" = 1 }
+topic = "downloads.toml [noaa] file"
+reason = "File name pattern of one data source."
+
+[[entry]]
+file = "met.py"
+scope = "prepare_upper_air"
+values = { "13" = 1, "17" = 1, "18" = 1, "20" = 1, "12" = 1 }
+kind = "file-format"
+reason = "Column or date of an ISD or IGRA record, with the month of December kept as a margin."
+
+[[entry]]
+file = "met.py"
+scope = "site_char_lines"
+values = { "surface_characteristics.csv" = 1 }
+kind = "file-format"
+reason = "File name of an AERMET run, or the message that names it."
+
+[[entry]]
+file = "met.py"
+scope = "site_char_lines"
+values = { "winter" = 1, "spring" = 1, "summer" = 1, "autumn" = 1 }
+kind = "key"
+reason = "Season names of landcover.toml, in the order of the AERMET season numbers."
+
+[[entry]]
+file = "met.py"
+scope = "site_char_lines"
+values = { "3" = 1, "4" = 1 }
+kind = "file-format"
+reason = "AERMET's season numbers."
+
+[[entry]]
+file = "met.py"
+scope = "_location"
+values = { "N" = 1 }
+kind = "file-format"
+reason = "Hemisphere letter of the AERMET keyword."
+
+[[entry]]
+file = "met.py"
+scope = "control_file"
+kind = "file-format"
+reason = "Keyword line of the AERMET input file."
+[entry.values]
+"   REPORT     {}.rpt" = 1
+"   MESSAGES   {}.msg" = 1
+"   DATA       upper_air.igra IGRA" = 1
+"   EXTRACT    upper_air_extract.txt" = 1
+"   QAOUT      upper_air_qa.txt" = 1
+"   DATA       surface.isd ISHD" = 1
+"   EXTRACT    surface_extract.txt" = 1
+"   QAOUT      surface_qa.txt" = 1
+"   OUTPUT     {}.sfc" = 1
+"   PROFILE    {}.pfl" = 1
+
+[[entry]]
+file = "met.py"
+scope = "control_file"
+values = { "   XDATES     {}/12/31 TO {}/12/31" = 1, "   XDATES     {}/01/01 TO {}/12/31" = 2 }
+kind = "calendar"
+reason = "First and last day of the model years."
+
+[[entry]]
+file = "met.py"
+scope = "_hours_expected"
+values = { "366" = 1, "365" = 1, "24" = 1 }
+kind = "calendar"
+reason = "Days in a year and hours in a day."
+
+[[entry]]
+file = "met.py"
+scope = "_check_output"
+values = { "4" = 1 }
+kind = "file-format"
+reason = "Position or count in an AERMET file."
+
+[[entry]]
+file = "met.py"
+scope = "_check_output"
+values = { "24" = 2 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "met.py"
+scope = "_check_output"
+values = { "{}.msg" = 1 }
+kind = "file-format"
+reason = "File name of an AERMET run, or the message that names it."
+
+[[entry]]
+file = "met.py"
+scope = "run"
+values = { "aermet" = 1 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work, met and models folders share the name."
+
+[[entry]]
+file = "met.py"
+scope = "run"
+values = { "aermet.exe" = 1 }
+topic = "downloads.toml [[programs.archive]] executable"
+reason = "Program file of one archive."
+
+[[entry]]
+file = "met.py"
+scope = "run"
+values = { "surface.isd" = 1, "upper_air.igra" = 1, "{}.inp" = 2, "run.log" = 1 }
+kind = "file-format"
+reason = "File name of an AERMET run, or the message that names it."
+
+[[entry]]
+file = "met.py"
+scope = "run"
+values = { "-3" = 1 }
+kind = "file-format"
+reason = "Position or count in an AERMET file."
+
+[[entry]]
+file = "met.py"
+scope = "build"
+values = { "aermet" = 1 }
+topic = "downloads.toml [[programs.archive]] folder"
+reason = "Repeats the program folder of the archive. The work, met and models folders share the name."
+
+[[entry]]
+file = "met.py"
+scope = "build"
+values = { "{}.inp" = 1, "{}.rpt" = 1 }
+kind = "file-format"
+reason = "File name of an AERMET run, or the message that names it."
+
+[[entry]]
+file = "met.py"
+scope = "<module>"
+values = { "11" = 1 }
+kind = "file-format"
+reason = "Position or count in an AERMET file."
+
+[[entry]]
+file = "met.py"
+scope = "read_sfc"
+values = { "1" = 1 }
+kind = "file-format"
+reason = "Header line of the surface file, or the sign that separates stable and convective hours."
+
+[[entry]]
+file = "met.py"
+scope = "read_sfc"
+values = { "900" = 3, "-8" = 2, "-90000" = 2, "-900" = 2 }
+kind = "file-format"
+reason = "Cutoff between data and a missing-value code of the AERMET surface file."
+
+[[entry]]
+file = "met.py"
+scope = "qa"
+values = { "{}.sfc" = 1, "{}.msg" = 1, "met_completeness_monthly.csv" = 1, "met_summary.csv" = 1 }
+kind = "file-format"
+reason = "Position in the AERMET message file, counting value, or name of a table."
+
+[[entry]]
+file = "met.py"
+scope = "qa"
+values = { "4" = 2, "6" = 1 }
+kind = "file-format"
+reason = "Position of the year and the month in a line of the AERMET message file."
+
+[[entry]]
+file = "met.py"
+scope = "qa"
+values = { "24" = 1 }
+kind = "calendar"
+reason = "Days in a year and hours in a day."
+
+[[entry]]
+file = "met.py"
+scope = "qa"
+kind = "file-format"
+reason = "Column of the completeness table."
+[entry.values]
+"wind_speed_pct" = 1
+"wind_direction_pct" = 1
+"temperature_pct" = 1
+"cloud_cover_pct" = 1
+"soundings_pct" = 1
+
+[[entry]]
+file = "met.py"
+scope = "qa"
+values = { "900" = 5, "99" = 1 }
+kind = "file-format"
+reason = "Cutoff between data and a missing-value code of the AERMET surface file."
+
+[[entry]]
+file = "met.py"
+scope = "qa"
+values = { "0" = 2 }
+kind = "index"
+reason = "Start of a count."
+
+[[entry]]
+file = "met.py"
+scope = "qa"
+values = { "12" = 1 }
+topic = "meteorology.toml [completeness] lines_shown"
+reason = "Largest number of month and variable pairs named in the message."
+
+# -------------------- plots.py
+
+[[entry]]
+file = "plots.py"
+scope = "<module>"
+topic = "figures.toml [style] colours"
+reason = "Colour of the figures."
+[entry.values]
+"#fcfcfb" = 1
+"#0b0b0b" = 1
+"#52514e" = 1
+"#898781" = 1
+"#e1e0d9" = 1
+"#c3c2b7" = 1
+"#2a78d6" = 1
+"#eb6834" = 1
+"#1baf7a" = 1
+"#d03b3b" = 1
+"#cde2fb" = 1
+"#9ec5f4" = 1
+"#6da7ec" = 1
+"#3987e5" = 1
+"#256abf" = 1
+"#184f95" = 1
+"#0d366b" = 1
+"#e9e8e2" = 1
+"#f4b9b9" = 1
+"#f0efec" = 1
+
+[[entry]]
+file = "plots.py"
+scope = "<module>"
+topic = "figures.toml [style]"
+reason = "Colour, type size or margin shared by the figures."
+[entry.values]
+"3" = 1
+"4" = 1
+"6" = 1
+"7" = 1
+"7.5" = 1
+"8" = 1
+"8.5" = 1
+"9" = 1
+"9.5" = 1
+"10" = 1
+"1.05" = 1
+
+[[entry]]
+file = "plots.py"
+scope = "<module>"
+values = { "Boiler alone" = 2, "T-sched" = 1, "T-bound" = 1, "E-bound" = 1 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "plots.py"
+scope = "style"
+values = { "0.8" = 1, "0.6" = 1, "100" = 1, "200" = 1 }
+topic = "figures.toml [style]"
+reason = "Line width or resolution shared by the figures."
+
+[[entry]]
+file = "plots.py"
+scope = "save"
+values = { "{}.png" = 1, "figure: {}.png" = 1 }
+kind = "file-format"
+reason = "Ending of a figure or of the AERMET surface file."
+
+[[entry]]
+file = "plots.py"
+scope = "save"
+values = { "0.15" = 1 }
+topic = "figures.toml [style]"
+reason = "Margin around every figure."
+
+[[entry]]
+file = "plots.py"
+scope = "_north_and_scale"
+values = { "0.05" = 4, "0.06" = 1, "1.5" = 1, "0.015" = 1, "0.16" = 1, "1.2" = 1 }
+topic = "figures.toml [style]"
+reason = "Position, line width or marker size shared by several maps."
+
+[[entry]]
+file = "plots.py"
+scope = "_north_and_scale"
+values = { "N" = 1 }
+kind = "unit"
+reason = "Compass direction in degrees or as a letter."
+
+[[entry]]
+file = "plots.py"
+scope = "_site_outline"
+values = { "2" = 1, "3" = 1, "4" = 1, "5" = 2, "6" = 3 }
+kind = "index"
+reason = "Order in which the marks are drawn."
+
+[[entry]]
+file = "plots.py"
+scope = "_site_outline"
+values = { "1.0" = 1, "0.8" = 3, "3.5" = 2, "6" = 2, "5" = 2 }
+topic = "figures.toml [style]"
+reason = "Position, line width or marker size shared by several maps."
+
+[[entry]]
+file = "plots.py"
+scope = "_site_outline"
+values = { "0" = 1, "4" = 1, "2" = 1 }
+topic = "figures.toml [style]"
+reason = "Dash pattern of a line."
+
+[[entry]]
+file = "plots.py"
+scope = "_site_outline"
+values = { "1" = 1 }
+kind = "index"
+reason = "Position in a list, or a count from 1."
+
+[[entry]]
+file = "plots.py"
+scope = "site_plan"
+values = { "receptors.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "site_plan"
+values = { "6.4" = 1, "5.6" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "site_plan"
+values = { "5" = 1, "0" = 2, "11" = 1, "6" = 2, "1.0" = 2, "1.02" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "site_plan"
+values = { "0" = 1, "4" = 1, "2" = 1 }
+topic = "figures.toml [style]"
+reason = "Dash pattern of a line."
+
+[[entry]]
+file = "plots.py"
+scope = "wind_rose"
+values = { "{}.sfc" = 1 }
+kind = "file-format"
+reason = "Ending of a figure or of the AERMET surface file."
+
+[[entry]]
+file = "plots.py"
+scope = "wind_rose"
+values = { "-2" = 2 }
+kind = "index"
+reason = "Position in a list, or a count from 1."
+
+[[entry]]
+file = "plots.py"
+scope = "wind_rose"
+values = { "360.0" = 1, "360" = 2, "N" = 2, "90" = 1, "180" = 1, "270" = 1 }
+kind = "unit"
+reason = "Compass direction in degrees or as a letter."
+
+[[entry]]
+file = "plots.py"
+scope = "wind_rose"
+values = { "8.6" = 1, "4.4" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "wind_rose"
+values = { "0.86" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Width of a bar, or length of the colour bar."
+
+[[entry]]
+file = "plots.py"
+scope = "wind_rose"
+values = { "0.5" = 2, "12" = 1, "14" = 1, "-0.04" = 1, "0.02" = 1, "1.08" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "completeness"
+values = { "met_completeness_monthly.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "completeness"
+kind = "file-format"
+reason = "Column of the completeness table."
+[entry.values]
+"wind_speed_pct" = 1
+"wind_direction_pct" = 1
+"temperature_pct" = 1
+"cloud_cover_pct" = 1
+"soundings_pct" = 1
+
+[[entry]]
+file = "plots.py"
+scope = "completeness"
+values = { "9.2" = 1, "2.6" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "completeness"
+values = { "1" = 2, "7" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Months that carry a tick label."
+
+[[entry]]
+file = "plots.py"
+scope = "completeness"
+values = { "-0.5" = 2 }
+kind = "index"
+reason = "Half a step, the edge of the first cell."
+
+[[entry]]
+file = "plots.py"
+scope = "completeness"
+values = { "1.5" = 1, "1.01" = 1, "1.0" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "completeness"
+values = { "-2" = 2 }
+kind = "index"
+reason = "Position in a list, or a count from 1."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "receptor_fields.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "-2" = 1 }
+kind = "index"
+reason = "Position in a list, or a count from 1."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "6.6" = 1, "5.6" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "0.6" = 1, "1.6" = 3, "8" = 1, "34.0" = 1, "1.5" = 1, "0.8" = 1, "0.03" = 1 }
+topic = "figures.toml [style]"
+reason = "Position, line width or marker size shared by several maps."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "0.85" = 2 }
+topic = "figures.toml [style]"
+reason = "Transparency of a legend or label box."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "1e-09" = 1 }
+kind = "unit"
+reason = "Keeps a limit clear of rounding."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "0.82" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Width of a bar, or length of the colour bar."
+
+[[entry]]
+file = "plots.py"
+scope = "concentration_maps"
+values = { "results_summary.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "concentration_maps"
+values = { "{}: {} in the objective's form, total conversion\nModelled increment near the site. {}" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label."
+
+[[entry]]
+file = "plots.py"
+scope = "concentration_maps"
+values = { "T-bound" = 2 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "plots.py"
+scope = "concentration_maps"
+values = { "{}: {} in the objective's form, BC ARM2 {} curve\nModelled increment over the {} km domain. {}" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in a figure."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "screening_by_load.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "NOx emission rate (g/s)" = 1, "Screening result, 1-hour NOx (\u00b5g/m\u00b3)" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Pollutant, statistic or source in the text of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "3" = 1 }
+kind = "index"
+reason = "Number of panels, one for each quantity."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "9.4" = 1, "2.9" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "0.56" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Width of a bar, or length of the colour bar."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "100" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Threshold in the drawing of a label or title."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "1.16" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Axis limit."
+
+[[entry]]
+file = "plots.py"
+scope = "screening_by_load"
+values = { "0.01" = 1, "1.04" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "evidence_comparison.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "NOx" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Pollutant shown in the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "7.8" = 1, "3.4" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+topic = "figures.toml, the section of each figure"
+reason = "Pollutant, statistic or source in the text of the figure."
+[entry.values]
+"AP-42: average of many engines" = 1
+"NOx, g per brake horsepower-hour (the cycle rows include hydrocarbons)" = 1
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "AP-42" = 1 }
+kind = "key"
+reason = "Kind of evidence in the comparison table."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "1.2" = 1, "11" = 1, "8" = 2, "2.2" = 1, "0.8" = 2, "0.18" = 1, "2" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "1" = 1, "3" = 1 }
+kind = "index"
+reason = "Order in which the marks are drawn."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "3" = 1 }
+kind = "index"
+reason = "Position in a list, or a count from 1."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "results_summary.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "Boiler alone" = 1, "T-sched" = 1, "T-bound" = 1, "E-bound" = 1 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "Tier 3" = 2, "Tier 2" = 2, "Tier 1" = 2, "ARM2" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in a figure."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "total conversion" = 1, "ozone-limiting" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "8.2" = 1, "4.6" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "2.2" = 1, "7.5" = 1, "0.9" = 1, "1.09" = 1, "1.2" = 1, "1.6" = 1, "0.97" = 1, "-0.75" = 2, "1.03" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "2" = 1, "3" = 1 }
+kind = "index"
+reason = "Order in which the marks are drawn."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "0.5" = 1, "-1.2" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Axis limit."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "0.5" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Threshold in the drawing of a label or title."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "8.6" = 1, "3.2" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "total NOx (\u00b5g/m\u00b3)" = 2, "NO2 to NOx ratio" = 1, "NO2 (\u00b5g/m\u00b3)" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Pollutant, statistic or source in the text of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "1.2" = 1, "0.01" = 1, "1.03" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "0" = 1, "1" = 1, "2" = 1 }
+topic = "figures.toml [style]"
+reason = "Dash pattern of a line."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "330" = 1, "370" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Position of a label in the units of the axes, which follows their limits."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "total conversion" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "38" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Angle of a label, which follows the axis limits."
+
+[[entry]]
+file = "plots.py"
+scope = "arm2_curves"
+values = { "Tier 2 conversion: the BC ARM2 curve beside the US default" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in a figure."
+
+[[entry]]
+file = "plots.py"
+scope = "<module>"
+topic = "landcover.toml [land_use] colours and labels"
+reason = "Land use type with its colour and label on the map."
+[entry.values]
+"water" = 3
+"urban" = 2
+"cultivated land" = 2
+"grassland" = 3
+"#c9dcec" = 1
+"#e2e1dc" = 1
+"#ead9a6" = 1
+"#d7e4b8" = 1
+"desert shrubland" = 2
+"coniferous forest" = 2
+"deciduous forest" = 2
+"swamp" = 2
+"#c9cfa0" = 1
+"#9dbb97" = 1
+"#b5cfa8" = 1
+"#b9d6cf" = 1
+
+[[entry]]
+file = "plots.py"
+scope = "location_map"
+values = { "8.4" = 1, "5.0" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "location_map"
+values = { "-0.5" = 1, "0.5" = 1 }
+kind = "index"
+reason = "Half a step, so that each class number sits in the middle of its colour."
+
+[[entry]]
+file = "plots.py"
+scope = "location_map"
+values = { "1.0" = 3, "8" = 1, "1.5" = 3, "0.8" = 3, "13" = 1, "7" = 1, "1.01" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "location_map"
+values = { "0" = 1, "4" = 1, "2" = 1 }
+topic = "figures.toml [style]"
+reason = "Dash pattern of a line."
+
+[[entry]]
+file = "plots.py"
+scope = "location_map"
+values = { "7.4" = 1, "2.4" = 1, "1.6" = 1, "2.2" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Distance on the ground between a mark and its label, km."
+
+[[entry]]
+file = "plots.py"
+scope = "location_map"
+values = { "0.82" = 3 }
+topic = "figures.toml [style]"
+reason = "Transparency of a legend or label box."
+
+[[entry]]
+file = "plots.py"
+scope = "_edition"
+values = { '\d{4}' = 1 }
+kind = "calendar"
+reason = "Year or clock time in a text."
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+values = { "calpuff_quantiles.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+values = { "8.6" = 1, "4.3" = 1 }
+topic = "figures.toml, figure_size_in of each figure"
+reason = "Width and height of the figure."
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+topic = "calpuff.toml [runs] downwash options and labels"
+reason = "Downwash methods that are compared, in a label."
+[entry.values]
+"CALPUFF with PRIME downwash (the hours it completed)" = 1
+"CALPUFF with ISC-type downwash ({} years)" = 1
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+values = { "1.0" = 1, "0.9" = 2, "3.2" = 1, "2.3" = 1, "3.0" = 1, "0.02" = 1, "1.02" = 1 }
+kind = "layout"
+reason = "Position, offset, margin, line width or marker size in one figure."
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+values = { "0" = 2, "4" = 2, "3" = 2 }
+topic = "figures.toml [style]"
+reason = "Dash pattern of a line."
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+values = { "45" = 1 }
+topic = "figures.toml, the section of each figure"
+reason = "Angle of a label, which follows the axis limits."
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+topic = "figures.toml, the section of each figure"
+reason = "Pollutant, statistic or source in the text of the figure."
+[entry.values]
+"Quantile against quantile of each hour's highest 1-hour NOx, same sources and receptors (dashed: a factor of {})" = 1
+
+# -------------------- post.py
+
+[[entry]]
+file = "post.py"
+scope = "arm2_floor_from"
+values = { "arm2.floor_search_ug_m3 in config/no2.toml ends before the curve {} falls to {}, the lowest ratio" = 1 }
+kind = "file-format"
+reason = "Message that names the file."
+
+[[entry]]
+file = "post.py"
+scope = "_engine_numbers"
+values = { "generator.unit in config/site.toml lists no generator, and the test bound needs one" = 1 }
+kind = "file-format"
+reason = "Message that names the file."
+
+[[entry]]
+file = "post.py"
+scope = "Clock.__init__"
+values = { "1000000" = 1, "10000" = 1, "100" = 4 }
+kind = "file-format"
+reason = "Layout of AERMOD's dates."
+
+[[entry]]
+file = "post.py"
+scope = "Clock.__init__"
+values = { "24" = 5 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "Clock.__init__"
+values = { "{}.sfc" = 1 }
+kind = "file-format"
+reason = "File name of the AERMET surface file."
+
+[[entry]]
+file = "post.py"
+scope = "Clock.first_weekday_of_month"
+values = { "7" = 1 }
+kind = "calendar"
+reason = "Days in a week."
+
+[[entry]]
+file = "post.py"
+scope = "daily_max"
+values = { "24" = 1 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "design_value_98"
+values = { "24" = 1 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "rolling_24h_max"
+values = { "24" = 2, "-24" = 2 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "daily_means"
+values = { "24" = 2 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "scenario_series"
+values = { "BOILER" = 2, "T-bound" = 1, "T-sched" = 1, "E-bound" = 1 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "post.py"
+scope = "scenario_series"
+values = { "1" = 1 }
+kind = "index"
+reason = "Counting value."
+
+[[entry]]
+file = "post.py"
+scope = "_design_events"
+values = { "24" = 3 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "test_bound_no2"
+values = { "T-bound" = 1 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "post.py"
+scope = "test_bound_no2"
+values = { "NOx" = 1 }
+topic = "site.toml [scenarios] pollutants"
+reason = "Pollutant of a scenario."
+
+[[entry]]
+file = "post.py"
+scope = "completeness_consequence"
+values = { "met_completeness_monthly.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "post.py"
+scope = "completeness_consequence"
+values = { "24" = 2 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "build"
+values = { "NOx" = 9, "PM2.5" = 6, "NO2" = 17, "PM25" = 2 }
+topic = "site.toml [scenarios] pollutants"
+reason = "Pollutant of a scenario."
+
+[[entry]]
+file = "post.py"
+scope = "build"
+topic = "site.toml [[objectives]] statistic"
+reason = "Achievement statistic and its label in the result tables."
+[entry.values]
+"{}-year mean of annual 98th percentile daily 1-hour maximum" = 1
+"highest 1-hour value (diagnostic)" = 2
+"highest 1-hour value" = 1
+"highest rolling 24-hour average" = 1
+"annual 98th percentile of the daily average, highest year" = 1
+
+[[entry]]
+file = "post.py"
+scope = "build"
+values = { "Tier 2, BC ARM2 {} curve" = 1, "Tier 1" = 3, "Tier 2" = 3, "Tier 3" = 3 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in the result tables."
+
+[[entry]]
+file = "post.py"
+scope = "build"
+values = { "max" = 1 }
+kind = "key"
+reason = "Rule name that no2.toml chooses. This is the code that carries it out."
+
+[[entry]]
+file = "post.py"
+scope = "build"
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label."
+[entry.values]
+"Tier 3, ozone-limiting method, in-stack ratio {}" = 2
+"as NO2, total conversion" = 3
+"Tier 1, total conversion" = 5
+
+[[entry]]
+file = "post.py"
+scope = "build"
+values = { "T-bound" = 11, "T-sched" = 12, "E-bound" = 7, "BOILER" = 1, "Boiler alone" = 7 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "post.py"
+scope = "build"
+topic = "site.toml [scenarios] labels"
+reason = "Quantity of a scenario, named in the result tables."
+[entry.values]
+"each engine's hour converted on its total NOx, the highest kept, baseline added after" = 1
+"NOx, {} daily maximum, engine {} on test, boiler on" = 1
+"NOx, highest hour, engine {} on test, boiler on" = 1
+"NOx, highest hour, {} engines and the boiler" = 1
+"monthly schedule at {}, the load with the highest PM rate, boiler on" = 1
+"primary combustion PM" = 3
+
+[[entry]]
+file = "post.py"
+scope = "build"
+values = { "24" = 2 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "build"
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+[entry.values]
+"completeness_consequence.csv" = 1
+"results_summary.csv" = 1
+"controlling_conditions.csv" = 1
+"no2_baseline_methods.csv" = 1
+"receptor_fields.csv" = 1
+
+[[entry]]
+file = "post.py"
+scope = "build"
+values = { "{}_pm25_rolling_24h" = 1, "pm25_24h_rolling" = 1, "pm25_24h_p98" = 1 }
+kind = "key"
+reason = "Name of a statistic in the result tables and in objectives_used of site.toml."
+
+[[entry]]
+file = "post.py"
+scope = "build"
+values = { "3" = 1, "46" = 1, "28" = 1 }
+kind = "file-format"
+reason = "Decimal places of a table, or the length of a printed text."
+
+# -------------------- reference.py
+
+[[entry]]
+file = "reference.py"
+scope = "<module>"
+values = { "settings.toml" = 1, "manifest.csv" = 1, "accepted_manifest.csv" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "<module>"
+values = { '[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?' = 1 }
+kind = "file-format"
+reason = "Pattern of a number in a table cell."
+
+[[entry]]
+file = "reference.py"
+scope = "_one_recording"
+values = { "recording.lock" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_record"
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+[entry.values]
+"tables" = 1
+"history" = 1
+"manifest.csv was changed during the recording, so nothing was recorded" = 1
+"manifest.csv is missing while tables or history exists. Restore the reference from git. After an interrupted first recording, delete tables instead" = 1
+
+[[entry]]
+file = "reference.py"
+scope = "_unlisted_copies"
+values = { "tables" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_locations"
+values = { "reference" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_entries"
+values = { "no row key is set for {} in settings.toml" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_saved_copy"
+values = { "tables" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_compare_table"
+values = { "no row key is set for {} in settings.toml" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_manifest"
+values = { "manifest.csv lists {} more than once. Restore it from git" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_confirmation"
+values = { "12" = 1 }
+kind = "file-format"
+reason = "Length of the confirmation code."
+
+[[entry]]
+file = "reference.py"
+scope = "_keep_history"
+values = { "history" = 2, "previous" = 3, "reason.txt" = 1, "differences.csv" = 1, "tables" = 2 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+[[entry]]
+file = "reference.py"
+scope = "_keep_history"
+values = { "0" = 1 }
+kind = "index"
+reason = "Counting value."
+
+[[entry]]
+file = "reference.py"
+scope = "_write"
+values = { "tables" = 2, "manifest.csv.new" = 1 }
+kind = "file-format"
+reason = "File or folder name of the reference set, the same for every case."
+
+# -------------------- report.py
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+values = { "hand_checks.csv" = 1, "check_report.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+values = { "3" = 1 }
+topic = "report.toml [format]"
+reason = "Number of significant figures of the tables."
+
+[[entry]]
+file = "report.py"
+scope = "_n"
+values = { "1000" = 1, "100" = 1, "10" = 1 }
+topic = "report.toml [format]"
+reason = "Size at which the number of decimals changes, or the number of significant figures."
+
+[[entry]]
+file = "report.py"
+scope = "rates"
+values = { "emission_rates.csv" = 1, "stack_parameters.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "rates"
+values = { "NOx" = 3, "CO" = 2, "PM" = 2, "SO2" = 2 }
+topic = "report.toml [rates] and [results] pollutants"
+reason = "Pollutant shown in a table."
+
+[[entry]]
+file = "report.py"
+scope = "rates"
+values = { "NOx (g/s)" = 2, "NOx (kg/h)" = 1, "CO (g/s)" = 2, "PM (g/s)" = 2, "SO2 (g/s)" = 2 }
+topic = "report.toml [tables] headings"
+reason = "Pollutant and statistic in a table heading."
+
+[[entry]]
+file = "report.py"
+scope = "evidence"
+values = { "evidence_comparison.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "annual"
+values = { "annual_emissions.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "hand_checks"
+values = { "hand_checks.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "screening"
+values = { "screening_by_load.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "screening"
+values = { "NOx (g/s)" = 1, "Highest 1-hour NOx (\u00b5g/m\u00b3)" = 1 }
+topic = "report.toml [tables] headings"
+reason = "Pollutant and statistic in a table heading."
+
+[[entry]]
+file = "report.py"
+scope = "met_summary"
+values = { "met_summary.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "surface"
+values = { "surface_characteristics.csv" = 1, "landcover_shares.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "surface"
+values = { "winter" = 1, "spring" = 1, "summer" = 1, "autumn" = 1 }
+kind = "key"
+reason = "Season names of landcover.toml, in the order of the table."
+
+[[entry]]
+file = "report.py"
+scope = "baseline"
+values = { "baseline_station.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "baseline"
+values = { "98th percentile of the daily 1-hour maximum" = 1, "98th percentile of the daily mean" = 1 }
+topic = "report.toml [tables] headings"
+reason = "Pollutant and statistic in a table heading."
+
+[[entry]]
+file = "report.py"
+scope = "baseline"
+values = { "PM25" = 1, "PM2.5" = 1 }
+topic = "baseline.toml [parameters] display names"
+reason = "Spelling of a baseline parameter in the table."
+
+[[entry]]
+file = "report.py"
+scope = "results"
+values = { "results_summary.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "results"
+values = { "NO2" = 1, "NOx" = 1 }
+topic = "report.toml [rates] and [results] pollutants"
+reason = "Pollutant shown in a table."
+
+[[entry]]
+file = "report.py"
+scope = "headline"
+values = { "results_summary.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "headline"
+values = { "Boiler alone" = 3, "T-sched" = 2, "T-bound" = 2, "E-bound" = 2 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "report.py"
+scope = "headline"
+values = { "6" = 1 }
+kind = "index"
+reason = "Position, count or layout of a text."
+
+[[entry]]
+file = "report.py"
+scope = "headline"
+values = { "NO2 method" = 1 }
+topic = "report.toml [tables] headings"
+reason = "Pollutant and statistic in a table heading."
+
+[[entry]]
+file = "report.py"
+scope = "conditions"
+values = { "controlling_conditions.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "check_summary"
+values = { "check_report.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "direct_checks"
+values = { "check_report.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "baseline_methods"
+values = { "Boiler alone" = 2, "T-sched" = 1, "T-bound" = 1 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "report.py"
+scope = "baseline_methods"
+values = { "no2_baseline_methods.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "baseline_methods"
+values = { "NO2 method" = 1 }
+topic = "report.toml [tables] headings"
+reason = "Pollutant and statistic in a table heading."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_comparison"
+values = { "calpuff_comparison.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_comparison"
+values = { "Highest 1-hour NOx (\u00b5g/m\u00b3)" = 1, "{}-year 98th percentile statistic (\u00b5g/m\u00b3)" = 1 }
+topic = "report.toml [tables] headings"
+reason = "Pollutant and statistic in a table heading."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_alignment"
+values = { "calpuff_alignment.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_carryover"
+values = { "calpuff_carryover.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_numerics"
+values = { "calpuff_numerics.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_prime_runs"
+values = { "calpuff_prime_runs.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_hours"
+values = { "calpuff_hours.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_mass"
+values = { "calpuff_mass_balance.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_settings"
+values = { "calpuff" = 1 }
+topic = "downloads.toml [programs.calpuff]"
+reason = "Folder of the CALPUFF program, whose name the models folder shares."
+
+[[entry]]
+file = "report.py"
+scope = "calpuff_settings"
+values = { "settings.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "completeness"
+values = { "completeness_consequence.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "completeness"
+values = { "1" = 1 }
+kind = "index"
+reason = "Position, count or layout of a text."
+
+[[entry]]
+file = "report.py"
+scope = "sensitivity"
+values = { "sensitivity.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "report.py"
+scope = "sensitivity.cell"
+values = { "base" = 1 }
+kind = "key"
+reason = "Name of the base case."
+
+[[entry]]
+file = "report.py"
+scope = "sensitivity"
+values = { "Test bound, total conversion" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label."
+
+[[entry]]
+file = "report.py"
+scope = "sensitivity"
+values = { "Test bound, ARM2" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in the tables."
+
+[[entry]]
+file = "report.py"
+scope = "sensitivity"
+values = { "Emergency bound, highest hour of NOx" = 1 }
+topic = "report.toml [tables] headings"
+reason = "Pollutant and statistic in a table heading."
+
+[[entry]]
+file = "report.py"
+scope = "sensitivity"
+values = { "Boiler alone" = 1 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+values = { "Tier 1" = 1, "Tier 2" = 1, "Tier 3" = 1, "Tier 2, BC ARM2 curve" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in the tables."
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+values = { "Tier 1, total conversion" = 1, "Tier 3, ozone-limiting method" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label."
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+values = { "NO2" = 1, "PM2.5" = 1 }
+topic = "report.toml [rates] and [results] pollutants"
+reason = "Pollutant shown in a table."
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+values = { '(<!-- table:(\w+) -->\n)(.*?)(<!-- /table -->)' = 1 }
+kind = "file-format"
+reason = "Mark of a table block in the pages."
+
+[[entry]]
+file = "report.py"
+scope = "render"
+values = { "4" = 1 }
+kind = "file-format"
+reason = "Group of the search pattern."
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+kind = "file-format"
+reason = "Markers of a table block in a page."
+[entry.values]
+'(?P<opens><!-- table:(?P<name>\w+) -->\n)|(?P<closes><!-- /table -->)|<!--\s*(?:/\s*table|table\s*:\s*\S+?)\s*-->' = 1
+
+[[entry]]
+file = "report.py"
+scope = "build"
+values = { "tables: PROBLEM: {} has {}, by the list in config/report.toml, and is left as it is" = 1 }
+kind = "file-format"
+reason = "Message that names the file."
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+kind = "key"
+reason = "Name of a table, by which the pages and report.toml ask for it."
+[entry.values]
+"rates" = 1
+"hand_checks" = 1
+"met_summary" = 1
+"results_no2" = 1
+"results_pm" = 1
+"headline" = 1
+"conditions" = 1
+"baseline_methods" = 1
+"check_summary" = 1
+"direct_checks" = 1
+"calpuff_settings" = 1
+"calpuff_alignment" = 1
+"calpuff_hours" = 1
+"calpuff_mass" = 1
+"calpuff_carryover" = 1
+"calpuff_numerics" = 1
+"calpuff_prime_runs" = 1
+"calpuff_comparison" = 1
+
+# -------------------- runs.py
+
+[[entry]]
+file = "runs.py"
+scope = "<module>"
+values = { "run.json" = 1, "run.log" = 2 }
+kind = "file-format"
+reason = "File name of the run records, the same for every case."
+
+[[entry]]
+file = "runs.py"
+scope = "<module>"
+values = { "3221225472" = 1 }
+kind = "file-format"
+reason = "Lowest exit code of a program that Windows had to end."
+
+[[entry]]
+file = "runs.py"
+scope = "code_version"
+values = { "2" = 1 }
+kind = "file-format"
+reason = "Level at which the parser leaves out docstrings."
+
+[[entry]]
+file = "runs.py"
+scope = "_write_json"
+values = { "1" = 1 }
+kind = "file-format"
+reason = "Indentation of a JSON record."
+
+[[entry]]
+file = "runs.py"
+scope = "_damage"
+values = { "run.json cannot be read or lists no files" = 1 }
+kind = "file-format"
+reason = "File name of the run records, the same for every case."
+
+[[entry]]
+file = "runs.py"
+scope = "discard"
+values = { "unrecorded" = 1 }
+kind = "file-format"
+reason = "Work folder of the run records, the same for every case."
+
+[[entry]]
+file = "runs.py"
+scope = "_start_time"
+values = { "4096" = 1, "259" = 1, "5" = 1, "4" = 1, "32" = 1, "/proc/{}/stat" = 1, "19" = 1 }
+kind = "file-format"
+reason = "Constant of the operating system's process interface."
+
+[[entry]]
+file = "runs.py"
+scope = "_stop"
+values = { "/T" = 1, "/F" = 1, "/PID" = 1 }
+kind = "file-format"
+reason = "Option of the Windows taskkill program."
+
+[[entry]]
+file = "runs.py"
+scope = "_locked"
+values = { "lock" = 1 }
+kind = "file-format"
+reason = "File name of the run register, the same for every case."
+
+[[entry]]
+file = "runs.py"
+scope = "_claim"
+values = { "processes" = 1 }
+kind = "file-format"
+reason = "Work folder of the run records, the same for every case."
+
+[[entry]]
+file = "runs.py"
+scope = "_claim"
+values = { "{}-{}.json" = 1 }
+kind = "file-format"
+reason = "File name of the run records, the same for every case."
+
+[[entry]]
+file = "runs.py"
+scope = "Run"
+values = { "0.0" = 2 }
+kind = "index"
+reason = "Starting value, replaced when the run starts."
+
+[[entry]]
+file = "runs.py"
+scope = "Run"
+values = { "run.log" = 1 }
+kind = "file-format"
+reason = "File name of the run records, the same for every case."
+
+# -------------------- schema.py
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "1" = 6, "0" = 8, "5" = 1, "2" = 1 }
+kind = "key"
+reason = "The one setting of an option that this package can use, or the version of the schema."
+
+[[entry]]
+file = "schema.py"
+scope = "_shown"
+values = { "60" = 1, "57" = 1 }
+kind = "file-format"
+reason = "Length at which a value is cut in a message."
+
+[[entry]]
+file = "schema.py"
+scope = "_under"
+values = { "[A-Za-z0-9_-]+" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "Text._field_problems"
+values = { '\d{3}' = 1, "has a format wider than 99 characters in {}" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "Row"
+values = { "1" = 1 }
+kind = "index"
+reason = "Smallest number of items of a list, or its counting from 1."
+
+[[entry]]
+file = "schema.py"
+scope = "Row.problems"
+values = { "1" = 2 }
+kind = "index"
+reason = "Smallest number of items of a list, or its counting from 1."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "100000" = 1 }
+kind = "unit"
+reason = "Largest number of steps that validation works through for one axis."
+
+[[entry]]
+file = "schema.py"
+scope = "Axis.problems"
+values = { "must have at most 100000 steps, not {}" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+kind = "file-format"
+reason = "Form of an identifier or file name, or its description in a message."
+[entry.values]
+"[A-Za-z0-9_-]+" = 1
+"(?!(?i:ALL)$)[A-Za-z0-9_]{1,8}" = 1
+"an id of 1 to 8 letters, digits or underscores, other than ALL" = 1
+"[A-Za-z0-9_]+" = 1
+"[A-Z]{2}[A-Z0-9]{9}" = 1
+"an IGRA station id of 11 characters" = 1
+"[0-9]{8}" = 1
+"[0-9a-f]{64}" = 1
+"a SHA-256 value of 64 hexadecimal digits" = 1
+"pm25_24h_rolling" = 2
+"pm25_24h_p98" = 2
+"[A-Z0-9]{6}-[0-9]{5}" = 1
+"a USAF and WBAN number such as 999999-99999" = 1
+"[E0-9][0-9]{6}" = 1
+'(?!.*\b(?i:OLM|PVMRM|GRSM|TTRM2?|ARM2|NOMINO3)\b)[ -~]+' = 1
+"one line of model options without an NO2 method" = 1
+"[1-9][0-9]?|100" = 1
+"a load of 1 to 100 percent" = 1
+'[\w. -]+\.xlsx' = 1
+"a file name that ends in .xlsx" = 1
+"((?![0-9]{4})[A-Za-z0-9_-])*(19|20)[0-9]{2}(?![0-9])[A-Za-z0-9_-]*" = 1
+"[1-9][0-9]{0,2}" = 1
+'(?!/)(?!.*\.\.)[\w./-]+\.md' = 1
+"{name}.out" = 1
+"{name}.rpt" = 1
+"aerscreen.log" = 1
+"CPUF.LST" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+kind = "key"
+reason = "Name of a configuration key or of its allowed value."
+[entry.values]
+"urban" = 3
+"coastal" = 2
+"NOx" = 4
+"PM2.5" = 4
+"O3" = 1
+"spring" = 1
+"summer" = 1
+"autumn" = 1
+"winter" = 1
+"average" = 1
+"base" = 1
+"bpip" = 1
+"aerscreen" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "9" = 2, "100" = 3, "2030" = 2, "999999-99999" = 1, "XXM00099999" = 1, "9.5" = 3, "1000" = 1, "0.5" = 2 }
+kind = "file-format"
+reason = "Example of what the code fills into a text, with which its format is tried."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "NO2" = 4, "PM25" = 1 }
+kind = "key"
+reason = "Name of an archive parameter that the code looks for, or an example of one."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "CO" = 2, "PM" = 3, "SO2" = 1 }
+kind = "key"
+reason = "Pollutant that the code looks for."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "100" = 1, "50" = 1 }
+kind = "key"
+reason = "Load of a worked case, by which checks.toml gives its rate."
+
+[[entry]]
+file = "schema.py"
+scope = "file_problems"
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+[entry.values]
+"{}.toml: the schema has no such file." = 1
+"1000" = 1
+"site.toml: schema_version is {}, and this code reads version 1." = 1
+"{}.toml: {} {}." = 1
+
+[[entry]]
+file = "schema.py"
+scope = "reference_problems"
+values = { "{}.toml: {} names {}, which is not in {} of {}.toml." = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "1-hour" = 1, "24-hour" = 2 }
+kind = "key"
+reason = "Averaging period of an objective."
+
+[[entry]]
+file = "schema.py"
+scope = "_outline_comparisons"
+values = { "1e-06" = 1 }
+kind = "unit"
+reason = "Rounding allowed in a sum."
+
+[[entry]]
+file = "schema.py"
+scope = "_outline_comparisons"
+values = { "4" = 1 }
+kind = "index"
+reason = "Corners of a rectangle."
+
+[[entry]]
+file = "schema.py"
+scope = "_stack_comparisons"
+values = { "1" = 1, "must lie more than 0.05 m inside boundary.corners_m, since AERSCREEN reads the distance with one decimal" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "_stack_comparisons"
+values = { "0.05" = 1, "6" = 1 }
+kind = "file-format"
+reason = "Largest distance that AERSCREEN reads as 0.0, and the decimals to which the distance is compared."
+
+[[entry]]
+file = "schema.py"
+scope = "_site_comparisons"
+values = { "100" = 2 }
+kind = "calendar"
+reason = "Splits a year into its century and its last two digits."
+
+[[entry]]
+file = "schema.py"
+scope = "_site_comparisons"
+values = { "1" = 1 }
+kind = "index"
+reason = "Counting from 1, or the rounding allowed in a sum."
+
+[[entry]]
+file = "schema.py"
+scope = "_inventory_comparisons"
+values = { "1e-06" = 1 }
+kind = "unit"
+reason = "Rounding allowed in a sum."
+
+[[entry]]
+file = "schema.py"
+scope = "_inventory_comparisons"
+values = { "1" = 1 }
+kind = "unit"
+reason = "Sum of the weights."
+
+[[entry]]
+file = "schema.py"
+scope = "_inventory_comparisons"
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+[entry.values]
+"NOx" = 2
+"must have a sheet_label and a standard_label, since it is the one for NOx" = 1
+"must name AP-42 factors of the pollutant of this item, which start with {}" = 1
+"must have an item for NOx, which the hand calculations read" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "_calpuff_comparisons"
+values = { "1" = 1, "must end at 100 % or below, and its last level is {}" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "_calpuff_comparisons"
+values = { "100" = 1 }
+kind = "unit"
+reason = "Upper end of a percentage."
+
+[[entry]]
+file = "schema.py"
+scope = "_landcover_comparisons"
+values = { "urban" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "_loads"
+values = { "NOx" = 2, "PM2.5" = 2 }
+kind = "key"
+reason = "Name of a configuration key or of its allowed value."
+
+[[entry]]
+file = "schema.py"
+scope = "_no2_comparisons"
+values = { "0.9" = 1 }
+kind = "file-format"
+reason = "AERMOD's default equilibrium ratio, which the input files of the direct runs leave as it is."
+
+[[entry]]
+file = "schema.py"
+scope = "_no2_comparisons"
+values = { "must be 0.9, AERMOD's default, which the direct ozone-limiting runs use" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "_statistics_comparisons"
+values = { "18" = 1, "50" = 1 }
+kind = "file-format"
+reason = "AERMOD's rule for short days, and the step of the rank in the national guidance."
+
+[[entry]]
+file = "schema.py"
+scope = "_statistics_comparisons"
+values = { "must be 18, by which AERMOD divides a shorter day, not {}" = 1, "must be 50, since the guidance goes down by one rank for every 50 valid days" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "100" = 1, "50" = 1 }
+kind = "key"
+reason = "Loads that are written as a word."
+
+[[entry]]
+file = "schema.py"
+scope = "_cross_comparisons"
+values = { "NOx" = 1 }
+kind = "key"
+reason = "Name of a configuration key or of its allowed value."
+
+[[entry]]
+file = "schema.py"
+scope = "case_fields"
+values = { "urban" = 2 }
+kind = "key"
+reason = "Key of a sensitivity case."
+
+[[entry]]
+file = "schema.py"
+scope = "_sensitivity_comparisons"
+values = { "NOx" = 1, "must differ from loads.governing_percent.NOx in aermod.toml, not {}" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "_aermod_comparisons"
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+[entry.values]
+"6" = 1
+"NOx" = 1
+"must be [{}], the load of governing_percent.NOx, which the sensitivity runs carry" = 1
+"loads.emergency_percent.NOx" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "_cross_comparisons"
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+[entry.values]
+"SO2" = 1
+"must pick at least one hour of the meteorology.years in site.toml, not {} of them" = 1
+"counts from 0 and must be below {}, the number of meteorology.years in site.toml, not {}" = 1
+"must reach every corner of the property line, {} m from the receptor centre in site.toml" = 1
+"must be at most {}, the number of receptors.grids in site.toml, not {}" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "_cross_comparisons"
+values = { "366" = 1, "365" = 1, "24" = 1 }
+kind = "calendar"
+reason = "Days in a year and hours in a day."
+
+[[entry]]
+file = "schema.py"
+scope = "comparison_problems"
+values = { "{}.toml: {} {}." = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "folder_problems"
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+[entry.values]
+"*.toml" = 1
+"{}.toml" = 1
+"{}.toml: the file is required and is missing." = 1
+"{}.toml: the file cannot be opened, {}." = 1
+"{}.toml: the file cannot be read as TOML, {}." = 1
+
+# -------------------- sensitivity.py
+
+[[entry]]
+file = "sensitivity.py"
+scope = "<module>"
+values = { "urban" = 1 }
+kind = "key"
+reason = "Name of the case in sensitivity.toml."
+
+[[entry]]
+file = "sensitivity.py"
+scope = "<module>"
+values = { "NOx" = 1 }
+topic = "sensitivity.toml [metrics] pollutant"
+reason = "Pollutant of the compared statistics."
+
+[[entry]]
+file = "sensitivity.py"
+scope = "metrics"
+values = { "NOx" = 4 }
+topic = "sensitivity.toml [metrics] pollutant"
+reason = "Pollutant of the compared statistics."
+
+[[entry]]
+file = "sensitivity.py"
+scope = "case_texts"
+values = { "sensitivity.toml: {} {}." = 1 }
+kind = "file-format"
+reason = "Message that names the configuration file."
+
+[[entry]]
+file = "sensitivity.py"
+scope = "build"
+values = { "base" = 1, "urban" = 1 }
+kind = "key"
+reason = "Name of the case in sensitivity.toml."
+
+[[entry]]
+file = "sensitivity.py"
+scope = "build"
+values = { "sensitivity.csv" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case."
+
+[[entry]]
+file = "sensitivity.py"
+scope = "build"
+values = { "sensitivity: {} T-bound Tier 1 {} ({}%)  Tier 2 {}  E-bound hour {} ({}%)  boiler {}" = 1 }
+topic = "site.toml [scenarios] id and label"
+reason = "Scenario of this case, by its id or label."
+
+# -------------------- units.py
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+kind = "unit"
+reason = "Unit conversion, physical constant or geometry."
+[entry.values]
+"453.59237" = 1
+"0.745699872" = 1
+"3.785411784" = 1
+"0.3048" = 1
+"3" = 2
+"60.0" = 1
+"3.412141633" = 1
+"3600.0" = 1
+"100.0" = 1
+"1000.0" = 2
+"1000000.0" = 4
+"1e-06" = 1
+"3.6" = 1
+"273.15" = 1
+"111320.0" = 1
+"101325.0" = 1
+"8.314462" = 1
+"46.0055" = 1
+"64.066" = 1
+"32.065" = 1
+"48.0" = 1
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "8760" = 1 }
+kind = "calendar"
+reason = "Hours in a year of 365 days."
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "111132.0" = 1 }
+topic = "site.toml [site] m_per_deg_latitude"
+reason = "Metres per degree near 49 degrees north, so it holds for this site only."
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "293.15" = 1, "20.9" = 1 }
+topic = "inventory.toml [method_19]"
+reason = "Reference condition of EPA Method 19, which the inventory follows."
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "24.465" = 1 }
+topic = "baseline.toml [conventions] molar_volume_l_per_mol"
+reason = "Rounded molar volume at the reference condition of the baseline data, 25 degC and 1 atm."
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "14.5" = 1 }
+topic = "checks.toml [hand_calculations] diesel_stoichiometric_afr"
+reason = "Air to fuel ratio of an average diesel fuel, which depends on the fuel of the case."
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "28.9" = 1 }
+topic = "checks.toml [hand_calculations] air_molar_mass_g_per_mol"
+reason = "A rounded value chosen for the hand checks."
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "46.0" = 1 }
+topic = "aermod.toml [conventions] no2_molar_mass_g_per_mol"
+reason = "AERMOD's rounded molar mass, a convention of the model."
+
+[[entry]]
+file = "units.py"
+scope = "<module>"
+values = { "1.88" = 1 }
+topic = "no2.toml [conventions] no2_ug_m3_per_ppb"
+reason = "The factor that the BC NO2 guidance fixes."
+
+[[entry]]
+file = "units.py"
+scope = "degf_to_k"
+values = { "32.0" = 1, "5.0" = 1, "9.0" = 1 }
+kind = "unit"
+reason = "Unit conversion, physical constant or geometry."
+
+[[entry]]
+file = "units.py"
+scope = "stack_area_m2"
+values = { "4.0" = 1 }
+kind = "unit"
+reason = "Unit conversion, physical constant or geometry."
+
+# -------------------- workbook.py
+
+[[entry]]
+file = "workbook.py"
+scope = "<module>"
+values = { "11" = 3, "10" = 1 }
+topic = "inventory.toml [workbook] type sizes"
+reason = "Type size of the sheets."
+
+[[entry]]
+file = "workbook.py"
+scope = "<module>"
+values = { "1F4E9E" = 1, "666666" = 1, "EEF1F5" = 1 }
+topic = "inventory.toml [workbook] colours"
+reason = "Colour of the sheet layout."
+
+[[entry]]
+file = "workbook.py"
+scope = "_sheet"
+values = { "1" = 1 }
+kind = "file-format"
+reason = "Row, column, width or type size of the sheet layout."
+
+[[entry]]
+file = "workbook.py"
+scope = "_row"
+values = { "3" = 1 }
+kind = "file-format"
+reason = "Row, column, width or type size of the sheet layout."
+
+[[entry]]
+file = "workbook.py"
+scope = "_header"
+values = { "1" = 1 }
+kind = "file-format"
+reason = "Row, column, width or type size of the sheet layout."
+
+[[entry]]
+file = "workbook.py"
+scope = "build_file"
+kind = "file-format"
+reason = "Row, column, width or type size of the sheet layout."
+[entry.values]
+"110" = 1
+"1" = 4
+"44" = 2
+"16" = 4
+"70" = 5
+"2" = 2
+"3" = 6
+"4" = 5
+"46" = 1
+"13" = 1
+"12" = 3
+"60" = 2
+"7" = 3
+"5" = 7
+"6" = 4
+"50" = 1
+"34" = 2
+"14" = 6
+"10" = 2
+"26" = 2
+"8" = 1
+"22" = 1
+"30" = 1
+"52" = 1
+"28" = 1
+
+[[entry]]
+file = "workbook.py"
+scope = "build_file"
+topic = "site.toml [generator] fuel_name"
+reason = "Name of the fuel of the case."
+[entry.values]
+"Hypothetical site: {} standby diesel generator sets and one natural gas boiler." = 1
+"No. 2 diesel, case definition" = 1
+"ultra-low sulphur diesel, case definition" = 1
+
+[[entry]]
+file = "workbook.py"
+scope = "build_file"
+kind = "file-format"
+reason = "Cell formula or its note."
+[entry.values]
+"{}^3 / 60" = 1
+"={}3*{}" = 1
+"={}4*{}" = 1
+"={}{}*{}3/{}" = 1
+"={}5*{}" = 1
+"acfm x {}^3 / 60" = 1
+"=({}6-32)*5/9+{}" = 1
+"={}{}/(PI()*{}^2/4)" = 1
+"=B{}/(PI()*{}^2/4)" = 1
+
+[[entry]]
+file = "workbook.py"
+scope = "build_file"
+topic = "inventory.toml [workbook] notes"
+reason = "Source or basis of a value, written beside it."
+[entry.values]
+"20 degC, basis of the EPA Method 19 F factors" = 1
+"basis of the AP-42 factors" = 1
+"lb/1e6 scf" = 1
+"AP-42 section 1.4" = 1
+"EPA Method 19, 0% oxygen" = 2
+"Flue gas flow at 20 degC" = 1
+
+[[entry]]
+file = "workbook.py"
+scope = "build_file"
+values = { "M_SO2" = 2, "GEN_STACK_D" = 2 }
+kind = "key"
+reason = "Name of a cell that the formulas use."
+
+[[entry]]
+file = "workbook.py"
+scope = "build_file"
+values = { "SO2 rate" = 1, "SO2" = 1 }
+kind = "key"
+reason = "Result of the sulphur balance, which no factor of the data sheet gives."
+
+[[entry]]
+file = "workbook.py"
+scope = "build_file"
+values = { "evidence_register.csv" = 1, "documents.csv" = 1 }
+topic = "site.toml [project] register"
+reason = "Evidence register and document list of one case."
+
+[[entry]]
+file = "workbook.py"
+scope = "strip_local_path"
+values = { "xl/workbook.xml" = 1 }
+kind = "file-format"
+reason = "Part of an Excel file."
+
+[[entry]]
+file = "workbook.py"
+scope = "verify"
+values = { "1e-12" = 1 }
+kind = "unit"
+reason = "Keeps a division away from zero."
+
+[[entry]]
+file = "workbook.py"
+scope = "verify"
+values = { "docProps/core.xml" = 1, "docProps/app.xml" = 1 }
+kind = "file-format"
+reason = "Part of an Excel file."

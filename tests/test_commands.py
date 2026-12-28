@@ -1,16 +1,20 @@
 """The check steps, with the model and most of the checks replaced by stand-ins."""
 
 import ast
+import copy
+import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from plumetrace import aermod, background, bpip, checks, config, met, post, report
+from plumetrace import aermod, background, bpip, checks, config, inventory, met, post, report, schema
 
 GROUPS = [
     "worked_cases",
@@ -215,7 +219,7 @@ def test_check_report_names_the_saved_results_it_replaces(groups, work, capsys):
 
 
 def test_missing_page_is_stale(monkeypatch):
-    monkeypatch.setattr(report, "PAGES", ["docs/no_such_page.md"])
+    monkeypatch.setattr(report, "PAGES", {"docs/no_such_page.md": ["rates"]})
     assert report.stale() == ["docs/no_such_page.md"]
 
 
@@ -223,7 +227,7 @@ def test_other_missing_result_file_is_an_error(work, monkeypatch):
     # Both files are missing. The first would be written again by the checks and must not hide the second.
     page = work / "page.md"
     page.write_text("<!-- table:hand_checks -->\n<!-- /table -->\n\n<!-- table:annual -->\n<!-- /table -->\n")
-    monkeypatch.setattr(report, "PAGES", [str(page)])
+    monkeypatch.setattr(report, "PAGES", {str(page): ["hand_checks", "annual"]})
     with pytest.raises(FileNotFoundError):
         report.stale()
 
@@ -233,7 +237,7 @@ def test_missing_saved_results_make_their_page_stale(work, monkeypatch, table):
     # Without this a missing file stops the checks with a traceback, and check-report cannot write it again.
     page = work / "page.md"
     page.write_text(f"<!-- table:{table} -->\n<!-- /table -->\n")
-    monkeypatch.setattr(report, "PAGES", [str(page)])
+    monkeypatch.setattr(report, "PAGES", {str(page): [table]})
     monkeypatch.setattr(config, "RESULTS", work / "results")
     assert report.stale() == [str(page)]
 
@@ -500,3 +504,219 @@ def test_validate_with_the_real_checks_touches_no_file(case, monkeypatch):
         "the saved ozone table equals the station data",
     ]
     assert state() == before
+
+
+# A plant with other engines, loads, schedule and curves than the configured one.
+OTHER_PLANT = {
+    "site": [
+        (r'(?s)\n\[\[generator\.unit\]\]\nid = "GEN3".*?(?=\n\[boiler\])', ""),
+        (r"test_window_hours = .*", "test_window_hours = [2, 3, 4]"),
+        (r"scheduled_weekday = 2", "scheduled_weekday = 4"),
+        (r"scheduled_hours = .*", "scheduled_hours = { GEN1 = 2, GEN2 = 3 }"),
+        (r"scheduled_months = .*", "scheduled_months = [1, 7]"),
+        (r'station_category_for_arm2 = "urban"', 'station_category_for_arm2 = "rural"'),
+        (r"fuel_sulphur_mg_per_kg = 15\.0", "fuel_sulphur_mg_per_kg = 500.0"),
+    ],
+    "aermod": [
+        (r"refined_percent = \[100, 50\]", "refined_percent = [75, 25]"),
+        (r"governing_percent = \{.*\}", 'governing_percent = { NOx = 75, "PM2.5" = 75 }'),
+        (r"emergency_percent = \{.*\}", 'emergency_percent = { NOx = [75], "PM2.5" = [75] }'),
+        (r"G\{number\}L\{load:03d\}", "E{load}_{number}"),
+    ],
+    "sensitivity": [(r"load_percent = 75", "load_percent = 25")],
+    "no2": [
+        (r"(?m)^ratio_bounds = \[0\.2, 0\.9\]", "ratio_bounds = [0.2, 0.75]"),
+        (r"floor_search_ug_m3 = \[0\.0, 3000\.0, 1\.0\]", "floor_search_ug_m3 = [0.0, 3000.0, 5.0]"),
+    ],
+}
+
+
+@pytest.fixture
+def other_plant(tmp_path):
+    folder = tmp_path / "config"
+    shutil.copytree(config.CONFIG_DIR, folder)
+    for name, changes in OTHER_PLANT.items():
+        path = folder / f"{name}.toml"
+        text = path.read_text(encoding="utf-8")
+        for old, new in changes:
+            text, count = re.subn(old, new, text)
+            assert count == 1, old
+        path.write_text(text, encoding="utf-8")
+    return folder
+
+
+def worked_rows():
+    """The rows of the worked cases without those on the curves in use, which name the configured bounds."""
+    checks.worked_cases()
+    checks.production_cases()
+    return [row for row in checks.REPORT if "ratio within" not in row["check"] and "as NOx rises" not in row["check"]]
+
+
+def test_worked_cases_give_the_same_answers_for_another_plant(work, other_plant):
+    assert schema.folder_problems(other_plant) == []
+    code = f"""
+import json, sys
+from pathlib import Path
+from plumetrace import config
+config.CONFIG_DIR = Path({str(other_plant)!r})
+from plumetrace import checks, post
+checks.worked_cases()
+checks.production_cases()
+print(json.dumps([checks.REPORT, post.ARM2_CATEGORY, len(config.site()["generator"]["unit"])]))
+"""
+    done = subprocess.run([sys.executable, "-c", code], cwd=config.ROOT, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    rows, category, engines = json.loads(done.stdout.splitlines()[-1])
+    assert (category, engines) == ("rural", 2)  # the other plant was read, and is back after the worked cases
+    here = worked_rows()
+    assert [row for row in rows if row in here] == here
+    assert {row["result"] for row in rows} == {"pass", "reported"}
+
+
+def test_worked_cases_read_no_setting_of_the_case(work, monkeypatch):
+    """Every setting that the modules read on import is taken away. What the worked cases need, they bring themselves."""
+    here = worked_rows()
+    checks.REPORT.clear()
+    monkeypatch.setattr(checks, "_curve_bounds", lambda: None)  # this one is meant to read the curves in use
+    for module in (aermod, background, inventory, post):
+        for name in vars(module):
+            if name.isupper() and name != "CENTURY":
+                monkeypatch.setattr(module, name, {} if name == "SETTINGS" else None)
+    assert worked_rows() == here
+
+
+@pytest.mark.parametrize("engines", [1, 2, 3])
+def test_screening_row_names_the_other_engines(work, monkeypatch, engines):
+    shutil.copy(config.ROOT / "results" / "screening_by_load.csv", config.RESULTS)
+    site = copy.deepcopy(config.site())
+    site["generator"]["unit"] = site["generator"]["unit"][:engines]
+    site["screening"]["unit"] = "GEN1"
+    monkeypatch.setattr(config, "site", lambda: site)
+    aermod_file = copy.deepcopy(config.load("aermod"))
+    aermod_file["loads"]["governing_percent"]["NOx"] = 50
+    files = {"aermod": aermod_file}
+    load = config.load
+    monkeypatch.setattr(config, "load", lambda name: files.get(name) or load(name))
+    chi = {aermod.source_id(n, 50): np.full((2, 2), 0.1) for n in range(1, engines + 1)}
+    checks.screened_engine({"chi": chi})
+    assert checks.REPORT[0]["check"] == "the screened engine (GEN1) at half load, highest 1-hour NOx"
+    assert ", screening 463 ug/m3" in checks.REPORT[0]["detail"]  # the screening at half load, not the highest one
+    named = [row["detail"].split(" ug/m3 for ")[1].split(", screening")[0] for row in checks.REPORT[1:]]
+    assert named == {1: [], 2: ["GEN2"], 3: ["GEN2 and GEN3"]}[engines]
+
+
+CONVERT = post.no2_arm2
+
+
+def scaled_conversion(nox, category):
+    return 1.01 * CONVERT(nox, category)
+
+
+def test_worked_cases_match_the_saved_report(work):
+    saved = [
+        row for row in config.read_csv(config.ROOT / "results" / "check_report.csv") if row["group"] == "worked cases"
+    ]
+    checks.worked_cases()
+    checks.production_cases()
+    assert saved == checks.REPORT
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_case_is_back_after_the_worked_cases(work, monkeypatch, fails):
+    def settings():
+        return [
+            (module.__name__, name, value)
+            for module in (aermod, background, config, inventory, post)
+            for name, value in vars(module).items()
+            if not name.startswith("__")
+        ]
+
+    before = settings()
+    if fails:
+        monkeypatch.setattr(checks, "_SyntheticClock", lambda: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            checks.production_cases()
+    else:
+        checks.production_cases()
+    after = settings()
+    assert [entry[:2] for entry in after] == [entry[:2] for entry in before]
+    assert all(new[2] is old[2] for new, old in zip(after, before))
+
+
+@pytest.mark.parametrize(
+    ("module", "name", "value", "failing"),
+    [
+        (post, "p98_rank", lambda days: 7, "98th percentile rank"),
+        (post, "p98_rank", lambda days: 9, "three-year statistic"),
+        (post, "no2_arm2", scaled_conversion, "each engine converted"),
+        (post, "scheduled_test_hours", lambda clock, unit: clock.hour == 10, "monthly schedule"),
+        (post, "arm2_floor_from", lambda category: 3000.0, "held at its floor"),
+        (background, "percentile_rank", lambda days: 8, "98th percentile rank"),
+    ],
+)
+def test_worked_case_fails_when_a_function_of_the_package_is_wrong(work, monkeypatch, module, name, value, failing):
+    """The worked cases call the functions that the results use."""
+    monkeypatch.setattr(module, name, value)
+    checks.worked_cases()
+    checks.production_cases()
+    assert any(failing in row["check"] and row["result"] == "FAIL" for row in checks.REPORT)
+
+
+@pytest.mark.parametrize("load", [100, 50])
+def test_generator_rates_are_factor_times_power(load):
+    """The worked cases bring rates of their own, so the function that makes the rates of the case is tested here."""
+    rows = inventory.register()
+    power = float(rows["GEN", "brake_power", str(load)]["value"])
+    rates = inventory.generator_case(load)["rates_g_per_s"]
+    for pollutant in ("NOx", "PM"):
+        factor = float(rows["GEN", pollutant, str(load)]["value"])
+        assert rates[pollutant] == pytest.approx(factor * power / 3600)
+    fixed = config.load("checks")["worked_cases"]["rates_g_per_s"][str(load)]
+    assert {name: rates[name] for name in fixed} == pytest.approx(fixed, rel=1e-4)
+
+
+def test_curves_of_the_worked_cases_are_those_of_no2_toml():
+    fixed = config.load("checks")["worked_cases"]["arm2"]["coefficients"]
+    in_use = config.load("no2")["arm2"]["coefficients"]
+    assert fixed == {category: in_use[category] for category in fixed}
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_screening_table_without_one_row_for_the_load(work, count):
+    rows = config.read_csv(config.ROOT / "results" / "screening_by_load.csv")
+    load = config.load("aermod")["loads"]["governing_percent"]["NOx"]
+    others = [row for row in rows if int(row["load_percent"]) != load]
+    wanted = [row for row in rows if int(row["load_percent"]) == load]
+    config.write_csv(config.RESULTS / "screening_by_load.csv", others + wanted * count)
+    engines = len(config.site()["generator"]["unit"])
+    unit = {"chi": {aermod.source_id(n, load): np.ones((1, 1)) for n in range(1, engines + 1)}}
+    with pytest.raises(config.DataError, match=rf"^screening_by_load\.csv: rows for {load}% load: {count}, and"):
+        checks.screened_engine(unit)
+    assert checks.REPORT == []
+
+
+@pytest.mark.parametrize("column", ["load_percent", "max_1h_nox_ug_m3"])
+def test_screening_table_with_a_value_that_is_no_number(work, column):
+    rows = config.read_csv(config.ROOT / "results" / "screening_by_load.csv")
+    config.write_csv(config.RESULTS / "screening_by_load.csv", [row | {column: ""} for row in rows])
+    load = config.load("aermod")["loads"]["governing_percent"]["NOx"]
+    engines = len(config.site()["generator"]["unit"])
+    unit = {"chi": {aermod.source_id(n, load): np.ones((1, 1)) for n in range(1, engines + 1)}}
+    with pytest.raises(
+        config.DataError, match=r"^screening_by_load\.csv: load_percent and max_1h_nox_ug_m3 have to be numbers"
+    ):
+        checks.screened_engine(unit)
+
+
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_screening_value_that_is_not_finite(work, value):
+    rows = config.read_csv(config.ROOT / "results" / "screening_by_load.csv")
+    config.write_csv(config.RESULTS / "screening_by_load.csv", [row | {"max_1h_nox_ug_m3": value} for row in rows])
+    load = config.load("aermod")["loads"]["governing_percent"]["NOx"]
+    engines = len(config.site()["generator"]["unit"])
+    unit = {"chi": {aermod.source_id(n, load): np.ones((1, 1)) for n in range(1, engines + 1)}}
+    with pytest.raises(
+        config.DataError, match=rf"^screening_by_load\.csv: max_1h_nox_ug_m3 for {load}% load is {value}"
+    ):
+        checks.screened_engine(unit)
+    assert checks.REPORT == []

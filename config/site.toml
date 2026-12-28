@@ -6,6 +6,8 @@
 # Coordinates are local, in metres: x east, y north, origin at the south-west
 # corner of the building.
 
+schema_version = 1           # layout of these files that the package reads
+
 [project]
 name = "plumeTrace"          # model titles, download user agent, workbook name
 author = "Hamed Nikookar"    # workbook properties

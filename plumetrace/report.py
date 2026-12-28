@@ -6,28 +6,30 @@ cannot drift from the result files. Numbers in the running text are not
 covered. The checks verify that the tables are current.
 
 Reads the result files under ``results/``, ``met/`` and ``models/``, the case
-in ``config/site.toml`` and the page list in ``config/report.toml``. Writes
-the pages in place, and only those whose tables differ from the result files.
+in ``config/site.toml`` and the pages with their tables in
+``config/report.toml``. Writes the pages in place, and only those whose tables
+differ from the result files.
 """
 
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 from pathlib import Path
 
 from . import config
+from .schema import load_text as load_text  # for the modules that take their words from here
 
 SETTINGS = config.load("report")
 # The CALPUFF comparison's rank and factor, for the table headings (config/calpuff.toml).
 _CALPUFF = config.load("calpuff")["comparison"]
 _PAIRS_FIELD = f"pairs_within_factor_{_CALPUFF['pair_factor']:g}_pct"      # as calpuff.PAIRS_FIELD
-PAGES = SETTINGS["pages"]["files"]
+PAGES = SETTINGS["pages"]                                 # the names of the tables that each page has to hold
 CHECK_FILES = ("hand_checks.csv", "check_report.csv")      # result files that the check-report step writes
 
-# Words for counts, ranks and loads in table labels and result notes.
+# Words for counts and ranks in table labels and result notes.
 _COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 _ORDINAL_WORDS = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
-_LOAD_WORDS = {100: "full", 50: "half"}
 
 
 def count_word(n: int) -> str:
@@ -45,11 +47,6 @@ def rank_words(rank: int) -> str:
     if rank == 1:
         return "highest"
     return f"{_ORDINAL_WORDS[rank]}-highest" if rank < len(_ORDINAL_WORDS) else f"{rank}th-highest"
-
-
-def load_text(*loads: int) -> str:
-    """Generator loads (%) in words: "full load", "half load", "75% load", or "full or half load"."""
-    return " or ".join(_LOAD_WORDS.get(load, f"{load}%") for load in loads) + " load"
 
 
 def _table(header: list[str], rows: list[list], align: str | None = None) -> str:
@@ -345,6 +342,8 @@ BLOCKS = {"calpuff_alignment": calpuff_alignment, "calpuff_carryover": calpuff_c
           "results_pm": lambda: results("PM2.5"), "headline": headline, "conditions": conditions,
           "check_summary": check_summary, "direct_checks": direct_checks, "sensitivity": sensitivity}
 MARK = re.compile(r"(<!-- table:(\w+) -->\n)(.*?)(<!-- /table -->)", re.S)
+# Any marker of a table block. One that is written in another way than the first two alternatives has no name.
+MARKER = re.compile(r"(?P<opens><!-- table:(?P<name>\w+) -->\n)|(?P<closes><!-- /table -->)|<!--\s*(?:/\s*table|table\s*:\s*\S+?)\s*-->")
 
 
 def render(text: str) -> str:
@@ -366,28 +365,59 @@ def _block_is_current(block: re.Match) -> bool:
         return False
 
 
-def _is_current(path: Path) -> bool:
-    """True when a page is there and every table in it equals the result files."""
+def _wrong_blocks(text: str, tables: list[str]) -> str:
+    """How the table blocks of a page differ from the tables listed for it, or an empty text.
+
+    A block is an opening marker with a closing one as the next marker. One
+    that was deleted or changed takes its block out of the page, and filling a
+    block with another marker inside would overwrite the text around it.
+    """
+    markers = list(MARKER.finditer(text))
+    found = [first["name"] for first, second in pairwise(markers) if first["opens"] and second["closes"]]
+    missing = [name for name in tables if name not in found]
+    extra = [name for k, name in enumerate(found) if name not in tables or name in found[:k]]
+    parts = [("no complete block for ", missing), ("one block too many for ", extra)]
+    if not missing and not extra and len(markers) != 2 * len(found):
+        return "a table marker without its partner"
+    return " and ".join(words + ", ".join(names) for words, names in parts if names)
+
+
+def _is_current(path: Path, tables: list[str]) -> bool:
+    """True when a page is there, holds the tables listed for it and each of them equals the result files."""
     if not path.exists():
         return False
+    text = path.read_text(encoding="utf-8")
+    if _wrong_blocks(text, tables):
+        return False
     # Every block is tested before the answer, so that a stale one does not hide a missing result file further down.
-    blocks = [_block_is_current(m) for m in MARK.finditer(path.read_text(encoding="utf-8"))]
+    blocks = [_block_is_current(m) for m in MARK.finditer(text)]
     return all(blocks)
 
 
 def stale() -> list[str]:
-    """Pages that are missing or whose tables differ from the result files."""
-    return [page for page in PAGES if not _is_current(config.ROOT / page)]
+    """Pages that are missing, that lack a table or whose tables differ from the result files."""
+    return [page for page, tables in PAGES.items() if not _is_current(config.ROOT / page, tables)]
 
 
 def build() -> None:
-    """The ``tables`` step: rewrite the table blocks of every page and report which changed."""
-    for page in PAGES:
+    """The ``tables`` step: rewrite the table blocks of every page and report which changed.
+
+    A page that is missing or whose blocks are not those of
+    ``config/report.toml`` is named and left as it is, since filling a block
+    without its closing marker would overwrite the text after it. ``stale``
+    still lists that page.
+    """
+    for page, tables in PAGES.items():
         path = config.ROOT / page
         if not path.exists():
+            print(f"tables: PROBLEM: {page} is missing")
             continue
         text = path.read_text(encoding="utf-8")
+        wrong = _wrong_blocks(text, tables)
+        if wrong:
+            print(f"tables: PROBLEM: {page} has {wrong}, by the list in config/report.toml, and is left as it is")
+            continue
         new = render(text)
         if new != text:
-            path.write_text(new, encoding="utf-8", newline="\n")
+            config.write_whole(path, new.encode("utf-8"))
         print(f"tables: {page}: {len(MARK.findall(text))} table block(s) {'updated' if new != text else 'current'}")

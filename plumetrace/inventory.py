@@ -17,7 +17,10 @@ Outputs, all under ``results/``:
 
 from __future__ import annotations
 
+import math
+
 from . import config, units
+from .schema import ConfigError
 
 _CFG = config.load("inventory")
 
@@ -30,6 +33,12 @@ D2_CYCLE_WEIGHTS = {int(mode): weight for mode, weight in _CFG["d2_cycle"]["weig
 
 SINGLE_POINT = 100   # register load key of the boiler rows, which have one operating point
 
+# Units of the register that the conversions below start from, as the register writes them.
+PER_BRAKE_POWER = "g/bhp-h"             # data-sheet emission factors
+AP42_PER_BRAKE_POWER = "lb/bhp-h"       # AP-42 section 3.4
+STANDARD = "g/kWh"                      # certification standard
+AP42_PER_GAS = "lb/1e6 scf"             # AP-42 section 1.4
+
 
 def register() -> dict[tuple[str, str, str], dict]:
     """The evidence register keyed by (source, parameter, load)."""
@@ -37,9 +46,33 @@ def register() -> dict[tuple[str, str, str], dict]:
     return {(r["source"], r["parameter"], r["load_percent"]): r for r in rows}
 
 
-def _value(reg: dict, source: str, parameter: str, load) -> float:
-    """One register value as a number. ``load`` is a load in percent or a key such as "all" or "cycle"."""
-    return float(reg[(source, parameter, str(load))]["value"])
+def register_row(reg: dict, source: str, parameter: str, load) -> dict:
+    """One row of the register. ``load`` is a load in percent or a key such as "all" or "cycle"."""
+    row = reg.get((source, parameter, str(load)))
+    if row is None:
+        raise ConfigError(f"inventory/evidence_register.csv has no row for source {source!r}, parameter {parameter!r} and load {load}, "
+                          "which the configuration asks for")
+    return row
+
+
+def register_value(reg: dict, source: str, parameter: str, load, unit: str) -> float:
+    """One register value as a number, from a row of ``register_row``.
+
+    ``unit`` is the unit that the caller converts from. A row in another unit
+    is an error, because the conversion would give a wrong rate without a sign.
+    """
+    row = register_row(reg, source, parameter, load)
+    if row.get("unit") != unit:
+        raise ConfigError(f"inventory/evidence_register.csv gives source {source!r}, parameter {parameter!r} and load {load} in {row.get('unit')!r}, "
+                          f"and the inventory converts it from {unit!r}")
+    try:
+        value = float(row["value"])
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value):
+        raise ConfigError(f"inventory/evidence_register.csv gives {row['value']!r} for source {source!r}, parameter {parameter!r} and load {load}, "
+                          "which is not a number")
+    return value
 
 
 def load_text(load: int) -> str:
@@ -61,18 +94,18 @@ def generator_case(load: int) -> dict:
     site = config.site()
     gen = site["generator"]
     reg = register()
-    bhp = _value(reg, GEN_SOURCE, "brake_power", load)
-    fuel_l_per_h = _value(reg, GEN_SOURCE, "fuel_rate", load) * units.US_GAL_TO_L
+    bhp = register_value(reg, GEN_SOURCE, "brake_power", load, "bhp")
+    fuel_l_per_h = register_value(reg, GEN_SOURCE, "fuel_rate", load, "gal/h") * units.US_GAL_TO_L
     fuel_kg_per_h = fuel_l_per_h * gen["fuel_density_kg_per_l"]
-    rates = {p: units.g_per_bhp_h_to_g_per_s(_value(reg, GEN_SOURCE, p, load), bhp) for p in GEN_POLLUTANTS}
+    rates = {p: units.g_per_bhp_h_to_g_per_s(register_value(reg, GEN_SOURCE, p, load, PER_BRAKE_POWER), bhp) for p in GEN_POLLUTANTS}
 
     # Sulphur balance: kg/h of fuel x kg S per kg fuel x kg SO2 per kg S, then to g/s.
     so2_per_kg_sulphur = units.M_SO2 / units.M_S        # kg of SO2 per kg of sulphur
     rates["SO2"] = (fuel_kg_per_h * gen["fuel_sulphur_mg_per_kg"] * units.KG_PER_MG * so2_per_kg_sulphur
                     * units.G_PER_KG / units.SECONDS_PER_HOUR)
 
-    flow = _value(reg, GEN_SOURCE, "exhaust_flow", load) * units.CFM_TO_M3_PER_S   # acfm on the sheet
-    temperature = units.degf_to_k(_value(reg, GEN_SOURCE, "exhaust_temperature", load))
+    flow = register_value(reg, GEN_SOURCE, "exhaust_flow", load, "acfm") * units.CFM_TO_M3_PER_S   # acfm on the sheet
+    temperature = units.degf_to_k(register_value(reg, GEN_SOURCE, "exhaust_temperature", load, "degF"))
     return {
         "load_percent": load,
         "brake_power_bhp": bhp,
@@ -108,12 +141,12 @@ def boiler_case() -> dict:
     # AP-42 section 1.4 factors are lb per million scf of gas burned.
     rates = {}
     for pollutant in BOILER_POLLUTANTS:
-        lb_per_h = _value(reg, b["id"], pollutant, SINGLE_POINT) * fuel_scf_per_h / units.SCF_PER_MMSCF
+        lb_per_h = register_value(reg, b["id"], pollutant, SINGLE_POINT, AP42_PER_GAS) * fuel_scf_per_h / units.SCF_PER_MMSCF
         rates[pollutant] = units.lb_per_h_to_g_per_s(lb_per_h)
 
     # Method 19: Fd and Fw are scf of flue gas per MMBtu at 0% oxygen and 20 degC.
-    fd = _value(reg, b["id"], "Fd", SINGLE_POINT)
-    fw = _value(reg, b["id"], "Fw", SINGLE_POINT)
+    fd = register_value(reg, b["id"], "Fd", SINGLE_POINT, "dscf/MMBtu")
+    fw = register_value(reg, b["id"], "Fw", SINGLE_POINT, "wscf/MMBtu")
     o2 = b["excess_o2_percent_dry"]
     o2_air = units.O2_AIR_PERCENT_DRY
     dry_at_o2 = fd * o2_air / (o2_air - o2)             # dscf/MMBtu at the stated oxygen
@@ -166,7 +199,7 @@ def evidence_comparison() -> list[dict]:
         pollutant = item["pollutant"]
         for load in loads:
             rows.append({"pollutant": pollutant, "quantity": f"data sheet, {load}% load",
-                         "g_per_bhp_h": _value(reg, GEN_SOURCE, pollutant, load),
+                         "g_per_bhp_h": register_value(reg, GEN_SOURCE, pollutant, load, PER_BRAKE_POWER),
                          "kind": "hourly rate at one load, nominal"})
 
         # D2 cycle average: sum of weight x factor x power over sum of weight x power.
@@ -177,10 +210,10 @@ def evidence_comparison() -> list[dict]:
             use = _d2_stand_in(mode, loads)
             if use != mode:
                 stand_ins.append(f"{mode}% mode from the {use}% value")
-            power = _value(reg, GEN_SOURCE, "brake_power", use) * (mode / use)
-            factor = _value(reg, GEN_SOURCE, pollutant, use)
+            power = register_value(reg, GEN_SOURCE, "brake_power", use, "bhp") * (mode / use)
+            factor = register_value(reg, GEN_SOURCE, pollutant, use, PER_BRAKE_POWER)
             for extra in item.get("sheet_adds", []):
-                factor += _value(reg, GEN_SOURCE, extra, use)
+                factor += register_value(reg, GEN_SOURCE, extra, use, PER_BRAKE_POWER)
             num += weight * factor * power
             den += weight * power
         note = f" ({', '.join(stand_ins)})" if stand_ins else ""
@@ -191,7 +224,7 @@ def evidence_comparison() -> list[dict]:
         # The standard is in g/kWh in the register; times kW/bhp gives g/bhp-h.
         rows.append({"pollutant": pollutant,
                      "quantity": f"{evidence['standard_name']}, {item.get('standard_label', pollutant)}",
-                     "g_per_bhp_h": _value(reg, GEN_SOURCE, item["standard"], "cycle") * units.BHP_TO_KW,
+                     "g_per_bhp_h": register_value(reg, GEN_SOURCE, item["standard"], "cycle", STANDARD) * units.BHP_TO_KW,
                      "kind": "limit on the cycle average"})
 
         # AP-42 factors are in lb/bhp-h; the variant (controlled, uncontrolled) is read from the parameter name.
@@ -199,7 +232,7 @@ def evidence_comparison() -> list[dict]:
             variant = key.split("ap42")[-1].strip("_")
             rows.append({"pollutant": pollutant,
                          "quantity": evidence["ap42_name"] + (f", {variant}" if variant else ""),
-                         "g_per_bhp_h": _value(reg, GEN_SOURCE, key, "all") * units.LB_TO_G,
+                         "g_per_bhp_h": register_value(reg, GEN_SOURCE, key, "all", AP42_PER_BRAKE_POWER) * units.LB_TO_G,
                          "kind": "population average, all makers and duty cycles"})
     for row in rows:
         row["g_per_bhp_h"] = round(row["g_per_bhp_h"], 4)

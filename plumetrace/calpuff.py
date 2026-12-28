@@ -10,8 +10,8 @@ downwash treatments differ for a squat building.
 
 The release used is CALPUFF 5.8.4, an earlier EPA-approved release. Its
 control file is built at run time from the demonstration file that ships with
-the program, which is not part of this repository. The settings that differ
-from that file are written to ``models/calpuff/settings.csv``.
+the program, which is not part of this repository. The main settings of the
+run are written to ``models/calpuff/settings.csv``.
 
 AERMET marks hours it cannot process as missing, and CALPUFF stops on them.
 Each missing hour is therefore given the meteorology of the last valid hour
@@ -41,6 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from . import aermod, bpip, config, inventory, landcover, met, post, runs, sensitivity, units
+from .schema import ConfigError
 
 LOG = logging.getLogger(__name__)
 CODE = runs.code_version(__file__, units.__file__, config.__file__)      # the code that turns the program's output into the stored files
@@ -85,6 +86,20 @@ def work_dir(tag: str):
 
 # ------------------------------------------------------------------ meteorology
 
+def _fields(surface: str, profile: str) -> tuple[list[str], list[str], bool]:
+    """The fields of one hour in both AERMET files, and whether the profile was given the temperature of the surface file.
+
+    Field 9 of a profile record is the temperature in degC (99.9 when it is
+    missing), and field 19 of a surface record the temperature in K (999 when
+    it is missing).
+    """
+    st, pt = surface.split(), profile.split()
+    lacks = float(pt[8]) >= 90.0 and float(st[18]) < 900.0            # AERMET substituted it in the surface file only
+    if lacks:
+        pt[8] = f"{float(st[18]) - units.K_AT_0C:.2f}"
+    return st, pt, lacks
+
+
 def prepare_met(work, hours: slice) -> dict:
     """Write SURFACE.DAT and PROFILE.DAT for CALPUFF from the AERMET files.
 
@@ -92,8 +107,9 @@ def prepare_met(work, hours: slice) -> dict:
     own date and time. In a few hours AERMET substitutes the temperature in
     the surface file and leaves it missing in the profile file. CALPUFF reads
     the profile, so the substituted value is written there as well. ``hours``
-    indexes the hours of the AERMET files (0-based). Returns the missing and
-    calm flags of the hours written and the count of temperatures filled.
+    is a run of consecutive hours of the AERMET files (0-based). Returns the
+    missing and calm flags of the hours written and the count of temperatures
+    filled.
     """
     unit = aermod.load_unit("unit")
     source = aermod.met_used("unit", met.TAG)
@@ -109,25 +125,23 @@ def prepare_met(work, hours: slice) -> dict:
     # The donor of a missing hour is the last valid hour before it.
     donor = None
     substituted = 0
-    for k in range(hours.start - 1, -1, -1):          # a valid hour before the period, in case it starts with a missing one
+    first, _, _ = hours.indices(len(all_sfc))         # a slice without a start begins at the first hour
+    before = range(first - 1, -1, -1) if missing[:1].any() else ()      # looked at only when the period starts with a missing hour
+    for k in before:
         if not unit["flags"][1][k]:
-            donor = (all_sfc[k].split(), all_pfl[k].split())
+            donor = _fields(all_sfc[k], all_pfl[k])[:2]
             break
 
-    # Field 9 of a profile record is the temperature in degC (999 missing), and field 19 of a surface
-    # record is the temperature in K (999 missing). Fields before them are the date, hour and height.
     out_sfc, out_pfl = [header], []
     for i, (s, p) in enumerate(zip(sfc, pfl)):
-        st, pt = s.split(), p.split()
-        if not missing[i] and float(pt[8]) >= 90.0 and float(st[18]) < 900.0:
-            pt[8] = f"{float(st[18]) - units.K_AT_0C:.2f}"          # temperature AERMET substituted in the surface file only
-            substituted += 1
         if not missing[i]:
+            st, pt, lacks = _fields(s, p)
             donor = (st, pt)
+            substituted += lacks
         elif donor is None:
-            raise ValueError("no valid hour at or before the start of the period")
+            raise runs.RunError("no valid hour at or before the start of the period")
         else:
-            st, pt = st[:5] + donor[0][5:], pt[:4] + donor[1][4:]     # own date and hour, the donor's data
+            st, pt = s.split()[:5] + donor[0][5:], p.split()[:4] + donor[1][4:]     # own date and hour, the donor's data
         out_sfc.append(" ".join(st))
         out_pfl.append(" ".join(pt))
     (work / "SURFACE.DAT").write_text("\n".join(out_sfc) + "\n", encoding="ascii", newline="\r\n")
@@ -136,6 +150,38 @@ def prepare_met(work, hours: slice) -> dict:
 
 
 # ----------------------------------------------------------------- control file
+
+# What each setting of an option does, for its note in the settings table. The meanings are those the control file gives.
+NOTES = {
+    "MGAUSS": {0: "uniform vertical distribution in the near field", 1: "Gaussian vertical distribution in the near field"},
+    "MCTADJ": {0: "no terrain adjustment", 1: "ISC-type terrain adjustment (flat here)", 2: "terrain adjustment of CALPUFF's own (flat here)",
+               3: "partial plume path adjustment (flat here)"},
+    "MCTSG": {0: "no sub-grid terrain", 1: "sub-grid terrain"},
+    "MSLUG": {0: "puffs, not slugs", 1: "slugs in the near field"},
+    "MTRANS": {0: "final plume rise only", 1: "transitional plume rise"},
+    "MTIP": {0: "no stack-tip downwash", 1: "stack-tip downwash"},
+    "MSHEAR": {0: "no wind shear above stack top", 1: "wind shear above stack top"},
+    "MSPLIT": {0: "no puff splitting at short range", 1: "puff splitting"},
+    "MDISP": {1: "dispersion from measured turbulence, by stability class where none was measured", 2: "dispersion from micrometeorological variables",
+              3: "dispersion by stability class, Pasquill-Gifford curves of the ISC model and McElroy-Pooler curves in urban areas",
+              4: "dispersion by stability class, Pasquill-Gifford curves of the MESOPUFF II model and McElroy-Pooler curves in urban areas",
+              5: "dispersion of the CTDM model in stable and neutral hours with measured turbulence, by stability class in the others"},
+    "MCTURB": {1: "CALPUFF's own turbulence profiles", 2: "AERMOD's turbulence profiles"},
+    "MPARTL": {0: "no partial plume penetration", 1: "partial plume penetration"},
+    "MPDF": {0: "no probability density function in convective hours", 1: "probability density function in convective hours"},
+}
+MICROMETEOROLOGY = 2                   # setting of MDISP, the only one here that uses the turbulence profiles of MCTURB
+PACIFIC_OFFSET_H = -8                  # h from UTC in Pacific Standard Time
+XMINZI_DEFAULT_M = 50.0                # m, lowest mixing height that the program takes by default
+
+
+def _note(name: str, setting: int) -> str:
+    """The note on an option as it is set. An option in ``NOTES`` has to have a note for its setting."""
+    try:
+        return NOTES[name][setting]
+    except KeyError:
+        raise ConfigError(f"control.{name} = {setting} in config/calpuff.toml has no note in calpuff.py on what it does") from None
+
 
 def _set(text: str, name: str, value) -> str:
     """Replace the value of one scalar assignment of the control file."""
@@ -192,7 +238,7 @@ def _values(values: list[float]) -> str:
 def control_file(template: str, sources: list[dict], rates: dict, downwash: dict, receptor_rows: list[dict],
                  start: tuple[int, int, int], n_hours: int, mbdw: int,
                  cells: int = GRID_CELLS, cell_km: float = GRID_KM) -> tuple[str, list[dict]]:
-    """The CALPUFF control file for this case, and the list of settings that were changed.
+    """The CALPUFF control file for this case, and the list of its settings.
 
     ``start`` is the first day (year, month, day), ``n_hours`` the length of
     the run, ``mbdw`` the downwash switch (``MBDW``), ``rates`` the NOx rate of
@@ -206,22 +252,30 @@ def control_file(template: str, sources: list[dict], rates: dict, downwash: dict
     centre = site["receptors"]["centre_m"]
     half = cells * cell_km / 2.0                     # km, half the width of the grid
     utm_zone = int((site["site"]["longitude"] + 180.0) // 6.0) + 1
+    offset = site["site"]["utc_offset_h"]
+    zone = "Pacific Standard Time" if offset == PACIFIC_OFFSET_H else "local standard time"
+    whole = c["IBCOMP"] == c["JBCOMP"] == 1          # the computational grid starts at the first cell both ways
+
+    def option(*names: str) -> list[tuple[str, int, str]]:
+        """Options as configured, each with the note on that setting."""
+        return [(name, c[name], _note(name, c[name])) for name in names]
+
+    computed = c["MDISP"] == MICROMETEOROLOGY        # CALPUFF then computes the turbulence that the profile file lacks
+    profiles = option("MCTURB") if computed else [("MCTURB", c["MCTURB"], "not used with this choice of MDISP")]
+
     settings = [
         # run control
         ("METRUN", c["METRUN"], "run the period given below"), ("IBYR", start[0], "first year"), ("IBMO", start[1], "first month"),
         ("IBDY", start[2], "first day"), ("IBHR", c["IBHR"], "first hour, the hour ending 01:00"),
-        ("XBTZ", f"{-site['site']['utc_offset_h']:.1f}", "Pacific Standard Time, the time base of the AERMET files"),   # hours behind UTC, positive west
+        ("XBTZ", f"{-offset:.1f}", f"{zone}, the time base of the AERMET files"),   # hours behind UTC, positive west
         ("IRLG", n_hours, "hours in the run"), ("NSPEC", c["NSPEC"], "one species, NOx as a passive tracer"), ("NSE", c["NSE"], "one species emitted"),
         ("METFM", c["METFM"], "AERMET surface and profile files, single station"),
         ("MPRFFM", c["MPRFFM"], "profile file in AERMET format"),
         # technical options, BC guideline Table 7.1
-        ("MGAUSS", c["MGAUSS"], "Gaussian vertical distribution in the near field"), ("MCTADJ", c["MCTADJ"], "partial plume path adjustment (flat here)"),
-        ("MCTSG", c["MCTSG"], "no sub-grid terrain"), ("MSLUG", c["MSLUG"], "puffs, not slugs"), ("MTRANS", c["MTRANS"], "transitional plume rise"),
-        ("MTIP", c["MTIP"], "stack-tip downwash"), ("MBDW", mbdw, "building downwash: 1 ISC-type, 2 PRIME"),
-        ("MSHEAR", c["MSHEAR"], "no wind shear above stack top"), ("MSPLIT", c["MSPLIT"], "no puff splitting at short range"),
+        *option("MGAUSS", "MCTADJ", "MCTSG", "MSLUG", "MTRANS", "MTIP"), ("MBDW", mbdw, "building downwash: 1 ISC-type, 2 PRIME"),
+        *option("MSHEAR", "MSPLIT"),
         ("MCHEM", c["MCHEM"], "no chemical transformation"), ("MWET", c["MWET"], "no wet removal"), ("MDRY", c["MDRY"], "no dry deposition"),
-        ("MDISP", c["MDISP"], "dispersion from micrometeorological variables"), ("MCTURB", c["MCTURB"], "CALPUFF's own turbulence profiles"),
-        ("MPARTL", c["MPARTL"], "partial plume penetration"), ("MPDF", c["MPDF"], "probability density function in convective hours"),
+        *option("MDISP"), *profiles, *option("MPARTL", "MPDF"),
         ("MSGTIBL", c["MSGTIBL"], "no sub-grid shoreline module"), ("MREG", c["MREG"], "no long-range regulatory check"),
         # grid: carries the puffs and scales the sampling step. The meteorology is one station
         ("PMAP", c["PMAP"], "local coordinates in km, carried as a UTM frame"), ("IUTMZN", utm_zone, "zone of the site"),
@@ -229,7 +283,8 @@ def control_file(template: str, sources: list[dict], rates: dict, downwash: dict
         ("DGRIDKM", cell_km, "cell size in km, also the unit of the puff sampling step"),
         ("XORIGKM", f"{centre[0] / units.M_PER_KM - half:.3f}", "south-west corner, km east"),
         ("YORIGKM", f"{centre[1] / units.M_PER_KM - half:.3f}", "south-west corner, km north"),
-        ("IBCOMP", c["IBCOMP"], "computational grid, whole domain"), ("JBCOMP", c["JBCOMP"], ""), ("IECOMP", cells, ""), ("JECOMP", cells, ""),
+        ("IBCOMP", c["IBCOMP"], "computational grid, whole domain" if whole else "computational grid, first cell east-west"),
+        ("JBCOMP", c["JBCOMP"], "" if whole else "computational grid, first cell north-south"), ("IECOMP", cells, ""), ("JECOMP", cells, ""),
         ("LSAMP", c["LSAMP"], "discrete receptors only"), ("IBSAMP", c["IBSAMP"], ""), ("JBSAMP", c["JBSAMP"], ""), ("IESAMP", cells, ""), ("JESAMP", cells, ""),
         # output
         ("ICON", c["ICON"], "hourly concentrations saved"), ("IDRY", c["IDRY"], ""), ("IWET", c["IWET"], ""), ("IVIS", c["IVIS"], ""),
@@ -242,8 +297,9 @@ def control_file(template: str, sources: list[dict], rates: dict, downwash: dict
         ("ELEVIN", f"{m['surface_elevation_m']:.1f}", "station elevation"),
         ("XLATIN", f"{m['surface_latitude']:.3f}", "station latitude"), ("XLONIN", f"{-m['surface_longitude']:.3f}", "station longitude, degrees west (CALPUFF counts west as positive)"),
         ("ANEMHT", f"{m['anemometer_height_m']:.1f}", "anemometer height"),
-        ("ISIGMAV", c["ISIGMAV"], "lateral turbulence in the profile file is sigma-theta, as AERMET writes it (missing here, so computed)"),
-        ("XMINZI", c["XMINZI"], "lowest mixing height, the program default"),
+        ("ISIGMAV", c["ISIGMAV"], "lateral turbulence in the profile file is sigma-theta, as AERMET writes it (missing here"
+                                      + (", so computed)" if computed else ")")),
+        ("XMINZI", c["XMINZI"], "lowest mixing height" + (", the program default" if c["XMINZI"] == XMINZI_DEFAULT_M else "")),
         # sources and receptors
         ("NPT1", len(sources), "point sources"), ("NREC", len(receptor_rows), "discrete receptors"),
     ]
@@ -540,9 +596,17 @@ def mass_balance(work) -> dict:
 # -------------------------------------------------------------------- comparison
 
 def _pairs(reference: np.ndarray, series: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The receptor-hours where either model exceeds the pairing threshold, and the ratio of ``series`` to ``reference`` there."""
+    """The receptor-hours where either model exceeds the pairing threshold, and the ratio of ``series`` to ``reference`` there.
+
+    A threshold that no value exceeds leaves nothing to compare, and a
+    reference of zero throughout gives no ratio. Both are errors.
+    """
     threshold = SETTINGS["comparison"]["pair_threshold_ug_m3"]
     above = (reference > threshold) | (series > threshold)
+    if not above.any():
+        raise ConfigError(f"neither model exceeds comparison.pair_threshold_ug_m3 = {threshold:g} in config/calpuff.toml, so no pair is left")
+    if not reference.any():
+        raise runs.RunError("the reference is zero at every receptor and hour compared, and no ratio to it can be formed")
     return above, series[above] / np.maximum(reference[above], 1e-6)     # the floor only guards against a zero reference
 
 
@@ -558,10 +622,15 @@ def _row(period: str, model: str, downwash: str, series: np.ndarray, reference: 
 
     ``three_year_form`` forms the statistic as the three-year mean of the
     annual 98th percentile daily maximum. Otherwise it is the daily maximum of
-    rank ``comparison.period_rank`` over the hours used. Hours outside ``use``
-    count as zero. Ratios are left empty for the reference itself.
+    rank ``comparison.period_rank`` over the hours used, which have to lie on
+    at least that many days. Hours outside ``use`` count as zero. Ratios are
+    left empty for the reference itself.
     """
     rank = SETTINGS["comparison"]["period_rank"]
+    days = int(use.reshape(-1, 24).any(axis=1).sum())
+    if not three_year_form and days < rank:
+        raise runs.RunError(f"the {period} lie on {days} days, and comparison.period_rank in config/calpuff.toml asks for rank {rank} "
+                            "of the daily maxima. List more months in runs.prime_months or lower the rank")
     kept = np.where(use[:, None], np.nan_to_num(series), 0.0).astype(np.float32)
     ref = np.where(use[:, None], reference, 0.0).astype(np.float32)
 
@@ -577,12 +646,26 @@ def _row(period: str, model: str, downwash: str, series: np.ndarray, reference: 
         row |= {"ratio_highest": "", "ratio_statistic": "", "ratio_mean": "", PAIRS_FIELD: "", "correlation_of_pairs": ""}
     else:
         above, ratio = _pairs(a, c)
-        row |= {"ratio_highest": round(row["highest_1h"] / float(ref.max()), 2), "ratio_statistic": round(row["statistic"] / form(ref), 2),
+        base = form(ref)
+        if not base:
+            raise runs.RunError(f"the statistic of the reference model is zero for {period}, and no ratio to it can be formed")
+        row |= {"ratio_highest": round(row["highest_1h"] / float(ref.max()), 2), "ratio_statistic": round(row["statistic"] / base, 2),
                 "ratio_mean": round(row["mean"] / float(a.mean(dtype=np.float64)), 2),
                 PAIRS_FIELD: round(_within_factor_pct(ratio), 1),
                 "correlation_of_pairs": round(float(np.corrcoef(a[above], c[above])[0, 1]), 3)}
     row["highest_in_calm_hours"] = round(float(np.nanmax(series[calm])), 1) if calm is not None and calm.any() else ""
     return row
+
+
+def _carry_row(downwash: str, hours: str, series: np.ndarray, reference: np.ndarray, use: np.ndarray) -> dict:
+    """One row of the carry-over table: CALPUFF against AERMOD in the hours ``use``, which ``hours`` describes."""
+    if not reference[use].any():
+        raise runs.RunError(f"no hour with a value above zero is left for {downwash} downwash, {hours}. List more months in runs.prime_months "
+                            "or lower comparison.carryover_hours in config/calpuff.toml")
+    a, c = reference[use], np.nan_to_num(series[use])
+    return {"downwash": downwash, "hours": hours, "hours_compared": int(use.sum()),
+            "ratio_highest": round(float(c.max() / a.max()), 3), "ratio_mean": round(float(c.mean(dtype=np.float64) / a.mean(dtype=np.float64)), 3),
+            PAIRS_FIELD: round(_within_factor_pct(_pairs(a, c)[1]), 1)}
 
 
 def build() -> list[dict]:
@@ -655,13 +738,8 @@ def build() -> list[dict]:
     without = f"without the {_word(carry_h)} hours after each missing hour and the first {_word(carry_h)} hours of each run"
     carry = []
     for option, series, use in [("isc", isc, valid), ("prime", prime, both)]:
-        label = LABEL[option]
         for name, hours_used in [("all compared hours", use), (without, use & ~after & ~starts[option])]:
-            a, c = model[hours_used], np.nan_to_num(series[hours_used])
-            carry.append({"downwash": label, "hours": name, "hours_compared": int(hours_used.sum()),
-                          "ratio_highest": round(float(c.max() / a.max()), 3), "ratio_mean": round(float(c.mean(dtype=np.float64) / a.mean(dtype=np.float64)), 3),
-                          PAIRS_FIELD: round(_within_factor_pct(_pairs(a, c)[1]), 1)})
-    config.write_csv(config.RESULTS / "calpuff_carryover.csv", carry)
+            carry.append(_carry_row(LABEL[option], name, series, model, hours_used))
 
     # Numerical sensitivity: one month of the first year again with finer cells, which shortens the puff sampling step.
     num = SETTINGS["numerics"]
@@ -673,6 +751,9 @@ def build() -> list[dict]:
     use = valid[period]
     a, c = isc[period][use], fine[use]
     ratio = _pairs(a, c)[1]
+
+    # The first tables are written here, after the last model run and the checks on what is left to compare.
+    config.write_csv(config.RESULTS / "calpuff_carryover.csv", carry)
     config.write_csv(config.RESULTS / "calpuff_numerics.csv", [
         {"quantity": f"hours compared ({first}-{num['month']:02d}, {LABEL['isc']} downwash)", "value": int(use.sum())},
         {"quantity": "highest 1-hour value, fine cells over base cells", "value": round(float(c.max() / a.max()), 3)},

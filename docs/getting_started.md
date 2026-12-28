@@ -100,7 +100,7 @@ The reason, the differences and the replaced tables are kept in `reference/histo
 
 ## Tests
 
-The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics, the reference values, the records of the model runs, the check steps and the command line. They need no model program or download and take a minute or two.
+The unit tests in `tests/` cover the unit conversions, the NO2 methods, the statistics, the reference values, the configuration schema, the records of the model runs, the check steps and the command line. One of them compares the values written in the code with the list in `tests/hardcoded_allowlist.toml`, and fails when a new one is added. It leaves out `checks.py`, and it passes the numbers -1, 0, 1 and 2 unless they are named settings, defaults or named arguments. They need no model program or download and take a minute or two.
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-dev.txt -e ".[gis,plot]"
@@ -150,11 +150,11 @@ Run one step at a time. Two programs cannot write the same run at once, but noth
 
 After `calpuff` or `workbook` is run on its own, run `figures`, `tables` and `check-report` again, so that the pages take up the new tables.
 
-Four modules are not steps. `config` holds the paths and reads the configuration files, `units` holds the constants and conversions, `runs` starts the model programs and keeps their completion records, and `__main__` is the command line.
+Five modules are not steps. `config` holds the paths and reads the configuration files, `schema` checks them, `units` holds the constants and conversions, `runs` starts the model programs and keeps their completion records, and `__main__` is the command line.
 
 ## Configuration
 
-Values that describe the case or a method choice are not written in the code. Fixed parts of the programs' input formats, plotting style and the worked cases of the checks stay in the code. The case is `config/site.toml`. The other files in `config/` hold the choices and settings of one topic each, with a comment on every key and the guideline section or table it comes from.
+Values that describe the case or a method choice belong here. Some are written in the code, and `tests/hardcoded_allowlist.toml` lists each of them with the file and the table of its subject. Fixed parts of the programs' input formats, the layout of single figures and the answers of the worked cases stay in the code. The case is `config/site.toml`. The other files in `config/` hold the choices and settings of one topic each, with a comment on every key and the guideline section or table it comes from.
 
 | File | Holds |
 |---|---|
@@ -171,11 +171,21 @@ Values that describe the case or a method choice are not written in the code. Fi
 | `runs.toml` | Time limits of the model programs except AERSCREEN, whose limit is in `screening.toml`, and how a finished or failed run is recognized |
 | `sensitivity.toml` | Each sensitivity case and its parameters |
 | `calpuff.toml` | The CALPUFF grid, runs, comparison rules and control-file options |
-| `checks.toml` | Tolerances and plausibility ranges of the checks |
-| `report.toml` | Which pages carry generated tables |
+| `checks.toml` | Tolerances and plausibility ranges of the checks, and the inputs of the worked cases |
+| `report.toml` | Which pages carry generated tables, and which tables each page has to hold |
 | `figures.toml` | Extents, levels and bins of each figure |
 
-Each file is read once per run, and a missing file or key stops the run rather than falling back to a value in the code.
+The check described below reads every file once. The steps of one command then share what they read, so each takes a file from the disk at most once more. A missing file or a missing required key stops the run.
+
+`plumetrace/schema.py` states the type, unit and allowed range of every key. Each command checks all files of `config/` against it before the first step runs. It also compares keys that depend on each other, such as a screened unit and the list of generators. A wrong configuration ends the command with exit status 2 and one line for each problem, with the file, the key and the reason. A problem that only a step can find, such as a missing row of the evidence register, ends that step with exit status 1.
+
+```text
+error: the configuration has to be corrected before a step can run
+
+site.toml: generator.stack_height_m must be above 0 m, not -8.0.
+```
+
+The limits catch a slip such as a wrong unit or sign. They do not say that a value is right for the case. A new key needs a line in the schema, because an unknown key is refused as well. `schema_version` at the top of `site.toml` names the layout of all files in `config/`, and any other version is refused. The worked cases of the checks have a small plant of their own in `config/checks.toml`, so they hold for any case. `checks.py` calculates the answers that follow from the rates, the scheduled hours and the unit conversion inputs. The ARM2 answers, the 24-hour average with calm hours, the percentile ranks, the answers of the ozone-limiting method and the scheduled days of the year are fixed there. A change of the curves and their bounds, the daily statistics, the equilibrium ratio, or the scheduled weekday and months needs new ones.
 
 ## Reading order
 

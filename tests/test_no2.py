@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from plumetrace import post
+from plumetrace import config, post
+from plumetrace.schema import ConfigError
 
 
 def test_arm2_coastal_curve_matches_table_a2():
@@ -27,6 +28,47 @@ def test_arm2_urban_curve_is_held_at_its_floor():
     assert post.arm2_floor_from("urban") == pytest.approx(571.0, abs=1.0)
     assert np.polynomial.polynomial.polyval(1200.0, post.ARM2_COEFFICIENTS["urban"]) > 1.0
     assert post.arm2_ratio(np.array([1200.0]), "urban")[0] == post.ARM2_MIN
+
+
+def test_search_that_ends_before_the_floor_is_an_error(monkeypatch):
+    # Up to 500 ug/m3 the urban curve stays above 0.2, and an endless range would let the ratio follow it to 1.1.
+    monkeypatch.setattr(post, "FLOOR_SEARCH_UG_M3", [0.0, 500.0, 1.0])
+    with pytest.raises(ConfigError, match=r"floor_search_ug_m3 .* ends before the curve 'urban' falls to 0\.2"):
+        post.arm2_ratio(np.array([1200.0]), "urban")
+
+
+def three_engines(monkeypatch, clock):
+    """A day of three engines and a boiler at one receptor, where the second engine gives the highest NO2 and the third
+    the highest NOx. The coastal curve gives 76.0, 83.1 and 75.4 ug/m3 of NO2."""
+    load = post.GOVERNING_LOAD["NOx"]
+    chi = {
+        config.site()["boiler"]["id"]: np.zeros((24, 1), dtype=np.float32),
+        post.aermod.source_id(1, load): np.full((24, 1), 100.0, dtype=np.float32),
+        post.aermod.source_id(2, load): np.full((24, 1), 200.0, dtype=np.float32),
+        post.aermod.source_id(3, load): np.full((24, 1), 350.0, dtype=np.float32),
+    }
+    monkeypatch.setattr(post, "rates", lambda: {"gen": {load: {"NOx": 1.0}}, "boiler": {"NOx": 1.0}})
+    monkeypatch.setitem(config.site()["generator"], "unit", [{"id": "one"}, {"id": "two"}, {"id": "three"}])
+    hours = clock(24)
+    hours.window = lambda window: np.ones(24, dtype=bool)
+    return {"chi": chi}, hours
+
+
+def test_test_bound_converts_each_engine_and_keeps_the_highest(monkeypatch, clock):
+    unit, hours = three_engines(monkeypatch, clock)
+    no2 = post.test_bound_no2(unit, hours, "coastal")
+    assert no2.dtype == np.float32
+    assert no2[:, 0] == pytest.approx([83.089536] * 24, rel=1e-6)
+
+
+def test_test_bound_needs_a_generator(monkeypatch, clock):
+    unit, hours = three_engines(monkeypatch, clock)
+    monkeypatch.setitem(config.site()["generator"], "unit", [])
+    with pytest.raises(ConfigError, match="lists no generator"):
+        post.test_bound_no2(unit, hours, "coastal")
+    with pytest.raises(ConfigError, match="lists no generator"):
+        post.scenario_series("T-bound", "NOx", unit, hours)
+    assert post.scenario_series("BOILER", "NOx", unit, hours).shape == (24, 1)
 
 
 def test_olm_at_high_and_low_nox():
