@@ -80,29 +80,16 @@ def _header(ws, r: int, cells: list[str]) -> None:
         c.alignment = Alignment(wrap_text=True, vertical="top")
 
 
-def build_file() -> dict:
-    """Write the workbook with formulas and return the values each checked cell must hold.
+S_PER_H = _lit(units.SECONDS_PER_HOUR)       # s/h as the formulas write it
+Expected = dict[tuple[str, str], float]      # the value that each checked cell must hold, by sheet and cell
 
-    The keys of the returned dictionary are (sheet, cell); the values are the
-    inventory module's own numbers for those cells, in the cell's unit.
-    """
-    site = config.site()
-    reg = inventory.register()
-    gen, boil = site["generator"], site["boiler"]
-    loads = gen["loads_percent"]
-    src_gen = inventory.GEN_SOURCE
-    gen_pollutants = inventory.GEN_POLLUTANTS
-    boiler_pollutants = inventory.BOILER_POLLUTANTS
-    s_per_h = _lit(units.SECONDS_PER_HOUR)
-    expected: dict[tuple[str, str], float] = {}
-    wb = Workbook()
-    wb.remove(wb.active)
 
-    # Read me: what the file is and how to read it.
+def _read_me_sheet(wb, engines: int) -> None:
+    """What the file is and how to read it."""
     ws = _sheet(wb, "Read me", [110])
     lines = [
         TITLE,
-        f"Hypothetical site: {_count(len(gen['unit']))} standby diesel generator sets and one natural gas boiler.",
+        f"Hypothetical site: {_count(engines)} standby diesel generator sets and one natural gas boiler.",
         "Blue cells are inputs, copied from the evidence register (sheet Evidence) or the case definition (sheet Constants).",
         "Black cells are formulas. Each derived number can be traced to its inputs in the sheet.",
         "Sheets: Constants, Generator (by load), Boiler, Annual, Evidence, Documents.",
@@ -113,7 +100,9 @@ def build_file() -> dict:
     for i, text in enumerate(lines, start=1):
         ws.cell(i, 1, text).font = BOLD if i == 1 else PLAIN
 
-    # Constants: conversions from units.py and case values from site.toml, each named for the formulas.
+
+def _constants_sheet(wb, gen: dict, boil: dict) -> dict[str, str]:
+    """Conversions from units.py and case values from site.toml. Returns the cell of each constant by its name, for the formulas."""
     ws = _sheet(wb, "Constants", [44, 16, 16, 70])
     _header(ws, 1, ["Constant", "Value", "Unit", "Note"])
     constants = [
@@ -143,119 +132,154 @@ def build_file() -> dict:
         ws.cell(i, 3, unit).font = PLAIN
         ws.cell(i, 4, note).font = PLAIN
         ref[name] = f"Constants!$B${i}"
+    return ref
 
-    # Generator, one column per load. Rows 3 to 6 are data-sheet inputs; the
-    # factor, rate and kg/h blocks follow, each as long as the pollutant list.
-    ws = _sheet(wb, "Generator", [46] + [13] * len(loads) + [12, 60])
-    _header(ws, 1, ["One generator set, by load"] + [f"{l}%" for l in loads] + ["Unit", "Source or formula"])
-    cols = [get_column_letter(2 + i) for i in range(len(loads))]
-    n = len(gen_pollutants)
-    r_factor = 7                                        # first factor row
-    r_kw = r_factor + n + 1                             # kW, L/h, kg/h and fuel consumption rows
-    r_rate = r_kw + 5                                   # g/s rows; SO2 follows the factor-based rates
-    r_so2 = r_rate + n
-    r_kgh = r_so2 + 2                                   # kg/h of every g/s row
-    r_exhaust = r_kgh + n + 2                           # flow, temperature, velocity
+
+class _GeneratorRows:
+    """Rows of the Generator sheet, which follow from the number of pollutants.
+
+    Rows 3 to 6 are data-sheet inputs. The factor block follows with one row
+    per pollutant, then the g/s and kg/h blocks, which hold one row more for
+    the SO2 of the sulphur balance.
+    """
+
+    def __init__(self, pollutants: list[str]):
+        n = len(pollutants)
+        self.factors = range(7, 7 + n)
+        self.kw = self.factors.stop + 1                                 # kW, L/h, kg/h and fuel consumption
+        self.rates = range(self.kw + 5, self.kw + 5 + n)                # g/s, SO2 follows the factor-based rates
+        self.so2 = self.rates.stop
+        self.kg_per_h = range(self.so2 + 2, self.so2 + 3 + n)           # kg/h of every g/s row
+        self.exhaust = self.kg_per_h.stop + 1                           # flow, temperature, velocity
+        self.rate_of = {**dict(zip(pollutants, self.rates)), "SO2": self.so2}
+
+
+def _generator_inputs(ws, reg: dict, loads: list[int], rows: _GeneratorRows) -> None:
+    """The data-sheet values of one engine, one column per load."""
 
     def val(parameter, unit):
-        """Data-sheet values of one register parameter in the unit the register has to give, one per load."""
-        return [inventory.register_value(reg, src_gen, parameter, l, unit) for l in loads]
+        """Values of one register parameter in the unit the register has to give, one per load."""
+        return [inventory.register_value(reg, inventory.GEN_SOURCE, parameter, l, unit) for l in loads]
 
     _row(ws, 3, "Brake power", val("brake_power", "bhp"), "bhp", "data sheet", True, "0")
     _row(ws, 4, "Fuel rate", val("fuel_rate", "gal/h"), "US gal/h", "data sheet", True, "0.0")
     _row(ws, 5, "Exhaust flow, actual", val("exhaust_flow", "acfm"), "acfm", "data sheet", True, "0")
     _row(ws, 6, "Exhaust temperature", val("exhaust_temperature", "degF"), "degF", "data sheet", True, "0")
-    for r, p in zip(range(r_factor, r_factor + n), gen_pollutants):
+    for r, p in zip(rows.factors, inventory.GEN_POLLUTANTS):
         _row(ws, r, f"{p} factor", val(p, inventory.PER_BRAKE_POWER), "g/bhp-h", "data sheet, nominal", True, "0.00")
-    _row(ws, r_kw, "Brake power", [f"={c}3*{ref['BHP_TO_KW']}" for c in cols], "kW", "bhp x kW/bhp", fmt="0.0")
-    _row(ws, r_kw + 1, "Fuel rate", [f"={c}4*{ref['GAL_TO_L']}" for c in cols], "L/h", "gal/h x L/gal", fmt="0.0")
-    _row(ws, r_kw + 2, "Fuel rate", [f"={c}{r_kw + 1}*{ref['FUEL_DENSITY']}" for c in cols], "kg/h", "L/h x density", fmt="0.0")
-    _row(ws, r_kw + 3, "Specific fuel consumption", [f"={c}{r_kw + 2}*{_lit(units.G_PER_KG)}/{c}{r_kw}" for c in cols], "g/kWh",
+
+
+def _generator_formulas(ws, ref: dict[str, str], cols: list[str], rows: _GeneratorRows) -> None:
+    """Power and fuel in SI units, the rates in g/s and kg/h, and the exhaust, worked out from the inputs."""
+    kw = rows.kw
+    _row(ws, kw, "Brake power", [f"={c}3*{ref['BHP_TO_KW']}" for c in cols], "kW", "bhp x kW/bhp", fmt="0.0")
+    _row(ws, kw + 1, "Fuel rate", [f"={c}4*{ref['GAL_TO_L']}" for c in cols], "L/h", "gal/h x L/gal", fmt="0.0")
+    _row(ws, kw + 2, "Fuel rate", [f"={c}{kw + 1}*{ref['FUEL_DENSITY']}" for c in cols], "kg/h", "L/h x density", fmt="0.0")
+    _row(ws, kw + 3, "Specific fuel consumption", [f"={c}{kw + 2}*{_lit(units.G_PER_KG)}/{c}{kw}" for c in cols], "g/kWh",
          f"cross-check: about {_BSFC_TYPICAL[0]:g} to {_BSFC_TYPICAL[1]:g} near full load", fmt="0.0")
-    for r, (p, src) in zip(range(r_rate, r_so2), zip(gen_pollutants, range(r_factor, r_factor + n))):
-        _row(ws, r, f"{p} rate", [f"={c}{src}*{c}3/{s_per_h}" for c in cols], "g/s", f"factor x brake power / {s_per_h}")
+    for r, (p, src) in zip(rows.rates, zip(inventory.GEN_POLLUTANTS, rows.factors)):
+        _row(ws, r, f"{p} rate", [f"={c}{src}*{c}3/{S_PER_H}" for c in cols], "g/s", f"factor x brake power / {S_PER_H}")
     # Sulphur balance: kg/h x mg/kg x kg/mg x SO2/S x g/kg / s/h.
-    _row(ws, r_so2, "SO2 rate",
-         [f"={c}{r_kw + 2}*{ref['FUEL_SULPHUR']}*{_lit(units.KG_PER_MG)}*{ref['M_SO2']}/{ref['M_S']}*{_lit(units.G_PER_KG)}/{s_per_h}"
+    _row(ws, rows.so2, "SO2 rate",
+         [f"={c}{kw + 2}*{ref['FUEL_SULPHUR']}*{_lit(units.KG_PER_MG)}*{ref['M_SO2']}/{ref['M_S']}*{_lit(units.G_PER_KG)}/{S_PER_H}"
           for c in cols],
          "g/s", f"fuel x sulphur content x {units.M_SO2}/{units.M_S}", fmt="0.000000")
     to_kg_h = _lit(units.KG_PER_H_PER_G_PER_S)
-    for r, src in zip(range(r_kgh, r_kgh + n + 1), range(r_rate, r_so2 + 1)):
+    for r, src in zip(rows.kg_per_h, [*rows.rates, rows.so2]):
         _row(ws, r, ws.cell(src, 1).value, [f"={c}{src}*{to_kg_h}" for c in cols], "kg/h", f"g/s x {to_kg_h}")
-    _row(ws, r_exhaust, "Exhaust flow, actual", [f"={c}5*{ref['CFM_TO_M3S']}" for c in cols], "m3/s", f"acfm x {units.FT_TO_M}^3 / 60")
-    _row(ws, r_exhaust + 1, "Exhaust temperature", [f"=({c}6-32)*5/9+{_lit(units.K_AT_0C)}" for c in cols], "K", "", fmt="0.00")
-    _row(ws, r_exhaust + 2, "Exit velocity", [f"={c}{r_exhaust}/(PI()*{ref['GEN_STACK_D']}^2/4)" for c in cols], "m/s",
+    _row(ws, rows.exhaust, "Exhaust flow, actual", [f"={c}5*{ref['CFM_TO_M3S']}" for c in cols], "m3/s", f"acfm x {units.FT_TO_M}^3 / 60")
+    _row(ws, rows.exhaust + 1, "Exhaust temperature", [f"=({c}6-32)*5/9+{_lit(units.K_AT_0C)}" for c in cols], "K", "", fmt="0.00")
+    _row(ws, rows.exhaust + 2, "Exit velocity", [f"={c}{rows.exhaust}/(PI()*{ref['GEN_STACK_D']}^2/4)" for c in cols], "m/s",
          "flow / stack area", fmt="0.000")
-    gen_rate_rows = dict(zip(gen_pollutants + ["SO2"], range(r_rate, r_so2 + 1)))
-    for i, load in enumerate(loads):
+
+
+def _generator_sheet(wb, reg: dict, ref: dict[str, str], loads: list[int]) -> tuple[dict[str, str], Expected]:
+    """One engine, one column per load. Returns the cell of each rate at the annual load, and the checked cells."""
+    ws = _sheet(wb, "Generator", [46] + [13] * len(loads) + [12, 60])
+    _header(ws, 1, ["One generator set, by load"] + [f"{l}%" for l in loads] + ["Unit", "Source or formula"])
+    cols = [get_column_letter(2 + i) for i in range(len(loads))]
+    rows = _GeneratorRows(inventory.GEN_POLLUTANTS)
+    _generator_inputs(ws, reg, loads, rows)
+    _generator_formulas(ws, ref, cols, rows)
+    expected: Expected = {}
+    for col, load in zip(cols, loads):
         case = inventory.generator_case(load)
-        for p, r in gen_rate_rows.items():
-            expected[("Generator", f"{cols[i]}{r}")] = case["rates_g_per_s"][p]
-        expected[("Generator", f"{cols[i]}{r_exhaust}")] = case["flow_m3_per_s"]
-        expected[("Generator", f"{cols[i]}{r_exhaust + 1}")] = case["temperature_k"]
-        expected[("Generator", f"{cols[i]}{r_exhaust + 2}")] = case["velocity_m_per_s"]
+        values = {r: case["rates_g_per_s"][p] for p, r in rows.rate_of.items()}
+        values |= {rows.exhaust: case["flow_m3_per_s"], rows.exhaust + 1: case["temperature_k"], rows.exhaust + 2: case["velocity_m_per_s"]}
+        expected |= {("Generator", f"{col}{r}"): value for r, value in values.items()}
+    full = cols[loads.index(inventory.ANNUAL_LOAD)]
+    return {p: f"Generator!{full}{r}" for p, r in rows.rate_of.items()}, expected
 
-    def boiler_val(parameter, unit):
-        """One register value of the boiler in the unit the register has to give."""
-        return [inventory.register_value(reg, boil["id"], parameter, inventory.SINGLE_POINT, unit)]
 
-    # Boiler: heat input and fuel, AP-42 factors and rates, then the Method 19 flue gas volume.
+def _boiler_sheet(wb, reg: dict, ref: dict[str, str], source: str) -> tuple[dict[str, str], Expected]:
+    """Heat input and fuel, AP-42 factors and rates, then the Method 19 flue gas volume.
+
+    Returns the cell of each rate, and the checked cells.
+    """
+
+    def val(parameter, unit):
+        """One register value in the unit the register has to give."""
+        return [inventory.register_value(reg, source, parameter, inventory.SINGLE_POINT, unit)]
+
     ws = _sheet(wb, "Boiler", [50, 16, 16, 70])
     _header(ws, 1, ["Natural gas boiler, full firing", "Value", "Unit", "Source or formula"])
-    b = inventory.boiler_case()
-    nb = len(boiler_pollutants)
-    rb_factor = 6
-    rb_rate = rb_factor + nb + 1
-    rb_flue = rb_rate + nb + 1                          # Fd row; Fw and the flue gas rows follow
+    pollutants = inventory.BOILER_POLLUTANTS
+    factors = range(6, 6 + len(pollutants))
+    rates = range(factors.stop + 1, factors.stop + 1 + len(pollutants))
+    flue = rates.stop + 1                               # Fd row; Fw and the flue gas rows follow
     o2_air = _lit(units.O2_AIR_PERCENT_DRY)
     _row(ws, 3, "Heat input", [f"={ref['BOILER_MW']}*{ref['MW_TO_MMBTU_H']}"], "MMBtu/h", f"MW x {units.MW_TO_MMBTU_PER_H:.4f}", fmt="0.000")
     _row(ws, 4, "Fuel use", [f"=B3*{_lit(units.BTU_PER_MMBTU)}/{ref['GAS_HHV']}"], "scf/h", "heat input / heating value", fmt="0")
-    for r, p in zip(range(rb_factor, rb_factor + nb), boiler_pollutants):
-        _row(ws, r, f"{p} factor", boiler_val(p, inventory.AP42_PER_GAS), "lb/1e6 scf", "AP-42 section 1.4", True, "0.0")
-    for r, src, p in zip(range(rb_rate, rb_rate + nb), range(rb_factor, rb_factor + nb), boiler_pollutants):
-        _row(ws, r, f"{p} rate", [f"=B{src}*B4/{_lit(units.SCF_PER_MMSCF)}*{ref['LB_TO_G']}/{s_per_h}"], "g/s",
-             f"factor x fuel x g/lb / {s_per_h}", fmt="0.000000")
-        expected[("Boiler", f"B{r}")] = b["rates_g_per_s"][p]
-    _row(ws, rb_flue, "Dry F factor", boiler_val("Fd", "dscf/MMBtu"), "dscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
-    _row(ws, rb_flue + 1, "Wet F factor", boiler_val("Fw", "wscf/MMBtu"), "wscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
-    _row(ws, rb_flue + 2, "Dry flue gas at the stated oxygen", [f"=B{rb_flue}*{o2_air}/({o2_air}-{ref['BOILER_O2']})"], "dscf/MMBtu",
+    for r, p in zip(factors, pollutants):
+        _row(ws, r, f"{p} factor", val(p, inventory.AP42_PER_GAS), "lb/1e6 scf", "AP-42 section 1.4", True, "0.0")
+    for r, src, p in zip(rates, factors, pollutants):
+        _row(ws, r, f"{p} rate", [f"=B{src}*B4/{_lit(units.SCF_PER_MMSCF)}*{ref['LB_TO_G']}/{S_PER_H}"], "g/s",
+             f"factor x fuel x g/lb / {S_PER_H}", fmt="0.000000")
+    _row(ws, flue, "Dry F factor", val("Fd", "dscf/MMBtu"), "dscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
+    _row(ws, flue + 1, "Wet F factor", val("Fw", "wscf/MMBtu"), "wscf/MMBtu", "EPA Method 19, 0% oxygen", True, "0")
+    _row(ws, flue + 2, "Dry flue gas at the stated oxygen", [f"=B{flue}*{o2_air}/({o2_air}-{ref['BOILER_O2']})"], "dscf/MMBtu",
          f"Fd x {o2_air} / ({o2_air} - O2)", fmt="0.0")
-    _row(ws, rb_flue + 3, "Wet flue gas at the stated oxygen", [f"=B{rb_flue + 1}+(B{rb_flue + 2}-B{rb_flue})"], "wscf/MMBtu",
+    _row(ws, flue + 3, "Wet flue gas at the stated oxygen", [f"=B{flue + 1}+(B{flue + 2}-B{flue})"], "wscf/MMBtu",
          "Fw plus the dry excess air", fmt="0.0")
-    _row(ws, rb_flue + 4, "Flue gas flow at 20 degC", [f"=B{rb_flue + 3}*B3*{ref['SCF_TO_M3']}/{s_per_h}"], "m3/s", "wet, standard temperature")
-    _row(ws, rb_flue + 5, "Flue gas flow at stack temperature", [f"=B{rb_flue + 4}*{ref['BOILER_T']}/{ref['T_STD_K']}"], "m3/s", "actual wet volume")
-    _row(ws, rb_flue + 6, "Exit velocity", [f"=B{rb_flue + 5}/(PI()*{ref['BOILER_STACK_D']}^2/4)"], "m/s", "flow / stack area", fmt="0.000")
-    expected[("Boiler", f"B{rb_flue + 5}")] = b["flow_m3_per_s"]
-    expected[("Boiler", f"B{rb_flue + 6}")] = b["velocity_m_per_s"]
+    _row(ws, flue + 4, "Flue gas flow at 20 degC", [f"=B{flue + 3}*B3*{ref['SCF_TO_M3']}/{S_PER_H}"], "m3/s", "wet, standard temperature")
+    _row(ws, flue + 5, "Flue gas flow at stack temperature", [f"=B{flue + 4}*{ref['BOILER_T']}/{ref['T_STD_K']}"], "m3/s", "actual wet volume")
+    _row(ws, flue + 6, "Exit velocity", [f"=B{flue + 5}/(PI()*{ref['BOILER_STACK_D']}^2/4)"], "m/s", "flow / stack area", fmt="0.000")
+    case = inventory.boiler_case()
+    values = {r: case["rates_g_per_s"][p] for r, p in zip(rates, pollutants)}
+    values |= {flue + 5: case["flow_m3_per_s"], flue + 6: case["velocity_m_per_s"]}
+    return {p: f"Boiler!B{r}" for r, p in zip(rates, pollutants)}, {("Boiler", f"B{r}"): value for r, value in values.items()}
 
-    # Annual totals: rate x s/h x hours x units / g per tonne. Hours are inputs, shown in blue.
+
+def _tonnes(annual: list[dict], source: str, pollutant: str, activity: str | None = None) -> float:
+    """One total of the annual emissions in t/y. The generators have one for each activity."""
+    return next(a["t_per_year"] for a in annual
+                if a["source"].startswith(source) and a["pollutant"] == pollutant and activity in (None, a["activity"]))
+
+
+def _annual_sheet(wb, engine_rates: dict[str, str], boiler_rates: dict[str, str], n_engines: str, boiler_hours: float) -> Expected:
+    """Annual totals: rate x s/h x hours x units / g per tonne. Hours are inputs, shown in blue.
+
+    ``engine_rates`` and ``boiler_rates`` name the cell of each rate, and
+    ``n_engines`` the cell of the number of engines.
+    """
     ws = _sheet(wb, "Annual", [34, 44, 12, 14, 14, 12, 14])
     _header(ws, 1, ["Source", "Activity", "Pollutant", "Rate (g/s)", "Hours per unit", "Units", "t per year"])
-    r = 2
-    full = cols[loads.index(inventory.ANNUAL_LOAD)]     # the Generator column of the annual load
     annual = inventory.annual_emissions()
-    sc = site["scenarios"]
+    lines: list[tuple] = [("generators", activity, p, f"={cell}", hours, f"={n_engines}")
+                          for p, cell in engine_rates.items() for activity, hours in inventory.generator_activities()]
+    totals = [_tonnes(annual, "generators", p, activity) for _, activity, p, *_ in lines]
+    lines += [("boiler", "full firing, bound", p, f"={cell}", boiler_hours, 1) for p, cell in boiler_rates.items()]
+    totals += [_tonnes(annual, "boiler", p) for p in boiler_rates]
     to_t = _lit(units.G_PER_TONNE)
-    for p, src in gen_rate_rows.items():
-        for activity, hours in inventory.generator_activities():
-            row = ["generators", activity, p, f"=Generator!{full}{src}", hours, f"={ref['N_GENERATORS']}",
-                   f"=D{r}*{s_per_h}*E{r}*F{r}/{to_t}"]
-            for i, v in enumerate(row, start=1):
-                ws.cell(r, i, v).font = INPUT if i == 5 else PLAIN
-            ws.cell(r, 7).number_format = "0.00000"
-            expected[("Annual", f"G{r}")] = next(a["t_per_year"] for a in annual if a["source"].startswith("generators")
-                                                 and a["activity"] == activity and a["pollutant"] == p)
-            r += 1
-    for p, src in zip(boiler_pollutants, range(rb_rate, rb_rate + nb)):
-        row = ["boiler", "full firing, bound", p, f"=Boiler!B{src}", float(sc["boiler_hours_per_year"]), 1,
-               f"=D{r}*{s_per_h}*E{r}*F{r}/{to_t}"]
-        for i, v in enumerate(row, start=1):
+    for r, line in enumerate(lines, start=2):
+        for i, v in enumerate([*line, f"=D{r}*{S_PER_H}*E{r}*F{r}/{to_t}"], start=1):
             ws.cell(r, i, v).font = INPUT if i == 5 else PLAIN
         ws.cell(r, 7).number_format = "0.00000"
-        expected[("Annual", f"G{r}")] = next(a["t_per_year"] for a in annual if a["source"] == "boiler" and a["pollutant"] == p)
-        r += 1
+    return {("Annual", f"G{r}"): total for r, total in enumerate(totals, start=2)}
 
-    # Evidence and documents, copied as recorded.
+
+def _record_sheets(wb) -> None:
+    """Evidence and documents, copied as recorded."""
     for name, file, widths in [("Evidence", "evidence_register.csv", [10, 26, 8, 10, 22, 30, 52, 14, 28, 60]),
                                ("Documents", "documents.csv", [14, 70, 34, 26, 70, 14, 70])]:
         ws = _sheet(wb, name, widths)
@@ -265,15 +289,37 @@ def build_file() -> dict:
             for j, value in enumerate(row.values(), start=1):
                 ws.cell(i, j, value).font = PLAIN
 
-    # File properties: the author and the title only; every other field the library fills is cleared.
+
+def _set_properties(wb) -> None:
+    """The author and the title only. Every other field the library fills is cleared."""
     wb.properties.creator = AUTHOR
     wb.properties.lastModifiedBy = AUTHOR
     wb.properties.title = TITLE
     for field in ("subject", "description", "keywords", "category", "contentStatus", "version", "identifier", "language"):
         setattr(wb.properties, field, None)
+
+
+def build_file() -> dict:
+    """Write the workbook with formulas and return the values each checked cell must hold.
+
+    The keys of the returned dictionary are (sheet, cell); the values are the
+    inventory module's own numbers for those cells, in the cell's unit.
+    """
+    site = config.site()
+    gen, boil = site["generator"], site["boiler"]
+    reg = inventory.register()
+    wb = Workbook()
+    wb.remove(wb.active)
+    _read_me_sheet(wb, len(gen["unit"]))
+    ref = _constants_sheet(wb, gen, boil)
+    engine_rates, engine_cells = _generator_sheet(wb, reg, ref, gen["loads_percent"])
+    boiler_rates, boiler_cells = _boiler_sheet(wb, reg, ref, boil["id"])
+    annual_cells = _annual_sheet(wb, engine_rates, boiler_rates, ref["N_GENERATORS"], float(site["scenarios"]["boiler_hours_per_year"]))
+    _record_sheets(wb)
+    _set_properties(wb)
     PATH.parent.mkdir(parents=True, exist_ok=True)
     wb.save(PATH)
-    return expected
+    return engine_cells | boiler_cells | annual_cells
 
 
 # PowerShell run by final_save: Excel opens the file, recalculates every

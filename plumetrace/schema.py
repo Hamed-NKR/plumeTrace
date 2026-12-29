@@ -176,6 +176,9 @@ class Text:
         if any("{" in (form or "") for _, form in parts):
             yield key, f"has a field inside the format of another one in {_shown(value)}"
             return
+        if any(isinstance(fields[name], str) and "." in (form or "") for name, form in parts):
+            yield key, f"has a format that cuts its text short in {_shown(value)}"
+            return
         if any(re.search(r"\d{3}", form or "") for _, form in parts):
             yield key, f"has a format wider than 99 characters in {_shown(value)}"
             return
@@ -592,6 +595,14 @@ BASELINE = Table(
                 "statistics": Row(Text(choices=("NO2", "PM25")), needs=("NO2", "PM25"), distinct=True),
             }
         ),
+        "archive": Table(
+            {
+                "utc_offset_h": Number("h", choices=(-8,), whole=True),
+                "accepted_status": Row(WORDS, distinct=True),
+                "lowest_value": Number("ppb or ug/m3", low=-10, high=0),
+                "highest_value": Number("ppb or ug/m3", above=0),
+            }
+        ),
         "capture": Table({"min_quarter_pct": PERCENT}),
         "year": Table({"rule": Text(choices=("latest",))}),
         "ozone": Table(
@@ -758,8 +769,70 @@ DOWNLOADS = Table(
     }
 )
 
+# With small letters only, two colours that look the same are written the same.
+COLOUR = Text(pattern=r"#[0-9a-f]{6}", form="a # and six hexadecimal digits in small letters")
+POINTS = Number("pt", above=0, high=100)
+# Length of dash and gap.
+DASHES = Row(Number("line widths", above=0, high=100), count=(2, 2))
+OPACITY = Number("-", low=0, high=1)
+ANGLE = Number("degrees", low=-180, high=180)
+INSET = Number("-", low=0, high=0.5)
+# A page of 20 inches at the highest resolution has 12000 dots on a side.
+RESOLUTION = Number("dots per inch", low=50, high=600)
+FIGURE_SIZE = Row(Number("in", low=1, high=20), count=(2, 2))
+# The code fills in the unit of a concentration.
+WITH_UNIT = Text(fields={"unit": "ug/m3"})
+# A text in which the code fills in nothing.
+PLAIN = Text(fields={})
+# A picture grows until it holds every label, so a label stays near the map.
+OFFSET_KM = Row(Number("km", low=-50, high=50), count=(2, 2))
+
+_STYLE = Table(
+    {
+        "saved_dpi": RESOLUTION,
+        "screen_dpi": RESOLUTION,
+        "margin_in": Number("in", low=0, high=5),
+        "fonts": Row(WORDS, distinct=True),
+        "colours": Table(
+            {
+                **dict.fromkeys(("surface", "building", "ink", "soft_ink", "muted", "grid", "axis"), COLOUR),
+                **dict.fromkeys(("blue", "orange", "aqua", "critical"), COLOUR),
+                "sequence": Row(COLOUR, count=(7, 7), distinct=True),
+            }
+        ),
+        "type_pt": Table(dict.fromkeys(("cell", "note", "label", "value", "body", "panel", "title"), POINTS)),
+        "lines_pt": Table(dict.fromkeys(("axes", "grid", "data"), POINTS)),
+        "dashes": Table(dict.fromkeys(("outline", "dots", "band"), DASHES)),
+        "site_marks": Table(
+            {
+                **dict.fromkeys(("marker_pt", "small_marker_pt", "edge_width_pt", "property_width_pt"), POINTS),
+                "label_gap_m": Number("m", low=-100, high=100),
+            }
+        ),
+        "map_frame": Table(
+            {
+                **dict.fromkeys(("side_inset", "bar_inset", "bar_label_gap"), INSET),
+                **dict.fromkeys(("arrow_tip_inset", "arrow_label_inset"), INSET),
+                **dict.fromkeys(("bar_width_pt", "arrow_width_pt"), POINTS),
+            }
+        ),
+        "maps": Table(
+            {
+                # Below 1 the contours would end inside the frame.
+                "receptor_margin": Number("-", low=1, high=2),
+                **dict.fromkeys(("contour_width_pt", "limit_width_pt", "pointer_width_pt"), POINTS),
+                **dict.fromkeys(("highest_marker_pt", "highest_marker_width_pt", "highest_label_gap_pt"), POINTS),
+                "box_opacity": OPACITY,
+                "box_margin_pt": Number("pt", low=0, high=100),
+                "colour_bar_length": Number("-", above=0, high=1),
+                "colour_bar_gap": INSET,
+            }
+        ),
+    }
+)
 _CONCENTRATION_MAP: dict[str, Kind] = {
     "file": FILE_STEM,
+    "figure_size_in": FIGURE_SIZE,
     "levels_ug_m3": LEVELS,
     "scale_bar_m": DISTANCE,
     "mask_property": Flag(),
@@ -767,10 +840,12 @@ _CONCENTRATION_MAP: dict[str, Kind] = {
 }
 FIGURES = Table(
     {
-        "common": Table({"disclaimer": WORDS}),
+        "common": Table({"disclaimer": PLAIN}),
+        "style": _STYLE,
         "site_plan": Table(
             {
                 "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
                 "window_half_m": Row(DISTANCE, count=(2, 2)),
                 "xlim_m": _span("m"),
                 "ylim_m": _span("m"),
@@ -781,63 +856,109 @@ FIGURES = Table(
         "wind_rose": Table(
             {
                 "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
                 "sectors": Number("sectors", low=4, high=36, whole=True),
-                # Five colours. A wind outside the first and last edge would drop out of the rose.
+                # A wind outside the first and last edge would drop out of the rose.
                 "speed_bins_m_s": Row(
                     Number("m/s", low=0),
-                    count=(3, 6),
+                    count=(3, None),
                     first=Number("m/s", choices=(0,)),
                     last=Number("m/s", low=50),
                     rising=True,
                 ),
+                "class_colours": Row(COLOUR, count=(2, None), distinct=True),
+                "bar_width_share": Number("-", above=0, high=1),
                 "radial_ticks_pct": Row(PERCENT, rising=True),
             }
         ),
         "completeness": Table(
             {
                 "file": FILE_STEM,
-                # Four colours. The last edge lies slightly over 100 so that a full month falls in the top class.
+                "figure_size_in": FIGURE_SIZE,
+                # The last edge lies slightly over 100 so that a full month falls in the top class.
                 "class_bounds_pct": Row(
-                    Number("%", low=0, below=101), count=(5, 5), last=Number("%", above=100), rising=True
+                    Number("%", low=0, below=101), count=(3, None), last=Number("%", above=100), rising=True
                 ),
+                "class_colours": Row(COLOUR, count=(2, None), distinct=True),
+                "tick_months": MONTHS,
             }
         ),
         "map_near": Table({**_CONCENTRATION_MAP, "half_width_m": DISTANCE}),
         "map_domain": Table(_CONCENTRATION_MAP),
-        "screening_by_load": Table({"file": FILE_STEM}),
-        "evidence_comparison": Table({"file": FILE_STEM, "xlim_g_per_bhp_h": _span("g/bhp-h", low=0)}),
+        "screening_by_load": Table(
+            {
+                "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
+                "bar_width": Number("-", above=0, high=1),
+                "whole_numbers_from": Number("-", low=0),
+                # Below 1 the axis would cut the highest bar.
+                "headroom": Number("-", low=1, high=10),
+                "titles": Table({"emission_rate": PLAIN, "per_unit_rate": WITH_UNIT, "result": WITH_UNIT}),
+            }
+        ),
+        "evidence_comparison": Table(
+            {
+                "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
+                "pollutant": WORDS,
+                "population_label": PLAIN,
+                "adds_remark": PLAIN,
+                "x_label": Text(fields={"pollutant": "NOx"}),
+                "xlim_g_per_bhp_h": _span("g/bhp-h", low=0),
+            }
+        ),
         "no2_budget": Table(
             {
                 "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
                 "xlim_ug_m3": _span("ug/m3", above=0),
                 "xticks_ug_m3": Row(CONCENTRATION, rising=True),
+                # The labels of the lines stand three quarters of a row above the first one.
+                "room_above_rows": Number("rows", low=1, high=20),
+                "room_below_rows": Number("rows", low=0, high=20),
+                # Below a half the title would say "most" of a smaller part.
+                "most_share": Number("-", low=0.5, high=1),
             }
         ),
         "arm2_curves": Table(
             {
                 "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
+                "x_label": WITH_UNIT,
+                "ratio_title": PLAIN,
+                "no2_title": WITH_UNIT,
                 "nox_range_ug_m3": Axis(CONCENTRATION_FROM_0),
                 "ratio_ylim": Number("-", above=0),
                 "no2_ylim_ug_m3": CONCENTRATION,
+                "line_label_at_ug_m3": Row(CONCENTRATION_FROM_0, count=(2, 2)),
+                "line_label_angle_deg": ANGLE,
             }
         ),
         "location_map": Table(
             {
                 "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
                 "centre_deg": Row(LONGITUDE, count=(2, 2), first=LATITUDE),
                 "window_lat_deg": _span("degrees north", low=-90, high=90),
                 "window_lon_deg": _span("degrees east", low=-180, high=180),
                 "xlim_km": _span("km"),
                 "ylim_km": _span("km"),
                 "scale_bar_km": Number("km", above=0),
+                "airport_label_offset_km": OFFSET_KM,
+                "site_label_offset_km": OFFSET_KM,
+                "baseline_label_offset_km": OFFSET_KM,
+                "label_box_opacity": OPACITY,
                 "min_legend_share": RATIO,
             }
         ),
         "calpuff_quantiles": Table(
             {
                 "file": FILE_STEM,
+                "figure_size_in": FIGURE_SIZE,
+                "title": Text(fields={"factor": "two"}),
                 "axis_ug_m3": _span("ug/m3", above=0),
                 "ticks_ug_m3": Row(CONCENTRATION, rising=True),
+                "line_label_angle_deg": ANGLE,
             }
         ),
     }
@@ -1142,6 +1263,7 @@ REFERENCES = (
     ("aermod", "loads.emergency_percent.*", "aermod", "loads.refined_percent"),
     ("baseline", "parameters.statistics", "baseline", "parameters.fetched"),
     ("checks", "direct_runs.unit", "site", "generator.unit.id"),
+    ("figures", "evidence_comparison.pollutant", "inventory", "comparison.pollutant"),
     ("inventory", "annual.load_percent", "site", "generator.loads_percent"),
     ("inventory", "comparison.pollutant", "inventory", "register.generator_pollutants"),
     ("inventory", "comparison.sheet_adds", "inventory", "register.generator_pollutants"),
@@ -1452,6 +1574,24 @@ def _figure_comparisons(figures: dict) -> Problems:
             first = names.setdefault(settings["file"].lower(), figure)
             if first != figure:
                 yield f"{figure}.file", f"must differ from {first}.file, not {_shown(settings['file'])}"
+    frame = figures["style"]["map_frame"]
+    if frame["arrow_tip_inset"] >= frame["arrow_label_inset"]:
+        reason = f"must be below arrow_label_inset, {frame['arrow_label_inset']}, or the north arrow points down"
+        yield "style.map_frame.arrow_tip_inset", f"{reason}, not {frame['arrow_tip_inset']}"
+    marks = figures["style"]["site_marks"]
+    smallest = min(marks["marker_pt"], marks["small_marker_pt"])
+    if marks["edge_width_pt"] >= smallest:
+        reason = f"must be below the smallest stack marker, {smallest} pt, or it covers the colour of the marker"
+        yield "style.site_marks.edge_width_pt", f"{reason}, not {marks['edge_width_pt']}"
+    for figure, edges in (("wind_rose", "speed_bins_m_s"), ("completeness", "class_bounds_pct")):
+        classes, found = len(figures[figure][edges]) - 1, len(figures[figure]["class_colours"])
+        if found != classes:
+            yield f"{figure}.class_colours", f"must have {classes} items, one for each class of {edges}, not {found}"
+    curves = figures["arm2_curves"]
+    (nox, no2), (start, stop, _) = curves["line_label_at_ug_m3"], curves["nox_range_ug_m3"]
+    if not (start <= nox <= stop and no2 <= curves["no2_ylim_ug_m3"]):
+        reason = f"must lie on the axes, {start} to {stop} and 0 to {curves['no2_ylim_ug_m3']} ug/m3"
+        yield "arm2_curves.line_label_at_ug_m3", f"{reason}, not at {_shown([nox, no2])}"
 
 
 LOAD_WORDS = {100: "full", 50: "half"}

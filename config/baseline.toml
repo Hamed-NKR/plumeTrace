@@ -7,6 +7,12 @@
 fetched = ["NO2", "PM25", "O3"]      # archive files fetched for each baseline year
 statistics = ["NO2", "PM25"]         # parameters with baseline statistics; O3 serves the ozone-limiting method only
 
+[archive]
+utc_offset_h = -8                    # Pacific Standard Time all year, the clock of the DATE_PST column
+accepted_status = ["Level 2"]        # the reader stops at a value with any other validation status
+lowest_value = -1.0                  # ppb or ug/m3, room for readings around zero. A lower value stops the reader
+highest_value = 5000.0               # ppb or ug/m3, above every value in the files of 2021 to 2023. A higher value stops the reader
+
 [capture]
 min_quarter_pct = 75.0               # %, lowest data capture in any calendar quarter of a baseline year (BC guideline 8.1.4)
 

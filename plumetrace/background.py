@@ -1,8 +1,8 @@
 """Baseline concentrations from the BC air data archive.
 
-The archive's yearly files hold validated hourly data for every station in
-the province. The station and its years are chosen in ``config/site.toml``,
-with the reasons given in the modelling plan; the statistical rules are in
+The archive's yearly files hold hourly data for every station in the province.
+The station and its years are chosen in ``config/site.toml``, with the reasons
+given in the modelling plan. The statistical rules are in
 ``config/baseline.toml``. Baseline values follow the BC guideline (section
 8.1.4) and its NO2 guidance (section 3.3.2):
 
@@ -17,6 +17,14 @@ the guideline recommends. The baseline year is the most recent one, as the
 guideline says, except for 1-hour NO2, where the mean of all the years matches
 the form of the objective.
 
+The archive stamps each value with the end of its hour in Pacific Standard
+Time, all year. ``utc_hours`` gives the values by UTC interval, for joining
+them with other records. ``hourly`` gives them in the local standard time of
+the site, for schedules, days and years. The reader stops at a stamp that is
+used twice, and at a value that is in another unit than expected, has no
+accepted validation status, or lies outside the limits of
+``config/baseline.toml``.
+
 Reads ``_raw/bc_air/<parameter>_<year>.parquet``. Writes
 ``results/baseline_station.csv`` and ``results/baseline_no2_by_hour.csv``, and
 ``results/ozone_month_hour_ppb.csv`` through ``ozone_by_month_and_hour``.
@@ -24,43 +32,150 @@ Reads ``_raw/bc_air/<parameter>_<year>.parquet``. Writes
 
 from __future__ import annotations
 
+from contextlib import suppress
+from pathlib import Path
+
 import numpy as np
+import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from . import config, units
+from .config import DataError
 
 _CFG = config.load("baseline")
 STATISTICS = config.load("statistics")      # daily-value rules shared with post.py
 
+HOUR = np.timedelta64(1, "h")
 MIN_QUARTER_CAPTURE_PCT = float(_CFG["capture"]["min_quarter_pct"])   # BC guideline, section 8.1.4
+FILE_UNIT = {"NO2": "ppb", "O3": "ppb", "PM25": "ug/m3"}                # unit of the values in the archive files
 ARCHIVE = config.load("downloads")["bc_air"]["archive_url"]           # address of one parameter and year
 
 
-def hourly(parameter: str, year: int):
-    """Hourly values of one parameter and year at the baseline station, as a pandas series.
+class NoStation(DataError):
+    """A yearly archive file without a row of the baseline station."""
 
-    The archive stamps each value with the end of its hour in Pacific Standard
-    Time. The index returned is the start of the hour, so that hour 24 stays in
-    its own day. The series covers every hour of the year; missing hours are NaN.
+
+def _yearly_file(parameter: str, year: int) -> Path:
+    return config.RAW / "bc_air" / f"{parameter}_{year}.parquet"
+
+
+def _station_rows(parameter: str, year: int):
+    """The rows of the baseline station in one yearly file, with the columns the reader uses, as a pandas table."""
+    ems_id = config.site()["baseline"]["ems_id"]
+    try:
+        table = pq.read_table(_yearly_file(parameter, year),
+                              columns=["DATE_PST", "EMS_ID", "RAW_VALUE", "UNIT", "INSTRUMENT", "VALIDATION_STATUS"])
+        frame = table.filter(pc.equal(table["EMS_ID"], ems_id)).to_pandas()
+    except FileNotFoundError as error:
+        raise DataError(f"{parameter} {year}: the archive file is not there. The fetch step downloads it") from error
+    except (pa.ArrowException, OSError) as error:
+        raise DataError(f"{parameter} {year}: the archive file cannot be read, {str(error).splitlines()[0]}") from error
+    if frame.empty:
+        raise NoStation(f"{parameter} {year}: the archive file has no rows of station {ems_id}")
+    if frame["RAW_VALUE"].dtype.kind not in "iuf":
+        raise DataError(f"{parameter} {year}: the column RAW_VALUE of the archive file does not hold numbers")
+    return frame
+
+
+def _stamps(frame, year: int, name: str):
+    """The archive's own stamps, each the end of an hour of the year in its standard time.
+
+    Raises DataError for a stamp that is missing, not a plain date and time,
+    off the hour, outside the year or used twice. The first hour of a year is
+    stamped 01:00 on 1 January and the last one 00:00 on 1 January of the next
+    year. Two instruments that report side by side also use a stamp twice, so
+    the message names them.
+    """
+    import pandas as pd
+    try:
+        stamps = pd.to_datetime(frame["DATE_PST"], format="ISO8601")    # midnight stamps carry no time part
+    except ValueError as error:
+        raise DataError(f"{name}: a stamp is not a plain date and time in the ISO form") from error
+    if stamps.isna().any():
+        raise DataError(f"{name}: rows without a stamp: {int(stamps.isna().sum())}")
+    if stamps.dt.tz is not None:
+        raise DataError(f"{name}: the stamps carry a zone, and the archive writes them without one")
+    first, last = pd.Timestamp(year, 1, 1) + HOUR, pd.Timestamp(year + 1, 1, 1)
+    for wrong, what in [(stamps != stamps.dt.floor("h"), "off the hour"), ((stamps < first) | (stamps > last), "outside the year")]:
+        if wrong.any():
+            raise DataError(f"{name}: rows with a stamp {what}: {int(wrong.sum())}, the first {frame.loc[wrong, 'DATE_PST'].iloc[0]}")
+    doubled = stamps.duplicated(keep=False)
+    if doubled.any():
+        instruments = ", ".join(sorted(frame.loc[doubled, "INSTRUMENT"].fillna("no name").unique()))
+        raise DataError(f"{name}: rows with a stamp used more than once: {int(doubled.sum())}, the first {stamps[doubled].min()}, "
+                        f"from the instruments {instruments}")
+    return stamps
+
+
+def _measured(frame, parameter: str, name: str):
+    """The rows that hold a value. Rows without one are missing hours, whatever their unit and status.
+
+    Raises DataError for a value in another unit than ``FILE_UNIT``, with a
+    status that ``config/baseline.toml`` does not accept, or outside the
+    limits set there. An infinite value is outside them too.
+    """
+    policy, unit = _CFG["archive"], FILE_UNIT[parameter]
+    rows = frame[frame["RAW_VALUE"].notna()]
+    accepted, lowest, highest = policy["accepted_status"], policy["lowest_value"], policy["highest_value"]
+    for wrong, what in [(rows["UNIT"] != unit, f"not in {unit}"),
+                        (~rows["VALIDATION_STATUS"].isin(accepted), f"with a validation status other than {', '.join(accepted)}"),
+                        (~rows["RAW_VALUE"].between(lowest, highest), f"outside {lowest:g} to {highest:g} {unit}")]:
+        if wrong.any():
+            raise DataError(f"{name}: values {what}: {int(wrong.sum())}, the first at {rows.loc[wrong, 'DATE_PST'].iloc[0]}")
+    return rows
+
+
+def utc_hours(parameter: str, year: int):
+    """Hourly values of one archive year at the baseline station, by UTC interval, as a pandas series.
+
+    Each index entry is the hour from its start up to but not including its
+    end, so a time window given in UTC can be matched with
+    ``series.index.overlaps``. The year is the archive's own, in its standard
+    time. Every hour of it is there in time order, and a missing one is NaN.
     Values are in the archive's unit (ppb for NO2 and O3, ug/m3 for PM2.5).
     """
     import pandas as pd
-    ems_id = config.site()["baseline"]["ems_id"]
-    table = pq.read_table(config.RAW / "bc_air" / f"{parameter}_{year}.parquet",
-                          columns=["DATE_PST", "EMS_ID", "RAW_VALUE", "UNIT", "VALIDATION_STATUS"])
-    table = table.filter(pc.equal(table["EMS_ID"], ems_id))
-    frame = table.to_pandas()
-    stamp = pd.to_datetime(frame["DATE_PST"], format="mixed") - pd.Timedelta(hours=1)   # midnight stamps carry no time part
+    name = f"{parameter} {year}"
+    frame = _station_rows(parameter, year)
+    stamps = _stamps(frame, year, name)
+    measured = _measured(frame, parameter, name)
 
-    # One value per hour of the calendar year, in time order; a repeated stamp keeps its first value.
-    series = pd.Series(frame["RAW_VALUE"].to_numpy(), index=stamp).sort_index()
-    series = series[series.index.year == year]
-    full = pd.date_range(f"{year}-01-01 00:00", f"{year}-12-31 23:00", freq="h")
-    series = series[~series.index.duplicated()].reindex(full)
-    series.attrs["unit"] = frame["UNIT"].iloc[0] if len(frame) else ""
-    series.attrs["validation"] = sorted(frame["VALIDATION_STATUS"].dropna().unique().tolist())
+    offset = pd.Timedelta(hours=_CFG["archive"]["utc_offset_h"])
+    values = pd.Series(frame["RAW_VALUE"].to_numpy(), index=stamps)
+    ends = pd.date_range(pd.Timestamp(year, 1, 1) + HOUR, pd.Timestamp(year + 1, 1, 1), freq="h")
+    in_utc = (ends - offset).tz_localize("UTC")
+    series = pd.Series(values.reindex(ends).to_numpy(), index=pd.IntervalIndex.from_arrays(in_utc - HOUR, in_utc, closed="left"))
+    series.attrs["unit"] = FILE_UNIT[parameter]
+    series.attrs["validation"] = sorted(measured["VALIDATION_STATUS"].unique().tolist())
     return series
+
+
+def hourly(parameter: str, year: int):
+    """The values of ``utc_hours`` by the start of the hour in the local standard time of the site.
+
+    Schedules, days, months and years are counted on this clock, which has no
+    daylight time, so every day has 24 hours and hour 24 stays in its own day.
+    The series covers every hour of the year, and a missing hour is NaN. For a
+    site in another zone than the archive's, the hours at one end of the year
+    stand in the file of the neighbouring year. They are missing when that file
+    is not there or has no row of the station, as before its first year. The unit and the validation statuses are those of the file of
+    the year itself.
+    """
+    import pandas as pd
+    offset = config.site()["site"]["utc_offset_h"]
+    series = utc_hours(parameter, year)
+    parts = [series]
+    neighbour = year + int(np.sign(_CFG["archive"]["utc_offset_h"] - offset))    # a site further east starts its year first
+    if neighbour != year and _yearly_file(parameter, neighbour).exists():
+        with suppress(NoStation):               # the station began in this year, or ended in it
+            parts.append(utc_hours(parameter, neighbour))
+    values = np.concatenate([part.to_numpy() for part in parts])
+    starts = np.concatenate([part.index.left.tz_localize(None) + pd.Timedelta(hours=offset) for part in parts])
+    full = pd.date_range(f"{year}-01-01 00:00", f"{year}-12-31 23:00", freq="h")
+    local = pd.Series(values, index=pd.DatetimeIndex(starts)).reindex(full)
+    local.attrs.update(series.attrs)
+    return local
 
 
 def percentile_rank(valid_days: int) -> int:
@@ -83,7 +198,7 @@ def _p98(values: np.ndarray) -> float:
 def yearly_statistics(parameter: str, year: int) -> dict:
     """Baseline statistics of one year in ug/m3, with data capture in percent.
 
-    Raises ValueError when a quarter's data capture is below the threshold in
+    Raises DataError when a quarter's data capture is below the threshold in
     ``config/baseline.toml``.
     """
     series = hourly(parameter, year)
@@ -103,8 +218,8 @@ def yearly_statistics(parameter: str, year: int) -> dict:
     quarters = [units.PERCENT * np.mean(~np.isnan(series[series.index.quarter == q].to_numpy())) for q in (1, 2, 3, 4)]
     hour_of_day = [_p98(days[:, h]) for h in range(24)]
     if min(quarters) < MIN_QUARTER_CAPTURE_PCT:
-        raise ValueError(f"{parameter} {year}: data capture of {min(quarters):.1f}% in one quarter is below the "
-                         f"{MIN_QUARTER_CAPTURE_PCT:.0f}% the guideline recommends for a baseline year")
+        raise DataError(f"{parameter} {year}: data capture of {min(quarters):.1f}% in one quarter is below the "
+                        f"{MIN_QUARTER_CAPTURE_PCT:.0f}% the guideline recommends for a baseline year")
     return {
         "parameter": parameter, "year": year, "unit": "ug/m3",
         "validation": "; ".join(series.attrs["validation"]),
@@ -134,7 +249,8 @@ def ozone_table() -> np.ndarray:
     month, the second highest of that month and hour over three or more years
     of data, or the highest when fewer years are used. The array returned has
     twelve rows and twenty-four columns, the column being the hour's start.
-    Nothing is written.
+    A month and hour that has no value in one of the years is refused, since
+    the rank assumes them all. Nothing is written.
     """
     years = config.site()["baseline"]["years"]
     stack = []
@@ -144,11 +260,17 @@ def ozone_table() -> np.ndarray:
         frame["month"], frame["hour"] = frame.index.month, frame.index.hour
         stack.append(frame)
     import pandas as pd
-    data = pd.concat(stack).dropna()
+    data = pd.concat(stack)
     rank = _ozone_rank(len(years))
-    table = np.zeros((12, 24))                         # month 1-12 as rows 0-11, hour-starting 0-23 as columns
+    table = np.zeros((12, 24))                       # month 1-12 as rows 0-11, hour-starting 0-23 as columns
     for (month, hour), group in data.groupby(["month", "hour"]):
-        table[month - 1, hour] = np.sort(group["o3"].to_numpy())[-rank]
+        empty = group["o3"].groupby(group.index.year).count() == 0
+        if empty.any():
+            raise DataError(f"no ozone value for hour {hour:02d} of month {month} in {empty.idxmax()}")
+        values = np.sort(group["o3"].dropna().to_numpy())
+        if len(values) < rank:
+            raise DataError(f"ozone values for hour {hour:02d} of month {month}: {len(values)}, and the rank asked for is {rank}")
+        table[month - 1, hour] = values[-rank]
     return table
 
 

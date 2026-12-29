@@ -37,7 +37,7 @@ WORK = ROOT / "_work"
 
 
 class DataError(ValueError):
-    """Input data that cannot be used, such as a table without the row a check needs."""
+    """Input data that cannot be used, such as a station file with a stamp that occurs twice."""
 
 
 @lru_cache(maxsize=None)

@@ -140,7 +140,7 @@ GitHub runs the tests and these checks on Windows and Ubuntu, together with `ruf
 
 ## Change the case
 
-Edit `config/site.toml` and run the steps that depend on the change. A new stack height, for example, needs `inventory`, `bpip`, `aerscreen`, `aermod`, `results`, `sensitivity`, `figures` and `tables`, and `workbook` if the workbook is kept current. A new test window or schedule needs only `results`, `sensitivity`, `figures` and `tables` before the checks, because the hourly responses do not change.
+Edit `config/site.toml` and run the steps that depend on the change. A new stack height, for example, needs `inventory`, `bpip`, `aerscreen`, `aermod`, `results`, `sensitivity`, `figures` and `tables`. A change of the inventory also needs `workbook`, because a test compares the saved workbook with the case. A new test window or schedule needs only `results`, `sensitivity`, `figures` and `tables` before the checks, because the hourly responses do not change. When the number of scheduled months changes, run `inventory` and `workbook` as well, because the annual test hours change.
 
 A step that runs a model keeps its finished runs. It uses a run again when the inputs, the program, the code and the output files are unchanged, and repeats it otherwise, so no folder has to be deleted after a change to the case. After every change `check-runs` and then `check-report` come last, because the direct runs belong to the case too. The comparison with CALPUFF needs `calpuff` before `figures`. `run.json` in the folder of a run is its completion record, with the SHA-256 values of the inputs, the program and the output. It is written only after the output has been checked.
 
@@ -167,17 +167,17 @@ Values that describe the case or a method choice belong here. Some are written i
 | `aermod.toml` | AERMOD options, the load cases of the unit-rate run and the source identifiers |
 | `no2.toml` | The ARM2 coefficients and bounds, and the ozone-limiting method |
 | `statistics.toml` | The valid-day rule and the rank of the 98th percentile |
-| `baseline.toml` | The baseline year, data capture and the ozone table |
+| `baseline.toml` | The baseline year, the archive's clock and the values it accepts, data capture and the ozone table |
 | `runs.toml` | Time limits of the model programs except AERSCREEN, whose limit is in `screening.toml`, and how a finished or failed run is recognized |
 | `sensitivity.toml` | Each sensitivity case and its parameters |
 | `calpuff.toml` | The CALPUFF grid, runs, comparison rules and control-file options |
 | `checks.toml` | Tolerances and plausibility ranges of the checks, and the inputs of the worked cases |
 | `report.toml` | Which pages carry generated tables, and which tables each page has to hold |
-| `figures.toml` | Extents, levels and bins of each figure |
+| `figures.toml` | Colours, type sizes and line widths of the figures, and the size, extents, levels and some of the texts of each |
 
 The check described below reads every file once. The steps of one command then share what they read, so each takes a file from the disk at most once more. A missing file or a missing required key stops the run.
 
-`plumetrace/schema.py` states the type, unit and allowed range of every key. Each command checks all files of `config/` against it before the first step runs. It also compares keys that depend on each other, such as a screened unit and the list of generators. A wrong configuration ends the command with exit status 2 and one line for each problem, with the file, the key and the reason. A problem that only a step can find, such as a missing row of the evidence register, ends that step with exit status 1.
+`plumetrace/schema.py` states the type, unit and allowed range of every key. Each command checks all files of `config/` against it before the first step runs. It also compares keys that depend on each other, such as a screened unit and the list of generators. A wrong configuration ends the command with exit status 2 and one line for each problem, with the file, the key and the reason. A problem that only a step can find, such as a missing row of the evidence register or a station file with a doubled stamp, ends that step with exit status 1.
 
 ```text
 error: the configuration has to be corrected before a step can run

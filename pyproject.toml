@@ -130,15 +130,15 @@ disable_error_code = ["arg-type"]
 module = ["plumetrace.calpuff"]
 disable_error_code = ["arg-type", "index", "operator", "var-annotated"]
 
-# A dictionary holds both lists and arrays, and the hourly maxima are None until the first generator is processed.
+# The hourly maxima are None until the first generator is processed.
 [[tool.mypy.overrides]]
 module = ["plumetrace.post"]
-disable_error_code = ["assignment", "operator"]
+disable_error_code = ["operator"]
 
-# A stand-in clock in the worked cases, and one name reused for an array and a number.
+# A stand-in clock in the worked cases.
 [[tool.mypy.overrides]]
 module = ["plumetrace.checks"]
-disable_error_code = ["arg-type", "assignment"]
+disable_error_code = ["arg-type"]
 
 # TIFF tags that the Pillow base image class does not declare, and dict.get passed as the key to max.
 [[tool.mypy.overrides]]
@@ -150,7 +150,7 @@ disable_error_code = ["arg-type", "attr-defined"]
 module = ["plumetrace.plots"]
 disable_error_code = ["call-arg"]
 
-# One name reused for a list and a dictionary, and integer column widths passed where list[float] is annotated.
+# Integer column widths passed where list[float] is annotated.
 [[tool.mypy.overrides]]
 module = ["plumetrace.workbook"]
-disable_error_code = ["arg-type", "assignment", "attr-defined"]
+disable_error_code = ["arg-type", "attr-defined"]
