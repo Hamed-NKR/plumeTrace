@@ -31,28 +31,32 @@ from .schema import ConfigError, case_fields, repeated_names
 
 LOG = logging.getLogger(__name__)
 
-SETTINGS = config.load("sensitivity")
-CASES = SETTINGS["cases"]
 
-# Receptor kinds of the near set, matched by prefix: the property line, the
-# innermost grids and every discrete receptor.
-NEAR_KINDS = ("boundary",
-              *(f"grid {spacing:g} m" for _, spacing in config.site()["receptors"]["grids"][:SETTINGS["receptors"]["near_grids"]]),
-              "discrete")
-URBAN_POPULATION = CASES["urban"]["population"]
-TABLE_URBAN_Z0 = max(landcover.ROUGHNESS[CASES["roughness_table"]["land_use"]])   # m, the table value for built-up land, the same in every season
+def cases() -> dict[str, dict]:
+    """The cases of ``config/sensitivity.toml`` by name."""
+    return config.load("sensitivity")["cases"]
 
-NOX_LOAD = post.GOVERNING_LOAD["NOx"]                 # %, load of the NOx sources in every case
+
+def base_load() -> int:
+    """Load (%) of the NOx sources in every case that does not change it."""
+    return post.governing_load()["NOx"]
+
+
+def near_kinds() -> tuple[str, ...]:
+    """Receptor kinds of the near set, matched by prefix: the property line, the innermost grids and every discrete receptor."""
+    grids = config.site()["receptors"]["grids"][:config.load("sensitivity")["receptors"]["near_grids"]]
+    return ("boundary", *(f"grid {spacing:g} m" for _, spacing in grids), "discrete")
 
 
 def near_receptors() -> list[dict]:
     """Boundary, the inner grids and the discrete receptors, in the order of ``aermod.receptors``."""
-    return [r for r in aermod.receptors() if r["kind"].startswith(NEAR_KINDS)]
+    kinds = near_kinds()
+    return [r for r in aermod.receptors() if r["kind"].startswith(kinds)]
 
 
-def sources(stack_height: float | None = None, loads: tuple[int, ...] = (NOX_LOAD,)) -> list[dict]:
-    """Generator sources at the given loads (%) and the boiler, as in the base unit run."""
-    return aermod.unit_sources(stack_height, loads)
+def sources(stack_height: float | None = None, loads: tuple[int, ...] | None = None) -> list[dict]:
+    """Generator sources at the given loads (%), by default the base load, and the boiler, as in the base unit run."""
+    return aermod.unit_sources(stack_height, (base_load(),) if loads is None else loads)
 
 
 def model_run(tag: str, **kwargs) -> None:
@@ -62,10 +66,10 @@ def model_run(tag: str, **kwargs) -> None:
 
 def base_run() -> None:
     """The base run. It carries the alternate test load beside the governing one, for the cases formed from it."""
-    model_run("sens_base", sources=sources(loads=(NOX_LOAD, CASES["test_load"]["load_percent"])))
+    model_run("sens_base", sources=sources(loads=(base_load(), cases()["test_load"]["load_percent"])))
 
 
-def metrics(tag: str, met_tag: str = aermod.MET_TAG, load: int = NOX_LOAD, hours: list[int] | None = None,
+def metrics(tag: str, met_tag: str | None = None, load: int | None = None, hours: list[int] | None = None,
             category: str | None = None) -> dict:
     """The four reported numbers of one case, in ug/m3.
 
@@ -75,6 +79,8 @@ def metrics(tag: str, met_tag: str = aermod.MET_TAG, load: int = NOX_LOAD, hours
     statistic, as the main results do.
     """
     site = config.site()
+    met_tag = met.base_tag() if met_tag is None else met_tag
+    load = base_load() if load is None else load
     category = category or site["baseline"]["station_category_for_arm2"]
     hours = hours or site["scenarios"]["test_window_hours"]
     boiler_id = site["boiler"]["id"]
@@ -84,7 +90,7 @@ def metrics(tag: str, met_tag: str = aermod.MET_TAG, load: int = NOX_LOAD, hours
     chi = unit["chi"]
 
     # NOx rates in g/s: the engine on test, the whole fleet in an emergency, and the boiler in every hour.
-    (emergency_load,) = post.EMERGENCY_LOADS["NOx"]
+    (emergency_load,) = post.emergency_loads()["NOx"]
     q_gen = np.float32(inventory.generator_case(load)["rates_g_per_s"]["NOx"])
     q_full = np.float32(inventory.generator_case(emergency_load)["rates_g_per_s"]["NOx"])
     boiler = np.float32(inventory.boiler_case()["rates_g_per_s"]["NOx"]) * np.asarray(chi[boiler_id])
@@ -115,9 +121,10 @@ def case_texts(z0_site: float) -> dict[str, tuple[str, str]]:
     ``z0_site`` (m) is the roughness length of the land around the site. The
     tables find a case by its name, so a name that comes twice is an error.
     """
-    fields = case_fields(CASES, config.site(), landcover.ROUGHNESS, NOX_LOAD)
+    entries = cases()
+    fields = case_fields(entries, config.site(), landcover.tables()["roughness"], base_load())
     fields["roughness_site"]["z0"] = z0_site
-    texts = {case: (entry["name"].format(**fields[case]), entry["description"].format(**fields[case])) for case, entry in CASES.items()}
+    texts = {case: (entry["name"].format(**fields[case]), entry["description"].format(**fields[case])) for case, entry in entries.items()}
     problems = [f"sensitivity.toml: {key} {reason}." for key, reason in repeated_names({case: name for case, (name, _) in texts.items()})]
     if problems:
         raise ConfigError("\n".join(problems))
@@ -130,34 +137,35 @@ def build() -> list[dict]:
     Each row holds the four numbers in ug/m3 and their change from the base
     case in %.
     """
-    site = config.site()
-    raised = site["generator"]["stack_height_m"] + CASES["stack_raised"]["height_increment_m"]
-    gep = CASES["stack_gep"]["height_m"]
-    test_load = CASES["test_load"]["load_percent"]
-    midday = CASES["midday_window"]["window_hours"]
-    night = CASES["night_window"]["window_hours"]
+    site, settings = config.site(), cases()
+    raised = site["generator"]["stack_height_m"] + settings["stack_raised"]["height_increment_m"]
+    gep = settings["stack_gep"]["height_m"]
+    test_load = settings["test_load"]["load_percent"]
+    midday = settings["midday_window"]["window_hours"]
+    night = settings["night_window"]["window_hours"]
 
     # Roughness of the land around the site: the mean of its four seasonal values, rounded as given to AERMET.
     here = landcover.setting(site["site"]["latitude"], site["site"]["longitude"])
-    z0_site = round(float(np.mean(list(here["z0_1km"].values()))), CASES["roughness_site"]["z0_digits"])
+    z0_site = round(float(np.mean(list(here["z0_1km"].values()))), settings["roughness_site"]["z0_digits"])
     texts = case_texts(z0_site)                # before the runs, so that a repeated name stops the step early
 
     # Model runs.
-    met_tag = aermod.MET_TAG
+    met_tag = met.base_tag()
     base_run()
     for height in (raised, gep):
         model_run(f"sens_h{height:.2f}", stack_height=height, sources=sources(height))
-    model_run("sens_urban", sources=sources(), urban_population=URBAN_POPULATION)
+    model_run("sens_urban", sources=sources(), urban_population=settings["urban"]["population"])
     model_run("sens_nobuilding", sources=sources(), building=False)
     met.run(f"{met_tag}_alt", alternate_upper_air=True)
     model_run("sens_alt", met_tag=f"{met_tag}_alt", sources=sources(), upper_air_id=site["meteorology"]["upper_air_alternate_id"])
     met.run(f"{met_tag}_z0", roughness=z0_site)
     model_run("sens_z0", met_tag=f"{met_tag}_z0", sources=sources())
-    met.run(f"{met_tag}_z1", roughness=TABLE_URBAN_Z0)
+    built_up = landcover.tables()["roughness"][settings["roughness_table"]["land_use"]]     # m, by season
+    met.run(f"{met_tag}_z1", roughness=max(built_up))
     model_run("sens_z1", met_tag=f"{met_tag}_z1", sources=sources())
 
     # One row per case, in the order of the table.
-    cases = [
+    results = [
         (*texts["base"], metrics("sens_base")),
         (*texts["stack_raised"], metrics(f"sens_h{raised:.2f}")),
         (*texts["stack_gep"], metrics(f"sens_h{gep:.2f}")),
@@ -165,15 +173,15 @@ def build() -> list[dict]:
         (*texts["test_load"], metrics("sens_base", load=test_load)),
         (*texts["midday_window"], metrics("sens_base", hours=midday)),
         (*texts["night_window"], metrics("sens_base", hours=night)),
-        (*texts["arm2_alternate"], metrics("sens_base", category=CASES["arm2_alternate"]["category"])),
+        (*texts["arm2_alternate"], metrics("sens_base", category=settings["arm2_alternate"]["category"])),
         (*texts["urban"], metrics("sens_urban")),
         (*texts["second_sounding"], metrics("sens_alt", met_tag=f"{met_tag}_alt")),
         (*texts["roughness_site"], metrics("sens_z0", met_tag=f"{met_tag}_z0")),
         (*texts["roughness_table"], metrics("sens_z1", met_tag=f"{met_tag}_z1")),
     ]
-    reference = cases[0][2]
+    reference = results[0][2]
     out = []
-    for name, text, m in cases:
+    for name, text, m in results:
         row = {"case": name, "what_changes": text}
         for key, value in m.items():
             row[f"{key}_ug_m3"] = round(value, 2)

@@ -6,6 +6,7 @@ from plumetrace import config, inventory
 from plumetrace.schema import ConfigError
 
 BOILER = config.site()["boiler"]["id"]
+GENERATOR = inventory.generator_source()
 
 
 @pytest.fixture
@@ -27,19 +28,19 @@ def register(monkeypatch):
 @pytest.mark.parametrize(
     ("source", "parameter", "unit", "read"),
     [
-        (inventory.GEN_SOURCE, "brake_power", "kW", lambda: inventory.generator_case(100)),
-        (inventory.GEN_SOURCE, "fuel_rate", "L/h", lambda: inventory.generator_case(100)),
-        (inventory.GEN_SOURCE, "exhaust_flow", "scfm", lambda: inventory.generator_case(100)),
-        (inventory.GEN_SOURCE, "exhaust_temperature", "degC", lambda: inventory.generator_case(100)),
-        (inventory.GEN_SOURCE, "NOx", "g/kWh", lambda: inventory.generator_case(100)),
+        (GENERATOR, "brake_power", "kW", lambda: inventory.generator_case(100)),
+        (GENERATOR, "fuel_rate", "L/h", lambda: inventory.generator_case(100)),
+        (GENERATOR, "exhaust_flow", "scfm", lambda: inventory.generator_case(100)),
+        (GENERATOR, "exhaust_temperature", "degC", lambda: inventory.generator_case(100)),
+        (GENERATOR, "NOx", "g/kWh", lambda: inventory.generator_case(100)),
         (BOILER, "NOx", "lb/MMBtu", inventory.boiler_case),
         (BOILER, "Fd", "dscm/J", inventory.boiler_case),
         (BOILER, "Fw", "dscf/MMBtu", inventory.boiler_case),
-        (inventory.GEN_SOURCE, "brake_power", "kW", inventory.evidence_comparison),
-        (inventory.GEN_SOURCE, "PM", "g/kWh", inventory.evidence_comparison),
-        (inventory.GEN_SOURCE, "HC", "g/kWh", inventory.evidence_comparison),
-        (inventory.GEN_SOURCE, "CO_tier2", "g/bhp-h", inventory.evidence_comparison),
-        (inventory.GEN_SOURCE, "CO_ap42", "lb/MMBtu", inventory.evidence_comparison),
+        (GENERATOR, "brake_power", "kW", inventory.evidence_comparison),
+        (GENERATOR, "PM", "g/kWh", inventory.evidence_comparison),
+        (GENERATOR, "HC", "g/kWh", inventory.evidence_comparison),
+        (GENERATOR, "CO_tier2", "g/bhp-h", inventory.evidence_comparison),
+        (GENERATOR, "CO_ap42", "lb/MMBtu", inventory.evidence_comparison),
     ],
 )
 def test_register_row_in_another_unit_is_an_error(register, source, parameter, unit, read):
@@ -52,4 +53,4 @@ def test_register_row_in_another_unit_is_an_error(register, source, parameter, u
 def test_register_without_units_is_an_error():
     rows = {key: {k: v for k, v in row.items() if k != "unit"} for key, row in inventory.register().items()}
     with pytest.raises(ConfigError, match="in None, and the inventory converts it from 'bhp'"):
-        inventory.register_value(rows, inventory.GEN_SOURCE, "brake_power", 100, "bhp")
+        inventory.register_value(rows, GENERATOR, "brake_power", 100, "bhp")

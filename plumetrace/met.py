@@ -31,14 +31,11 @@ from . import config, runs, units
 
 LOG = logging.getLogger(__name__)
 CODE = runs.code_version(__file__)
-_SETTINGS = config.load("meteorology")
 
-# NOAA archive addresses (config/downloads.toml), filled in by the fetch step
-# with the station and the year.
-ISD_URL = config.load("downloads")["noaa"]["isd_url"]
-IGRA_URL = config.load("downloads")["noaa"]["igra_url"]
 
-TAG = _SETTINGS["run"]["tag"]    # file stem of the base run
+def base_tag() -> str:
+    """File stem of the base run."""
+    return config.load("meteorology")["run"]["tag"]
 
 
 def work_dir(tag: str = "base"):
@@ -178,7 +175,7 @@ def control_file(tag: str, upper_air: dict, roughness: float | None = None) -> s
         f"   OUTPUT     {tag}.sfc",
         f"   PROFILE    {tag}.pfl",
     ]
-    lines += [f"   METHOD     {method}" for method in _SETTINGS["aermet"]["methods"]]
+    lines += [f"   METHOD     {method}" for method in config.load("meteorology")["aermet"]["methods"]]
     lines.append(f"   NWS_HGT    WIND {met['anemometer_height_m']:.1f}")
     lines += site_char_lines(roughness)
     return "\n".join(lines) + "\n"
@@ -222,7 +219,7 @@ def run(tag: str | None = None, alternate_upper_air: bool = False, roughness: fl
     (m) for every sector and season. Both exist for the sensitivity runs. A
     finished run that matches is used again. Delete its folder to repeat it.
     """
-    tag = tag or TAG
+    tag = tag or base_tag()
     met = config.site()["meteorology"]
     work = work_dir(tag)
     prefix = "upper_air_alternate" if alternate_upper_air else "upper_air"
@@ -244,11 +241,12 @@ def run(tag: str | None = None, alternate_upper_air: bool = False, roughness: fl
 
 def build() -> None:
     """Run AERMET for the base case and keep its control file and report in ``met/aermet``."""
-    run(TAG)
+    tag = base_tag()
+    run(tag)
     keep = config.MET / "aermet"
     keep.mkdir(parents=True, exist_ok=True)
-    work = work_dir(TAG)
-    for name in [f"{TAG}.inp", f"{TAG}.rpt"]:
+    work = work_dir(tag)
+    for name in [f"{tag}.inp", f"{tag}.rpt"]:
         if (work / name).exists():
             config.keep_copy(work / name, keep / name)
 
@@ -304,8 +302,8 @@ def qa(tag: str | None = None) -> dict:
 
     Writes the monthly and summary tables and returns the summary as a dictionary.
     """
-    tag = tag or TAG
-    rules = _SETTINGS["completeness"]
+    tag = tag or base_tag()
+    rules = config.load("meteorology")["completeness"]
     threshold = rules["threshold_pct"]
     long_calm = rules["long_calm_run_h"]
     work = finished_dir(tag)
@@ -379,4 +377,4 @@ def qa(tag: str | None = None) -> dict:
 def build_all() -> None:
     """Process the meteorology and write its completeness tables."""
     build()
-    qa(TAG)
+    qa()

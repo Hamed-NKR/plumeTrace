@@ -32,7 +32,7 @@ reason = "Name of a step on the command line."
 
 [[entry]]
 file = "aermod.py"
-scope = "<module>"
+scope = "century"
 values = { "100" = 2 }
 kind = "calendar"
 reason = "Splits a year into century and two digits, as AERMOD writes dates."
@@ -1837,29 +1837,6 @@ reason = "NO2 method and its label in a figure."
 
 [[entry]]
 file = "plots.py"
-scope = "<module>"
-topic = "landcover.toml [land_use] colours and labels"
-reason = "Land use type with its colour and label on the map."
-[entry.values]
-"water" = 3
-"urban" = 2
-"cultivated land" = 2
-"grassland" = 3
-"#c9dcec" = 1
-"#e2e1dc" = 1
-"#ead9a6" = 1
-"#d7e4b8" = 1
-"desert shrubland" = 2
-"coniferous forest" = 2
-"deciduous forest" = 2
-"swamp" = 2
-"#c9cfa0" = 1
-"#9dbb97" = 1
-"#b5cfa8" = 1
-"#b9d6cf" = 1
-
-[[entry]]
-file = "plots.py"
 scope = "location_map"
 values = { "-0.5" = 1, "0.5" = 1 }
 kind = "index"
@@ -3257,6 +3234,7 @@ reason = "Message or file ending of the configuration files."
 "counts from 0 and must be below {}, the number of meteorology.years in site.toml, not {}" = 1
 "must reach every corner of the property line, {} m from the receptor centre in site.toml" = 1
 "must be at most {}, the number of receptors.grids in site.toml, not {}" = 1
+"must differ from style.colours.surface in figures.toml, not {}" = 1
 
 [[entry]]
 file = "schema.py"
@@ -3288,14 +3266,7 @@ reason = "Message or file ending of the configuration files."
 
 [[entry]]
 file = "sensitivity.py"
-scope = "<module>"
-values = { "urban" = 1 }
-kind = "key"
-reason = "Name of the case in sensitivity.toml."
-
-[[entry]]
-file = "sensitivity.py"
-scope = "<module>"
+scope = "base_load"
 values = { "NOx" = 1 }
 topic = "sensitivity.toml [metrics] pollutant"
 reason = "Pollutant of the compared statistics."
@@ -3317,7 +3288,7 @@ reason = "Message that names the configuration file."
 [[entry]]
 file = "sensitivity.py"
 scope = "build"
-values = { "base" = 1, "urban" = 1 }
+values = { "base" = 1, "urban" = 2 }
 kind = "key"
 reason = "Name of the case in sensitivity.toml."
 

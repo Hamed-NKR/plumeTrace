@@ -22,15 +22,6 @@ import math
 from . import config, units
 from .schema import ConfigError
 
-_CFG = config.load("inventory")
-
-GEN_SOURCE = _CFG["register"]["generator_source"]           # register key of the generator data sheet
-GEN_POLLUTANTS = list(_CFG["register"]["generator_pollutants"])
-BOILER_POLLUTANTS = list(_CFG["register"]["boiler_pollutants"])
-ANNUAL_LOAD = int(_CFG["annual"]["load_percent"])
-# TOML keys are strings; the weights are keyed by mode load in percent, in file order.
-D2_CYCLE_WEIGHTS = {int(mode): weight for mode, weight in _CFG["d2_cycle"]["weights"].items()}
-
 SINGLE_POINT = 100   # register load key of the boiler rows, which have one operating point
 
 # Units of the register that the conversions below start from, as the register writes them.
@@ -38,6 +29,31 @@ PER_BRAKE_POWER = "g/bhp-h"             # data-sheet emission factors
 AP42_PER_BRAKE_POWER = "lb/bhp-h"       # AP-42 section 3.4
 STANDARD = "g/kWh"                      # certification standard
 AP42_PER_GAS = "lb/1e6 scf"             # AP-42 section 1.4
+
+
+def generator_source() -> str:
+    """Register key of the generator data sheet."""
+    return config.load("inventory")["register"]["generator_source"]
+
+
+def generator_pollutants() -> list[str]:
+    """Pollutants with a factor on the generator data sheet, in the row order of the outputs."""
+    return list(config.load("inventory")["register"]["generator_pollutants"])
+
+
+def boiler_pollutants() -> list[str]:
+    """Pollutants with an AP-42 factor for the boiler, in the row order of the outputs."""
+    return list(config.load("inventory")["register"]["boiler_pollutants"])
+
+
+def annual_load() -> int:
+    """Generator load of the annual totals, in percent."""
+    return int(config.load("inventory")["annual"]["load_percent"])
+
+
+def d2_cycle_weights() -> dict[int, float]:
+    """The weights of the D2 test cycle by mode load in percent, in file order. The keys are strings in the file."""
+    return {int(mode): weight for mode, weight in config.load("inventory")["d2_cycle"]["weights"].items()}
 
 
 def register() -> dict[tuple[str, str, str], dict]:
@@ -93,19 +109,19 @@ def generator_case(load: int) -> dict:
     """
     site = config.site()
     gen = site["generator"]
-    reg = register()
-    bhp = register_value(reg, GEN_SOURCE, "brake_power", load, "bhp")
-    fuel_l_per_h = register_value(reg, GEN_SOURCE, "fuel_rate", load, "gal/h") * units.US_GAL_TO_L
+    reg, source = register(), generator_source()
+    bhp = register_value(reg, source, "brake_power", load, "bhp")
+    fuel_l_per_h = register_value(reg, source, "fuel_rate", load, "gal/h") * units.US_GAL_TO_L
     fuel_kg_per_h = fuel_l_per_h * gen["fuel_density_kg_per_l"]
-    rates = {p: units.g_per_bhp_h_to_g_per_s(register_value(reg, GEN_SOURCE, p, load, PER_BRAKE_POWER), bhp) for p in GEN_POLLUTANTS}
+    rates = {p: units.g_per_bhp_h_to_g_per_s(register_value(reg, source, p, load, PER_BRAKE_POWER), bhp) for p in generator_pollutants()}
 
     # Sulphur balance: kg/h of fuel x kg S per kg fuel x kg SO2 per kg S, then to g/s.
     so2_per_kg_sulphur = units.M_SO2 / units.M_S        # kg of SO2 per kg of sulphur
     rates["SO2"] = (fuel_kg_per_h * gen["fuel_sulphur_mg_per_kg"] * units.KG_PER_MG * so2_per_kg_sulphur
                     * units.G_PER_KG / units.SECONDS_PER_HOUR)
 
-    flow = register_value(reg, GEN_SOURCE, "exhaust_flow", load, "acfm") * units.CFM_TO_M3_PER_S   # acfm on the sheet
-    temperature = units.degf_to_k(register_value(reg, GEN_SOURCE, "exhaust_temperature", load, "degF"))
+    flow = register_value(reg, source, "exhaust_flow", load, "acfm") * units.CFM_TO_M3_PER_S   # acfm on the sheet
+    temperature = units.degf_to_k(register_value(reg, source, "exhaust_temperature", load, "degF"))
     return {
         "load_percent": load,
         "brake_power_bhp": bhp,
@@ -140,7 +156,7 @@ def boiler_case() -> dict:
 
     # AP-42 section 1.4 factors are lb per million scf of gas burned.
     rates = {}
-    for pollutant in BOILER_POLLUTANTS:
+    for pollutant in boiler_pollutants():
         lb_per_h = register_value(reg, b["id"], pollutant, SINGLE_POINT, AP42_PER_GAS) * fuel_scf_per_h / units.SCF_PER_MMSCF
         rates[pollutant] = units.lb_per_h_to_g_per_s(lb_per_h)
 
@@ -174,7 +190,7 @@ def _d2_stand_in(mode: int, loads: list[int]) -> int:
     """The data-sheet load whose factors serve a D2 mode, by the rule in config/inventory.toml."""
     if mode in loads:
         return mode
-    rule = _CFG["d2_cycle"]["missing_mode_from"]
+    rule = config.load("inventory")["d2_cycle"]["missing_mode_from"]
     if rule == "lowest":
         return min(loads)
     raise ValueError(f"inventory: unknown d2_cycle.missing_mode_from rule {rule!r}")
@@ -191,29 +207,30 @@ def evidence_comparison() -> list[dict]:
     slightly high stand-in for the standard's NMHC plus NOx. The weighted value
     is an approximate comparison, not a certification result.
     """
-    reg = register()
+    reg, source = register(), generator_source()
+    settings = config.load("inventory")
     rows = []
     loads = config.site()["generator"]["loads_percent"]
-    evidence = _CFG["evidence"]
-    for item in _CFG["comparison"]:
+    evidence = settings["evidence"]
+    for item in settings["comparison"]:
         pollutant = item["pollutant"]
         for load in loads:
             rows.append({"pollutant": pollutant, "quantity": f"data sheet, {load}% load",
-                         "g_per_bhp_h": register_value(reg, GEN_SOURCE, pollutant, load, PER_BRAKE_POWER),
+                         "g_per_bhp_h": register_value(reg, source, pollutant, load, PER_BRAKE_POWER),
                          "kind": "hourly rate at one load, nominal"})
 
         # D2 cycle average: sum of weight x factor x power over sum of weight x power.
         # A stand-in mode keeps the listed load's factor, with its power scaled to the mode load.
         num = den = 0.0
         stand_ins = []
-        for mode, weight in D2_CYCLE_WEIGHTS.items():
+        for mode, weight in d2_cycle_weights().items():
             use = _d2_stand_in(mode, loads)
             if use != mode:
                 stand_ins.append(f"{mode}% mode from the {use}% value")
-            power = register_value(reg, GEN_SOURCE, "brake_power", use, "bhp") * (mode / use)
-            factor = register_value(reg, GEN_SOURCE, pollutant, use, PER_BRAKE_POWER)
+            power = register_value(reg, source, "brake_power", use, "bhp") * (mode / use)
+            factor = register_value(reg, source, pollutant, use, PER_BRAKE_POWER)
             for extra in item.get("sheet_adds", []):
-                factor += register_value(reg, GEN_SOURCE, extra, use, PER_BRAKE_POWER)
+                factor += register_value(reg, source, extra, use, PER_BRAKE_POWER)
             num += weight * factor * power
             den += weight * power
         note = f" ({', '.join(stand_ins)})" if stand_ins else ""
@@ -224,7 +241,7 @@ def evidence_comparison() -> list[dict]:
         # The standard is in g/kWh in the register; times kW/bhp gives g/bhp-h.
         rows.append({"pollutant": pollutant,
                      "quantity": f"{evidence['standard_name']}, {item.get('standard_label', pollutant)}",
-                     "g_per_bhp_h": register_value(reg, GEN_SOURCE, item["standard"], "cycle", STANDARD) * units.BHP_TO_KW,
+                     "g_per_bhp_h": register_value(reg, source, item["standard"], "cycle", STANDARD) * units.BHP_TO_KW,
                      "kind": "limit on the cycle average"})
 
         # AP-42 factors are in lb/bhp-h; the variant (controlled, uncontrolled) is read from the parameter name.
@@ -232,7 +249,7 @@ def evidence_comparison() -> list[dict]:
             variant = key.split("ap42")[-1].strip("_")
             rows.append({"pollutant": pollutant,
                          "quantity": evidence["ap42_name"] + (f", {variant}" if variant else ""),
-                         "g_per_bhp_h": register_value(reg, GEN_SOURCE, key, "all", AP42_PER_BRAKE_POWER) * units.LB_TO_G,
+                         "g_per_bhp_h": register_value(reg, source, key, "all", AP42_PER_BRAKE_POWER) * units.LB_TO_G,
                          "kind": "population average, all makers and duty cycles"})
     for row in rows:
         row["g_per_bhp_h"] = round(row["g_per_bhp_h"], 4)
@@ -249,7 +266,7 @@ def generator_activities() -> list[tuple[str, float]]:
     assumption in the case definition.
     """
     sc = config.site()["scenarios"]
-    load = load_text(ANNUAL_LOAD)
+    load = load_text(annual_load())
     return [(f"maintenance tests at {load}", float(len(sc["scheduled_months"]))),
             (f"emergency operation at {load} (assumed hours)", float(sc["emergency_hours_per_year_assumed"]))]
 
@@ -259,11 +276,11 @@ def annual_emissions() -> list[dict]:
     site = config.site()
     sc = site["scenarios"]
     n_units = len(site["generator"]["unit"])
-    rows = []
+    rows: list[dict] = []
 
     # Generators: every unit at the annual load for the test and the emergency hours.
-    case = generator_case(ANNUAL_LOAD)
-    for pollutant in GEN_POLLUTANTS + ["SO2"]:
+    case = generator_case(annual_load())
+    for pollutant in generator_pollutants() + ["SO2"]:
         rate = case["rates_g_per_s"][pollutant]
         for label, hours in generator_activities():
             rows.append({"source": f"generators ({n_units} units)", "activity": label,
@@ -284,7 +301,7 @@ def rate_rows() -> tuple[list[dict], list[dict]]:
     """Emission rates and stack parameters as flat rows for the result files."""
     site = config.site()
     to_kg_h = units.KG_PER_H_PER_G_PER_S
-    gen_label = f"{GEN_SOURCE} (each unit)"
+    gen_label = f"{generator_source()} (each unit)"
     boiler_id = site["boiler"]["id"]
     rates, stacks = [], []
     for load in site["generator"]["loads_percent"]:

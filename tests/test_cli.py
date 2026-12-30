@@ -141,7 +141,7 @@ def test_exit_status_reaches_the_shell():
 
 @pytest.fixture
 def broken_config(monkeypatch, tmp_path):
-    """A copy of the configuration in which a key is missing that the modules read when they are imported."""
+    """A copy of the configuration in which a key is missing that several steps need."""
     folder = tmp_path / "config"
     shutil.copytree(config.CONFIG_DIR, folder)
     text = (folder / "site.toml").read_text(encoding="utf-8")
@@ -184,7 +184,7 @@ def test_the_configuration_is_checked_once_and_before_the_first_step(monkeypatch
 
 @pytest.mark.parametrize("step", ["aermod", "compare"])
 def test_a_wrong_configuration_ends_a_fresh_process_without_a_traceback(broken_config, step):
-    # A fresh process, because a module that is already imported does not read the configuration again.
+    # A fresh process, because a configuration file is read once in a process.
     code = f"""
 import sys
 from pathlib import Path
@@ -200,7 +200,7 @@ sys.exit(cli.main(["plumetrace", {step!r}]))
 def test_load_without_a_register_row_is_named_without_a_traceback(monkeypatch, capsys):
     monkeypatch.setattr(inventory, "build", lambda: inventory.generator_case(80))
     assert cli.main(["plumetrace", "inventory"]) == 1
-    source = inventory.GEN_SOURCE
+    source = inventory.generator_source()
     assert capsys.readouterr().err == (
         f"error: inventory: inventory/evidence_register.csv has no row for source {source!r}, parameter 'brake_power' "
         "and load 80, which the configuration asks for\n"
@@ -209,7 +209,6 @@ def test_load_without_a_register_row_is_named_without_a_traceback(monkeypatch, c
 
 def test_check_with_a_source_that_the_register_lacks_is_named_without_a_traceback(monkeypatch, capsys):
     monkeypatch.setattr(checks, "validate", checks.hand_calculations)
-    monkeypatch.setattr(inventory, "GEN_SOURCE", "GEN1")
     monkeypatch.setitem(config.load("inventory")["register"], "generator_source", "GEN1")
     assert cli.main(["plumetrace", "validate"]) == 1
     assert "has no row for source 'GEN1', parameter 'brake_power' and load 100" in capsys.readouterr().err
@@ -249,9 +248,7 @@ def test_hand_calculation_with_a_wrong_register_row_is_named(monkeypatch, change
 
 def test_repeated_case_name_stops_the_sensitivity_step_before_a_run(monkeypatch, capsys):
     """The roughness length of the site is known in the run only, so the step looks at the names itself."""
-    cases = {case: dict(entry) for case, entry in sensitivity.CASES.items()}
-    cases["no_building"]["name"] = "roughness 0.31 m"
-    monkeypatch.setattr(sensitivity, "CASES", cases)
+    monkeypatch.setitem(sensitivity.cases()["no_building"], "name", "roughness 0.31 m")
     monkeypatch.setattr(landcover, "setting", lambda latitude, longitude: {"z0_1km": {"summer": 0.31}})
     monkeypatch.setattr(sensitivity, "model_run", lambda *args, **options: pytest.fail("a model was started"))
     assert cli.main(["plumetrace", "sensitivity"]) == 1

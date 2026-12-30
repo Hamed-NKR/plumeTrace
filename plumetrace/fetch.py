@@ -18,19 +18,9 @@ import zipfile
 import zlib
 
 from . import config
-from .background import ARCHIVE
 from .runs import sha256, unused
 
 LOG = logging.getLogger(__name__)
-_CFG = config.load("downloads")
-
-SCRAM = _CFG["programs"]["scram"]
-
-# archive name: (address, SHA-256 of the archive, folder under _tools, members to extract or None for all)
-PROGRAMS = {
-    a["name"]: (f"{SCRAM}/{a['path']}", a["sha256"], a["folder"], a.get("members"))
-    for a in _CFG["programs"]["archive"]
-}
 
 
 def download(url: str, path) -> bool:
@@ -44,9 +34,10 @@ def download(url: str, path) -> bool:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
-    agent = _CFG["http"]["user_agent"].format(name=config.site()["project"]["name"])
+    http = config.load("downloads")["http"]
+    agent = http["user_agent"].format(name=config.site()["project"]["name"])
     request = urllib.request.Request(url, headers={"User-Agent": agent})
-    with urllib.request.urlopen(request, timeout=_CFG["http"]["timeout_s"]) as response, partial.open("wb") as out:
+    with urllib.request.urlopen(request, timeout=http["timeout_s"]) as response, partial.open("wb") as out:
         shutil.copyfileobj(response, out)
         announced = response.headers.get("Content-Length")
     if announced and partial.stat().st_size != int(announced):
@@ -84,16 +75,18 @@ def programs() -> None:
     Stops with an error when an archive differs from the recorded SHA-256.
     Members already unpacked and intact are left alone.
     """
-    for name, (url, expected, folder, members) in PROGRAMS.items():
+    settings = config.load("downloads")["programs"]
+    for entry in settings["archive"]:
+        name, expected, members = entry["name"], entry["sha256"], entry.get("members")     # every member when none is named
         archive = config.TOOLS / "dl" / name
-        new = download(url, archive)
+        new = download(f"{settings['scram']}/{entry['path']}", archive)
         found = sha256(archive)
         if found != expected:
             raise SystemExit(f"fetch: {name} differs from the archive these results were made with.\n"
                              f"  expected {expected}\n  found    {found}\n"
                              "A newer model version may be posted. Results can then differ from the tables here. "
                              "To accept the newer version, update the recorded value in config/downloads.toml.")
-        target = config.TOOLS / folder
+        target = config.TOOLS / entry["folder"]
         target.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive) as bundle:
             for member in bundle.namelist():
@@ -126,7 +119,8 @@ def data() -> None:
     """Surface hours, soundings and the baseline station's archive files."""
     site = config.site()
     m = site["meteorology"]
-    noaa = _CFG["noaa"]
+    addresses = config.load("downloads")
+    noaa, archive_url = addresses["noaa"], addresses["bc_air"]["archive_url"]
 
     # NOAA Integrated Surface Database: one file per station and UTC year.
     for year in _utc_years(m["years"], site["site"]["utc_offset_h"]):
@@ -142,7 +136,7 @@ def data() -> None:
     # BC air data archive: one file per parameter and year, holding every station.
     for year in site["baseline"]["years"]:
         for parameter in config.load("baseline")["parameters"]["fetched"]:
-            new = download(ARCHIVE.format(year=year, parameter=parameter),
+            new = download(archive_url.format(year=year, parameter=parameter),
                            config.RAW / "bc_air" / f"{parameter}_{year}.parquet")
             LOG.info("fetch: baseline %s %s: %s", parameter, year, _state(new))
 

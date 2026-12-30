@@ -1029,6 +1029,8 @@ def _seasonal(unit: str, high: float) -> Named:
     return Named(Row(Number(unit, above=0, high=high), count=(4, 4)), name=LAND_USE)
 
 
+LEGEND_NAME = Text(pattern=r"\w\S*( \S+)*", form="a name that starts with a letter or digit, with single blanks inside")
+
 LANDCOVER = Table(
     {
         "service": Table(
@@ -1069,6 +1071,7 @@ LANDCOVER = Table(
         "class_to_type": Named(
             LAND_USE, name=Text(pattern=r"[1-9][0-9]{0,2}", form="the number of a land cover class")
         ),
+        "land_use": Table({"colours": Named(COLOUR, name=LAND_USE), "labels": Named(LEGEND_NAME, name=LAND_USE)}),
         "tables": Table(
             {
                 "seasons": Row(Text(choices=SEASONS), count=(4, 4), distinct=True),
@@ -1550,6 +1553,16 @@ def _calpuff_comparisons(calpuff: dict) -> Problems:
 def _landcover_comparisons(landcover: dict) -> Problems:
     if landcover["method"]["airport_rule"] and "urban" not in landcover["tables"]["roughness"]:
         yield "tables.roughness.urban", "is required while method.airport_rule is true, and is missing"
+    for name, values in landcover["land_use"].items():
+        first: dict[str, str] = {}
+        for land_use in landcover["tables"]["roughness"]:
+            key = _under(f"land_use.{name}", land_use)
+            if land_use not in values:
+                yield key, "is required for a type of tables.roughness, and is missing"
+                continue
+            other = first.setdefault(values[land_use], land_use)
+            if other != land_use:
+                yield key, f"must differ from that of {other}, not {_shown(values[land_use])}"
 
 
 def _window_comparisons(landcover: dict, site: dict) -> Problems:
@@ -1717,6 +1730,13 @@ def _cross_comparisons(files: dict[str, dict]) -> Iterator[tuple[str, str, str]]
     for file, compare in alone.items():
         if file in files:
             yield from ((file, key, reason) for key, reason in compare(files[file]))
+    if "landcover" in files and "figures" in files:
+        # Cells without a land use type show the background.
+        surface = files["figures"]["style"]["colours"]["surface"]
+        for land_use, colour in files["landcover"]["land_use"]["colours"].items():
+            if colour == surface:
+                reason = f"must differ from style.colours.surface in figures.toml, not {_shown(colour)}"
+                yield "landcover", _under("land_use.colours", land_use), reason
     if "report" in files and "inventory" in files:
         # The fuel gives SO2 for every source.
         known = {"SO2"}.union(

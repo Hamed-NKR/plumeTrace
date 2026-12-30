@@ -16,7 +16,7 @@ NEW = PAGE.replace("old", "new")
 def page(tmp_path, monkeypatch):
     """A page with two tables, both of which read "new" once they are written."""
     monkeypatch.setattr(config, "ROOT", tmp_path)
-    monkeypatch.setattr(report, "PAGES", {"page.md": ["first", "second"]})
+    monkeypatch.setitem(config.load("report"), "pages", {"page.md": ["first", "second"]})
     monkeypatch.setattr(report, "BLOCKS", dict.fromkeys(("first", "second", "third"), lambda: "new"))
     path = tmp_path / "page.md"
     path.write_text(PAGE, encoding="utf-8", newline="\n")
@@ -24,7 +24,7 @@ def page(tmp_path, monkeypatch):
 
 
 def test_every_page_holds_its_tables():
-    for page, tables in report.PAGES.items():
+    for page, tables in config.load("report")["pages"].items():
         assert report._wrong_blocks((config.ROOT / page).read_text(encoding="utf-8"), tables) == "", page
 
 

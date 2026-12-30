@@ -219,7 +219,7 @@ def test_check_report_names_the_saved_results_it_replaces(groups, work, capsys):
 
 
 def test_missing_page_is_stale(monkeypatch):
-    monkeypatch.setattr(report, "PAGES", {"docs/no_such_page.md": ["rates"]})
+    monkeypatch.setitem(config.load("report"), "pages", {"docs/no_such_page.md": ["rates"]})
     assert report.stale() == ["docs/no_such_page.md"]
 
 
@@ -227,7 +227,7 @@ def test_other_missing_result_file_is_an_error(work, monkeypatch):
     # Both files are missing. The first would be written again by the checks and must not hide the second.
     page = work / "page.md"
     page.write_text("<!-- table:hand_checks -->\n<!-- /table -->\n\n<!-- table:annual -->\n<!-- /table -->\n")
-    monkeypatch.setattr(report, "PAGES", {str(page): ["hand_checks", "annual"]})
+    monkeypatch.setitem(config.load("report"), "pages", {str(page): ["hand_checks", "annual"]})
     with pytest.raises(FileNotFoundError):
         report.stale()
 
@@ -237,7 +237,7 @@ def test_missing_saved_results_make_their_page_stale(work, monkeypatch, table):
     # Without this a missing file stops the checks with a traceback, and check-report cannot write it again.
     page = work / "page.md"
     page.write_text(f"<!-- table:{table} -->\n<!-- /table -->\n")
-    monkeypatch.setattr(report, "PAGES", {str(page): [table]})
+    monkeypatch.setitem(config.load("report"), "pages", {str(page): [table]})
     monkeypatch.setattr(config, "RESULTS", work / "results")
     assert report.stale() == [str(page)]
 
@@ -356,7 +356,7 @@ def test_the_ozone_runs_get_the_ozone_of_each_hour_and_the_highest_ratio(model):
 def test_direct_comparison_uses_the_tolerance(monkeypatch, offset, result):
     monkeypatch.setattr(checks, "REPORT", [])
     native = np.array([100.0, 200.0])
-    checks._compare("a table", native, native * (1 + offset * checks.SETTINGS["direct_runs"]["rel_tol"]))
+    checks._compare("a table", native, native * (1 + offset * config.load("checks")["direct_runs"]["rel_tol"]))
     assert [row["result"] for row in checks.REPORT] == [result]
 
 
@@ -423,7 +423,7 @@ def case(tmp_path, monkeypatch):
     valid = ~(surface["calm"] | surface["missing"]).to_numpy()
     monkeypatch.setattr(met, "read_sfc", lambda path: surface)
     monkeypatch.setattr(met, "finished_dir", met.work_dir)
-    (config.WORK / "aermet" / met.TAG).mkdir(parents=True)
+    met.work_dir(met.base_tag()).mkdir(parents=True)
 
     # The synthetic folders hold arrays and plot files, and no listing of AERMOD.
     monkeypatch.setattr(aermod, "_check_unit", aermod._check_arrays)
@@ -431,7 +431,7 @@ def case(tmp_path, monkeypatch):
     unit = config.WORK / "aermod" / "unit"
     unit.mkdir(parents=True)
     dates = (hours.year % 100) * 1000000 + hours.month * 10000 + hours.day * 100 + hours.hour + 1
-    (unit / "aermod.inp").write_text(f"   SURFFILE  {met.TAG}.sfc\n   PROFFILE  {met.TAG}.pfl\n")
+    (unit / "aermod.inp").write_text(f"   SURFFILE  {met.base_tag()}.sfc\n   PROFFILE  {met.base_tag()}.pfl\n")
     np.save(unit / "dates.npy", dates.to_numpy())
     np.save(unit / "hour_flags.npy", surface[["calm", "missing"]].to_numpy().T)
     config.write_csv(unit / "receptors.csv", [{"index": k, "kind": "grid", "x_m": k, "y_m": 0} for k in range(2)])
@@ -562,7 +562,7 @@ config.CONFIG_DIR = Path({str(other_plant)!r})
 from plumetrace import checks, post
 checks.worked_cases()
 checks.production_cases()
-print(json.dumps([checks.REPORT, post.ARM2_CATEGORY, len(config.site()["generator"]["unit"])]))
+print(json.dumps([checks.REPORT, post.arm2_category(), len(config.site()["generator"]["unit"])]))
 """
     done = subprocess.run([sys.executable, "-c", code], cwd=config.ROOT, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
@@ -574,14 +574,11 @@ print(json.dumps([checks.REPORT, post.ARM2_CATEGORY, len(config.site()["generato
 
 
 def test_worked_cases_read_no_setting_of_the_case(work, monkeypatch):
-    """Every setting that the modules read on import is taken away. What the worked cases need, they bring themselves."""
+    """Every file but the one of the checks is taken away. What the worked cases need, they bring themselves."""
     here = worked_rows()
     checks.REPORT.clear()
     monkeypatch.setattr(checks, "_curve_bounds", lambda: None)  # this one is meant to read the curves in use
-    for module in (aermod, background, inventory, post):
-        for name in vars(module):
-            if name.isupper() and name != "CENTURY":
-                monkeypatch.setattr(module, name, {} if name == "SETTINGS" else None)
+    monkeypatch.setattr(config, "load", {"checks": config.load("checks")}.__getitem__)
     assert worked_rows() == here
 
 

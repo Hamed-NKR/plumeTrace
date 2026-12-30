@@ -43,13 +43,8 @@ import pyarrow.parquet as pq
 from . import config, units
 from .config import DataError
 
-_CFG = config.load("baseline")
-STATISTICS = config.load("statistics")      # daily-value rules shared with post.py
-
 HOUR = np.timedelta64(1, "h")
-MIN_QUARTER_CAPTURE_PCT = float(_CFG["capture"]["min_quarter_pct"])   # BC guideline, section 8.1.4
 FILE_UNIT = {"NO2": "ppb", "O3": "ppb", "PM25": "ug/m3"}                # unit of the values in the archive files
-ARCHIVE = config.load("downloads")["bc_air"]["archive_url"]           # address of one parameter and year
 
 
 class NoStation(DataError):
@@ -115,7 +110,7 @@ def _measured(frame, parameter: str, name: str):
     status that ``config/baseline.toml`` does not accept, or outside the
     limits set there. An infinite value is outside them too.
     """
-    policy, unit = _CFG["archive"], FILE_UNIT[parameter]
+    policy, unit = config.load("baseline")["archive"], FILE_UNIT[parameter]
     rows = frame[frame["RAW_VALUE"].notna()]
     accepted, lowest, highest = policy["accepted_status"], policy["lowest_value"], policy["highest_value"]
     for wrong, what in [(rows["UNIT"] != unit, f"not in {unit}"),
@@ -141,7 +136,7 @@ def utc_hours(parameter: str, year: int):
     stamps = _stamps(frame, year, name)
     measured = _measured(frame, parameter, name)
 
-    offset = pd.Timedelta(hours=_CFG["archive"]["utc_offset_h"])
+    offset = pd.Timedelta(hours=config.load("baseline")["archive"]["utc_offset_h"])
     values = pd.Series(frame["RAW_VALUE"].to_numpy(), index=stamps)
     ends = pd.date_range(pd.Timestamp(year, 1, 1) + HOUR, pd.Timestamp(year + 1, 1, 1), freq="h")
     in_utc = (ends - offset).tz_localize("UTC")
@@ -166,7 +161,7 @@ def hourly(parameter: str, year: int):
     offset = config.site()["site"]["utc_offset_h"]
     series = utc_hours(parameter, year)
     parts = [series]
-    neighbour = year + int(np.sign(_CFG["archive"]["utc_offset_h"] - offset))    # a site further east starts its year first
+    neighbour = year + int(np.sign(config.load("baseline")["archive"]["utc_offset_h"] - offset))    # a site further east starts its year first
     if neighbour != year and _yearly_file(parameter, neighbour).exists():
         with suppress(NoStation):               # the station began in this year, or ended in it
             parts.append(utc_hours(parameter, neighbour))
@@ -185,7 +180,7 @@ def percentile_rank(valid_days: int) -> int:
     steps of fifty days: the eighth highest for 351 to 366 valid days, the
     seventh for 301 to 350, and so on down to the highest for 50 or fewer.
     """
-    step = STATISTICS["daily"]["p98_rank_step_days"]
+    step = config.load("statistics")["daily"]["p98_rank_step_days"]
     return max(1, -(-valid_days // step))           # ceiling division, at least the highest value
 
 
@@ -210,16 +205,17 @@ def yearly_statistics(parameter: str, year: int) -> dict:
     # valid hours gives NaN for its maximum and its mean; the mean of a valid
     # day divides by its own count of valid hours.
     days = values.reshape(-1, 24)
-    enough = (~np.isnan(days)).sum(axis=1) >= STATISTICS["daily"]["min_valid_hours"]
+    enough = (~np.isnan(days)).sum(axis=1) >= config.load("statistics")["daily"]["min_valid_hours"]
     daily_max = np.where(enough, np.nanmax(np.where(np.isnan(days), -np.inf, days), axis=1), np.nan)
     daily_mean = np.where(enough, np.nansum(days, axis=1) / np.maximum((~np.isnan(days)).sum(axis=1), 1), np.nan)
 
     # Data capture by calendar quarter, and the 98th percentile of each hour of the day across the year.
     quarters = [units.PERCENT * np.mean(~np.isnan(series[series.index.quarter == q].to_numpy())) for q in (1, 2, 3, 4)]
     hour_of_day = [_p98(days[:, h]) for h in range(24)]
-    if min(quarters) < MIN_QUARTER_CAPTURE_PCT:
+    lowest = float(config.load("baseline")["capture"]["min_quarter_pct"])            # %, BC guideline, section 8.1.4
+    if min(quarters) < lowest:
         raise DataError(f"{parameter} {year}: data capture of {min(quarters):.1f}% in one quarter is below the "
-                        f"{MIN_QUARTER_CAPTURE_PCT:.0f}% the guideline recommends for a baseline year")
+                        f"{lowest:.0f}% the guideline recommends for a baseline year")
     return {
         "parameter": parameter, "year": year, "unit": "ug/m3",
         "validation": "; ".join(series.attrs["validation"]),
@@ -237,7 +233,7 @@ def yearly_statistics(parameter: str, year: int) -> dict:
 
 def _ozone_rank(n_years: int) -> int:
     """Rank of the month-and-hour ozone value: the second highest over enough years, else the highest."""
-    oz = _CFG["ozone"]
+    oz = config.load("baseline")["ozone"]
     return oz["rank"] if n_years >= oz["rank_min_years"] else oz["rank_fewer_years"]
 
 
@@ -288,7 +284,7 @@ def ozone_by_month_and_hour() -> np.ndarray:
 
 def _baseline_year(per_year: list[dict]) -> dict:
     """The statistics of the baseline year, chosen by ``year.rule`` in config/baseline.toml."""
-    rule = _CFG["year"]["rule"]
+    rule = config.load("baseline")["year"]["rule"]
     if rule == "latest":
         return max(per_year, key=lambda s: s["year"])
     raise ValueError(f"baseline: unknown year.rule {rule!r}")
@@ -304,7 +300,7 @@ def build() -> dict:
     """
     base = config.site()["baseline"]
     rows, out = [], {}
-    for parameter in _CFG["parameters"]["statistics"]:
+    for parameter in config.load("baseline")["parameters"]["statistics"]:
         per_year = [yearly_statistics(parameter, y) for y in base["years"]]
         for stats in per_year:
             rows.append({k: v for k, v in stats.items() if k != "hour_of_day_p98"})

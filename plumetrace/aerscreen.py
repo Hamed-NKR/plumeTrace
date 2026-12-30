@@ -31,7 +31,6 @@ from . import config, inventory, runs
 
 LOG = logging.getLogger(__name__)
 CODE = runs.code_version(__file__)
-_SETTINGS = config.load("screening")
 _NUMBER = r"([-+]?(?:\d+\.?\d*|\.\d+)(?:E[-+]?\d+)?)"           # 1354. or 0.2700E+05 or 0.8415E-02, as the program prints them
 
 
@@ -78,7 +77,7 @@ def surface_values() -> dict:
     """
     rows = config.read_csv(config.MET / "surface_characteristics.csv")
     bowen_column = f"bowen_{config.load('landcover')['method']['moisture']}"
-    digits = _SETTINGS["meteorology"]["surface_digits"]
+    digits = config.load("screening")["meteorology"]["surface_digits"]
     albedo = sum(float(r["albedo"]) for r in rows) / len(rows)
     bowen = math.exp(sum(math.log(float(r[bowen_column])) for r in rows) / len(rows))
     rough = math.exp(sum(math.log(float(r["roughness_m"])) for r in rows) / len(rows))
@@ -93,7 +92,7 @@ def answers(title: str, rate: float, case: dict, xy: list[float], screening: dic
     ``screening`` the case's screening meteorology from site.toml. An empty
     answer takes the program's default.
     """
-    site = config.site()
+    site, settings = config.site(), config.load("screening")
     if site["site"]["terrain"] != "flat":
         raise ValueError("the AERSCREEN answers are written for flat terrain. Terrain heights need their own prompts")
     # Other answers to these prompts open further prompts (in-stack ratio and ozone for NO2 options,
@@ -101,14 +100,14 @@ def answers(title: str, rate: float, case: dict, xy: list[float], screening: dic
     supported = {("source", "rural_urban"): "R", ("source", "no2_option"): "1", ("building", "downwash"): "Y",
                  ("meteorology", "surface_option"): "1", ("fumigation", "inversion_breakup"): "N", ("fumigation", "shoreline"): "N"}
     for (table, key), answer in supported.items():
-        if _SETTINGS[table][key] != answer:
-            raise ValueError(f"screening.toml [{table}] {key} = {_SETTINGS[table][key]!r}: only {answer!r} is written out here")
+        if settings[table][key] != answer:
+            raise ValueError(f"screening.toml [{table}] {key} = {settings[table][key]!r}: only {answer!r} is written out here")
     if site["receptors"]["flagpole_m"] != 0.0:
         raise ValueError("the AERSCREEN and AERMOD inputs here use ground-level receptors, so receptors.flagpole_m must be 0")
     geo = building_geometry(xy)
     surf = surface_values()
-    digits = _SETTINGS["meteorology"]["surface_digits"]
-    source, met, fumigation = _SETTINGS["source"], _SETTINGS["meteorology"], _SETTINGS["fumigation"]
+    digits = settings["meteorology"]["surface_digits"]
+    source, met, fumigation = settings["source"], settings["meteorology"], settings["fumigation"]
     lines = [
         # Source: title, metric units, point source, then rate (g/s), height (m),
         # diameter (m), temperature (K), velocity option 1 (exit velocity in m/s)
@@ -122,7 +121,7 @@ def answers(title: str, rate: float, case: dict, xy: list[float], screening: dic
         # Building: downwash on, no BPIPPRM file of its own, then height,
         # longest and shortest side (m), orientation of the long side, and the
         # stack's direction and distance from the building centre.
-        _SETTINGS["building"]["downwash"], "N",
+        settings["building"]["downwash"], "N",
         f"{geo['height']:.2f}", f"{geo['max_dim']:.2f}", f"{geo['min_dim']:.2f}",
         f"{geo['orientation']:.1f}", f"{geo['stack_direction']:.1f}", f"{geo['stack_distance']:.2f}",
         # Receptors: no terrain heights (flat site), probe distance (m), no
@@ -228,7 +227,7 @@ def run_case(tag: str, title: str, rate: float, case: dict, xy: list[float]) -> 
             env = dict(os.environ)
             env["PATH"] = str(r.folder) + os.pathsep + env.get("PATH", "")   # AERSCREEN starts its helpers by name
             env.pop("NoDefaultCurrentDirectoryInExePath", None)          # lets Windows find them in the run folder
-            r.launch([r.folder / "aerscreen.exe"], _SETTINGS["run"]["timeout_s"], console="transcript.txt",
+            r.launch([r.folder / "aerscreen.exe"], config.load("screening")["run"]["timeout_s"], console="transcript.txt",
                      answers="answers.txt", env=env)
             if r.wait():
                 raise runs.RunError(f"AERSCREEN ended with exit code {r.exit_code}. See transcript.txt")
@@ -247,7 +246,7 @@ def build() -> list[dict]:
     """
     site = config.site()
     unit = next(u for u in site["generator"]["unit"] if u["id"] == site["screening"]["unit"])
-    pollutant = _SETTINGS["source"]["pollutant"]
+    pollutant = config.load("screening")["source"]["pollutant"]
     key = pollutant.lower()                                   # column names, e.g. max_1h_nox_ug_m3
     rows = []
     for load in site["generator"]["loads_percent"]:

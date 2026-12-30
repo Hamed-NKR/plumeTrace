@@ -27,7 +27,8 @@ def archive(tmp_path, monkeypatch):
     """A function that saves a table as one yearly archive file, of ozone unless another parameter is named."""
     monkeypatch.setattr(config, "RAW", tmp_path)
     # The values of rows() count the hours of a year, so the upper limit lies above them here.
-    monkeypatch.setitem(background._CFG, "archive", background._CFG["archive"] | {"highest_value": 9000.0})
+    settings = config.load("baseline")
+    monkeypatch.setitem(settings, "archive", settings["archive"] | {"highest_value": 9000.0})
     (tmp_path / "bc_air").mkdir()
 
     def save(table, year=YEAR, parameter="O3"):
@@ -203,11 +204,12 @@ def test_limits_come_from_the_configuration(archive, monkeypatch):
     table = rows()
     table.loc[7, "RAW_VALUE"] = -0.05
     archive(table)
-    policy = background._CFG["archive"]
-    monkeypatch.setitem(background._CFG, "archive", policy | {"lowest_value": 0.0})
+    settings = config.load("baseline")
+    policy = settings["archive"]
+    monkeypatch.setitem(settings, "archive", policy | {"lowest_value": 0.0})
     with pytest.raises(config.DataError, match="values outside 0 to 9000 ppb: 1"):
         background.hourly("O3", YEAR)
-    monkeypatch.setitem(background._CFG, "archive", policy | {"highest_value": 8757.0})
+    monkeypatch.setitem(settings, "archive", policy | {"highest_value": 8757.0})
     with pytest.raises(config.DataError, match="values outside -1 to 8757 ppb: 2, the first at 2021-12-31 23:00"):
         background.hourly("O3", YEAR)
 
@@ -220,8 +222,8 @@ def test_reading_a_little_below_zero_is_kept(archive):
 
 
 def test_accepted_status_comes_from_the_configuration(archive, monkeypatch):
-    policy = background._CFG["archive"] | {"accepted_status": ["Level 1"]}
-    monkeypatch.setitem(background._CFG, "archive", policy)
+    settings = config.load("baseline")
+    monkeypatch.setitem(settings, "archive", settings["archive"] | {"accepted_status": ["Level 1"]})
     archive(rows().assign(VALIDATION_STATUS="Level 1"))
     assert background.hourly("O3", YEAR).attrs["validation"] == ["Level 1"]
     archive(rows())
@@ -301,7 +303,7 @@ def test_edge_of_the_year_comes_from_the_neighbouring_file(archive, monkeypatch,
     monkeypatch.setattr(config, "site", lambda: site | {"site": site["site"] | {"utc_offset_h": offset}})
     alone = background.hourly("O3", YEAR)
     archive(rows(neighbour).assign(VALIDATION_STATUS="Level 1"), neighbour)
-    monkeypatch.setitem(background._CFG["archive"], "accepted_status", ["Level 1", "Level 2"])
+    monkeypatch.setitem(config.load("baseline")["archive"], "accepted_status", ["Level 1", "Level 2"])
     local = background.hourly("O3", YEAR)
     # The last hour of 2020, a leap year, has the value 8783, and the first hour of 2022 the value 0.
     assert np.isnan(alone.iloc[edge])
@@ -331,7 +333,7 @@ def test_ozone_of_the_last_hour_of_a_month_stays_in_the_month(archive, monkeypat
 
 
 def test_unusable_station_file_ends_the_step_without_a_traceback(archive, monkeypatch, capsys):
-    monkeypatch.setitem(background._CFG, "parameters", background._CFG["parameters"] | {"statistics": ["NO2"]})
+    monkeypatch.setitem(config.load("baseline")["parameters"], "statistics", ["NO2"])
     monkeypatch.setattr(config, "RESULTS", config.RAW)
     site = config.site()
     monkeypatch.setattr(config, "site", lambda: site | {"baseline": site["baseline"] | {"years": [YEAR]}})

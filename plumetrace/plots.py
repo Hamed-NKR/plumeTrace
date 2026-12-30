@@ -5,9 +5,10 @@ a figure cannot show a number that the checks have not seen. Text that states
 a case value (a stack height, the test window, an objective) is built from
 ``config/site.toml`` or from the tables, and text that states a finding (which
 load governs, how much of the objective the baseline takes) is worked out from
-the values plotted. Colours other than those of the land cover, type sizes,
-figure sizes, extents, levels and class bounds are read from ``config/figures.toml``. Each figure is written to
-``figures/`` as a PNG.
+the values plotted. Colours, type sizes, figure sizes, extents, levels
+and class bounds are read from ``config/figures.toml``, and the colours and
+names of the land use types from ``config/landcover.toml``. Each figure is
+written to ``figures/`` as a PNG.
 
 One palette, one type family, thin marks, labels on the marks where they fit.
 """
@@ -31,27 +32,9 @@ from .schema import ConfigError
 
 # ------------------------------------------------------------------- style
 
-_STYLE = config.load("figures")["style"]
-_COLOURS, _LINES = _STYLE["colours"], _STYLE["lines_pt"]
-_MAP, _MARKS = _STYLE["maps"], _STYLE["site_marks"]
-
-# Palette. Neutrals for ink and structure, three accents, one sequential blue.
-SURFACE, BUILDING = _COLOURS["surface"], _COLOURS["building"]
-INK, INK2, MUTED = _COLOURS["ink"], _COLOURS["soft_ink"], _COLOURS["muted"]
-GRID, AXIS = _COLOURS["grid"], _COLOURS["axis"]
-BLUE, ORANGE, AQUA = _COLOURS["blue"], _COLOURS["orange"], _COLOURS["aqua"]
-CRITICAL = _COLOURS["critical"]
-BLUES = _COLOURS["sequence"]
-
-# Type sizes, in points.
-_TYPE = _STYLE["type_pt"]
-SIZE_CELL, SIZE_NOTE, SIZE_LABEL, SIZE_VALUE = _TYPE["cell"], _TYPE["note"], _TYPE["label"], _TYPE["value"]
-SIZE_BASE, SIZE_PANEL, SIZE_TITLE = _TYPE["body"], _TYPE["panel"], _TYPE["title"]
-
 # Plain-language names of the scenario ids in results_summary.csv.
 SCENARIO_LABELS = {"Boiler alone": "Boiler alone", "T-sched": "Tests on the monthly schedule",
                    "T-bound": "Test in any window hour (bound)", "E-bound": "{engines} engines in every hour (bound)"}
-DISCLAIMER = config.load("figures")["common"]["disclaimer"]
 CONCENTRATION_UNIT = "µg/m³"
 
 _WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
@@ -59,16 +42,18 @@ _WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"
 
 def style() -> None:
     """Set the Matplotlib defaults shared by every figure."""
+    settings = _settings("style")
+    lines = settings["lines_pt"]
     plt.rcParams.update({
-        "font.family": "sans-serif", "font.sans-serif": _STYLE["fonts"], "font.size": SIZE_BASE,
-        "axes.titlesize": SIZE_TITLE, "axes.titleweight": "semibold",
-        "axes.titlelocation": "left", "axes.labelsize": SIZE_BASE, "axes.labelcolor": INK2, "text.color": INK,
-        "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
-        "axes.edgecolor": AXIS, "axes.linewidth": _LINES["axes"], "axes.spines.top": False, "axes.spines.right": False,
-        "axes.grid": True, "grid.color": GRID, "grid.linewidth": _LINES["grid"], "axes.axisbelow": True,
-        "xtick.color": MUTED, "ytick.color": MUTED, "xtick.labelcolor": INK2, "ytick.labelcolor": INK2,
-        "xtick.major.size": 0, "ytick.major.size": 0, "legend.frameon": False, "legend.fontsize": SIZE_VALUE,
-        "lines.linewidth": _LINES["data"], "figure.dpi": _STYLE["screen_dpi"], "savefig.dpi": _STYLE["saved_dpi"],
+        "font.family": "sans-serif", "font.sans-serif": settings["fonts"], "font.size": _size("body"),
+        "axes.titlesize": _size("title"), "axes.titleweight": "semibold",
+        "axes.titlelocation": "left", "axes.labelsize": _size("body"), "axes.labelcolor": _colour("soft_ink"), "text.color": _colour("ink"),
+        "figure.facecolor": _colour("surface"), "axes.facecolor": _colour("surface"), "savefig.facecolor": _colour("surface"),
+        "axes.edgecolor": _colour("axis"), "axes.linewidth": lines["axes"], "axes.spines.top": False, "axes.spines.right": False,
+        "axes.grid": True, "grid.color": _colour("grid"), "grid.linewidth": lines["grid"], "axes.axisbelow": True,
+        "xtick.color": _colour("muted"), "ytick.color": _colour("muted"), "xtick.labelcolor": _colour("soft_ink"), "ytick.labelcolor": _colour("soft_ink"),
+        "xtick.major.size": 0, "ytick.major.size": 0, "legend.frameon": False, "legend.fontsize": _size("value"),
+        "lines.linewidth": lines["data"], "figure.dpi": settings["screen_dpi"], "savefig.dpi": settings["saved_dpi"],
     })
 
 
@@ -81,7 +66,7 @@ def save(fig, name: str) -> None:
     Matplotlib version gives the same file when the pixels are the same.
     """
     config.FIGURES.mkdir(parents=True, exist_ok=True)
-    fig.savefig(config.FIGURES / f"{name}.png", bbox_inches="tight", pad_inches=_STYLE["margin_in"], metadata={"Software": None})
+    fig.savefig(config.FIGURES / f"{name}.png", bbox_inches="tight", pad_inches=_settings("style")["margin_in"], metadata={"Software": None})
     plt.close(fig)
     print(f"figure: {name}.png")
 
@@ -91,9 +76,29 @@ def _settings(figure: str) -> dict:
     return config.load("figures")[figure]
 
 
+def _colour(name: str) -> str:
+    """One colour of the palette, which has neutrals for ink and structure, three accents and one for an objective."""
+    return _settings("style")["colours"][name]
+
+
+def _size(name: str) -> float:
+    """One type size, in points."""
+    return _settings("style")["type_pt"][name]
+
+
+def _map(name: str) -> float:
+    """One size, gap or width that the concentration maps share, in the unit that the configuration states."""
+    return _settings("style")["maps"][name]
+
+
+def _mark(name: str) -> float:
+    """One size or width of the stacks, the building and the property line, in the unit that the configuration states."""
+    return _settings("style")["site_marks"][name]
+
+
 def _dashes(name: str) -> tuple[int, tuple[float, ...]]:
     """A dash pattern of the configuration as a Matplotlib line style."""
-    return 0, tuple(_STYLE["dashes"][name])
+    return 0, tuple(_settings("style")["dashes"][name])
 
 
 def _count(n: int) -> str:
@@ -124,15 +129,16 @@ def _north_and_scale(ax, length: float, label: str) -> None:
     ``length`` is in the units of the axes (m on the site maps, km on the
     location map).
     """
-    frame = _STYLE["map_frame"]
+    frame = _settings("style")["map_frame"]
     x0, x1 = ax.get_xlim()
     y0, y1 = ax.get_ylim()
     px, py = x0 + frame["side_inset"] * (x1 - x0), y0 + frame["bar_inset"] * (y1 - y0)
-    ax.plot([px, px + length], [py, py], color=INK, linewidth=frame["bar_width_pt"], solid_capstyle="butt")
-    ax.text(px + length / 2, py + frame["bar_label_gap"] * (y1 - y0), label, ha="center", va="bottom", fontsize=SIZE_LABEL, color=INK2)
+    ax.plot([px, px + length], [py, py], color=_colour("ink"), linewidth=frame["bar_width_pt"], solid_capstyle="butt")
+    ax.text(px + length / 2, py + frame["bar_label_gap"] * (y1 - y0), label, ha="center", va="bottom", fontsize=_size("label"), color=_colour("soft_ink"))
     arrow_x = x1 - frame["side_inset"] * (x1 - x0)
     ax.annotate("N", xy=(arrow_x, y1 - frame["arrow_tip_inset"] * (y1 - y0)), xytext=(arrow_x, y1 - frame["arrow_label_inset"] * (y1 - y0)),
-                ha="center", va="center", fontsize=SIZE_BASE, color=INK, arrowprops={"arrowstyle": "-|>", "color": INK, "linewidth": frame["arrow_width_pt"]})
+                ha="center", va="center", fontsize=_size("body"), color=_colour("ink"),
+                arrowprops={"arrowstyle": "-|>", "color": _colour("ink"), "linewidth": frame["arrow_width_pt"]})
 
 
 def _site_outline(ax, labels: bool = True, small: bool = False, mask: bool = False) -> None:
@@ -142,32 +148,32 @@ def _site_outline(ax, labels: bool = True, small: bool = False, mask: bool = Fal
     inside of the property, where there are no receptors.
     """
     site = config.site()
-    size = _MARKS["small_marker_pt"] if small else _MARKS["marker_pt"]
-    edge, gap = _MARKS["edge_width_pt"], _MARKS["label_gap_m"]
+    size = _mark("small_marker_pt") if small else _mark("marker_pt")
+    edge, gap = _mark("edge_width_pt"), _mark("label_gap_m")
     if mask:
-        ax.add_patch(Polygon(site["boundary"]["corners_m"], closed=True, facecolor=SURFACE, edgecolor="none", zorder=2))
-    ax.add_patch(Polygon(site["boundary"]["corners_m"], closed=True, fill=False, edgecolor=INK2, linewidth=_MARKS["property_width_pt"],
+        ax.add_patch(Polygon(site["boundary"]["corners_m"], closed=True, facecolor=_colour("surface"), edgecolor="none", zorder=2))
+    ax.add_patch(Polygon(site["boundary"]["corners_m"], closed=True, fill=False, edgecolor=_colour("soft_ink"), linewidth=_mark("property_width_pt"),
                          linestyle=_dashes("outline"), zorder=3))
     building = site["building"]
-    ax.add_patch(Polygon(building["corners_m"], closed=True, facecolor=BUILDING, edgecolor=INK2, linewidth=edge, zorder=4))
+    ax.add_patch(Polygon(building["corners_m"], closed=True, facecolor=_colour("building"), edgecolor=_colour("soft_ink"), linewidth=edge, zorder=4))
 
     # Generator stacks, numbered in the order of site.toml (G1 to G4 in the tables).
     for number, u in enumerate(site["generator"]["unit"], start=1):
-        ax.plot(*u["xy_m"], marker="o", markersize=size, color=ORANGE, markeredgecolor=SURFACE,
+        ax.plot(*u["xy_m"], marker="o", markersize=size, color=_colour("orange"), markeredgecolor=_colour("surface"),
                 markeredgewidth=edge, linestyle="none", zorder=5)
         if labels:
-            ax.text(u["xy_m"][0], u["xy_m"][1] + gap, str(number), ha="center", va="bottom", fontsize=SIZE_LABEL, color=INK2, zorder=6)
+            ax.text(u["xy_m"][0], u["xy_m"][1] + gap, str(number), ha="center", va="bottom", fontsize=_size("label"), color=_colour("soft_ink"), zorder=6)
     b = site["boiler"]
-    ax.plot(*b["xy_m"], marker="s", markersize=size, color=BLUE, markeredgecolor=SURFACE,
+    ax.plot(*b["xy_m"], marker="s", markersize=size, color=_colour("blue"), markeredgecolor=_colour("surface"),
             markeredgewidth=edge, linestyle="none", zorder=5)
 
     # The building label sits on the building's centre line, inside its south wall and clear of the boiler.
     if labels:
-        ax.text(b["xy_m"][0] + gap, b["xy_m"][1], "boiler", ha="left", va="center", fontsize=SIZE_LABEL, color=INK2, zorder=6)
+        ax.text(b["xy_m"][0] + gap, b["xy_m"][1], "boiler", ha="left", va="center", fontsize=_size("label"), color=_colour("soft_ink"), zorder=6)
         xs = [c[0] for c in building["corners_m"]]
         ys = [c[1] for c in building["corners_m"]]
         ax.text(sum(xs) / len(xs), min(ys) + _settings("site_plan")["building_label_offset_m"],
-                f"building, {building['height_m']:g} m high", ha="center", va="center", fontsize=SIZE_LABEL, color=INK2, zorder=6)
+                f"building, {building['height_m']:g} m high", ha="center", va="center", fontsize=_size("label"), color=_colour("soft_ink"), zorder=6)
 
 
 # ------------------------------------------------------------------- site plan
@@ -188,18 +194,19 @@ def site_plan() -> None:
     near = (np.abs(x - cx) <= hx) & (np.abs(y - cy) <= hy)
     grids = site["receptors"]["grids"]                                   # [half_width_m, spacing_m], innermost first
     grid = near & ~np.char.startswith(kind, "boundary") & ~np.char.startswith(kind, "discrete")
-    ax.scatter(x[grid], y[grid], s=5, color=AXIS, linewidths=0,
+    ax.scatter(x[grid], y[grid], s=5, color=_colour("axis"), linewidths=0,
                label=f"grid receptors ({grids[0][1]:g} m, then {grids[1][1]:g} m)")
     edge = near & np.char.startswith(kind, "boundary")
-    ax.scatter(x[edge], y[edge], s=11, color=INK2, linewidths=0, label=f"boundary receptors ({site['boundary']['spacing_m']:g} m)")
+    ax.scatter(x[edge], y[edge], s=11, color=_colour("soft_ink"), linewidths=0, label=f"boundary receptors ({site['boundary']['spacing_m']:g} m)")
     _site_outline(ax)
 
     # Legend entries for the outline, which is drawn as patches and markers without labels.
     units_n = len(site["generator"]["unit"])
-    ax.plot([], [], marker="o", color=ORANGE, linestyle="none", markersize=_MARKS["marker_pt"],
+    ax.plot([], [], marker="o", color=_colour("orange"), linestyle="none", markersize=_mark("marker_pt"),
             label=f"generator stacks 1 to {units_n}, {site['generator']['stack_height_m']:g} m")
-    ax.plot([], [], marker="s", color=BLUE, linestyle="none", markersize=_MARKS["marker_pt"], label=f"boiler stack, {site['boiler']['stack_height_m']:g} m")
-    ax.plot([], [], color=INK2, linewidth=_MARKS["property_width_pt"], linestyle=_dashes("outline"), label="property boundary")
+    ax.plot([], [], marker="s", color=_colour("blue"), linestyle="none", markersize=_mark("marker_pt"),
+            label=f"boiler stack, {site['boiler']['stack_height_m']:g} m")
+    ax.plot([], [], color=_colour("soft_ink"), linewidth=_mark("property_width_pt"), linestyle=_dashes("outline"), label="property boundary")
     ax.set_xlim(*cfg["xlim_m"])
     ax.set_ylim(*cfg["ylim_m"])
     ax.set_aspect("equal")
@@ -240,7 +247,7 @@ def wind_rose() -> None:
             in_bin = (valid["wind_speed"].to_numpy() >= bins[k]) & (valid["wind_speed"].to_numpy() < bins[k + 1])
             share = np.array([(in_bin & (index == s)).sum() for s in range(cfg["sectors"])]) / max(len(subset), 1) * units.PERCENT
             ax.bar(np.radians(sectors), share, width=np.radians(width * cfg["bar_width_share"]), bottom=bottom, color=cfg["class_colours"][k],
-                   edgecolor=SURFACE, linewidth=0.5, label=labels[k] if ax is axes[0] else None)
+                   edgecolor=_colour("surface"), linewidth=0.5, label=labels[k] if ax is axes[0] else None)
             bottom += share
 
         # Compass orientation: north up, clockwise, direction the wind blows from.
@@ -248,19 +255,19 @@ def wind_rose() -> None:
         ax.set_theta_direction(-1)
         ax.set_xticks(np.radians([0, 90, 180, 270]), ["N", "E", "S", "W"])
         ax.set_yticks(cfg["radial_ticks_pct"])
-        ax.set_yticklabels([f"{t:g}%" for t in cfg["radial_ticks_pct"]], fontsize=SIZE_CELL, color=MUTED)
+        ax.set_yticklabels([f"{t:g}%" for t in cfg["radial_ticks_pct"]], fontsize=_size("cell"), color=_colour("muted"))
         ax.set_rlabel_position(12)
-        ax.spines["polar"].set_color(AXIS)
-        ax.set_title(f"{title}\ncalm {calm:.1%} of hours", fontsize=SIZE_PANEL, loc="center", pad=14)
+        ax.spines["polar"].set_color(_colour("axis"))
+        ax.set_title(f"{title}\ncalm {calm:.1%} of hours", fontsize=_size("panel"), loc="center", pad=14)
     outer = max(ax.get_ylim()[1] for ax in axes)                    # one radial scale, so the two roses compare
     for ax in axes:
         ax.set_ylim(0, outer)
     fig.legend(title="wind speed (m/s)", loc="lower center", ncol=len(labels), bbox_to_anchor=(0.5, -0.04),
-               fontsize=SIZE_VALUE, title_fontsize=SIZE_VALUE)
+               fontsize=_size("value"), title_fontsize=_size("value"))
     m = site["meteorology"]
     years = m["years"]
     fig.suptitle(f"Wind at {m['surface_station']}, {min(years)} to {max(years)} (direction the wind blows from)",
-                 x=0.02, y=1.08, ha="left", fontsize=SIZE_TITLE, fontweight="semibold")
+                 x=0.02, y=1.08, ha="left", fontsize=_size("title"), fontweight="semibold")
     save(fig, cfg["file"])
 
 
@@ -287,7 +294,7 @@ def completeness() -> None:
     ax.set_xticks(ticks, [f"{calendar.month_abbr[int(rows[i]['month'])]} {rows[i]['year']}" for i in ticks])
     ax.set_xticks(np.arange(-0.5, len(rows), 1), minor=True)
     ax.set_yticks(np.arange(-0.5, len(variables), 1), minor=True)
-    ax.grid(which="minor", color=SURFACE, linewidth=1.5)
+    ax.grid(which="minor", color=_colour("surface"), linewidth=1.5)
     ax.grid(which="major", visible=False)
 
     # Months that fail the test carry their value. The last row, the hours
@@ -295,7 +302,7 @@ def completeness() -> None:
     for i in range(data.shape[0] - 1):
         for j in range(data.shape[1]):
             if data[i, j] < threshold:
-                ax.text(j, i, f"{data[i, j]:.0f}", ha="center", va="center", fontsize=SIZE_CELL, color=INK)
+                ax.text(j, i, f"{data[i, j]:.0f}", ha="center", va="center", fontsize=_size("cell"), color=_colour("ink"))
     for spine in ax.spines.values():
         spine.set_visible(False)
     handles = [Rectangle((0, 0), 1, 1, color=c) for c in cfg["class_colours"]]
@@ -323,46 +330,47 @@ def _field_map(column: str, title: str, cfg: dict, half: float, objective: float
     x = np.array([float(r["x_m"]) for r in rows])
     y = np.array([float(r["y_m"]) for r in rows])
     z = np.array([float(r[column]) for r in rows])
-    keep = (np.abs(x - cx) <= half * _MAP["receptor_margin"]) & (np.abs(y - cy) <= half * _MAP["receptor_margin"])
+    keep = (np.abs(x - cx) <= half * _map("receptor_margin")) & (np.abs(y - cy) <= half * _map("receptor_margin"))
     levels = cfg["levels_ug_m3"]
     if z[keep].max() > levels[-1]:                    # the top interval always covers the highest value
         step = levels[-1] - levels[-2]
         levels = levels[:-1] + [float(np.ceil(z[keep].max() / step) * step)]
     fig, ax = plt.subplots(figsize=cfg["figure_size_in"])
-    cmap = ListedColormap(BLUES[:len(levels) - 1])
+    cmap = ListedColormap(_settings("style")["colours"]["sequence"][:len(levels) - 1])
     norm = BoundaryNorm(levels, cmap.N)
     filled = ax.tricontourf(x[keep], y[keep], z[keep], levels=levels, cmap=cmap, norm=norm, extend="neither")
-    ax.tricontour(x[keep], y[keep], z[keep], levels=levels[1:-1], colors=SURFACE, linewidths=_MAP["contour_width_pt"])
+    ax.tricontour(x[keep], y[keep], z[keep], levels=levels[1:-1], colors=_colour("surface"), linewidths=_map("contour_width_pt"))
 
     # Room left under the objective once the baseline is added.
     if objective is not None and baseline is not None and objective - baseline > 0:
         room = objective - baseline
         if z[keep].max() > room > z[keep].min():
-            ax.tricontour(x[keep], y[keep], z[keep], levels=[room], colors=CRITICAL, linewidths=_MAP["limit_width_pt"])
-            ax.plot([], [], color=CRITICAL, linewidth=_MAP["limit_width_pt"], label=f"{room:.0f} {unit_label}: objective minus baseline")
-            ax.legend(loc="lower right", fontsize=SIZE_LABEL)
+            ax.tricontour(x[keep], y[keep], z[keep], levels=[room], colors=_colour("critical"), linewidths=_map("limit_width_pt"))
+            ax.plot([], [], color=_colour("critical"), linewidth=_map("limit_width_pt"), label=f"{room:.0f} {unit_label}: objective minus baseline")
+            ax.legend(loc="lower right", fontsize=_size("label"))
     _site_outline(ax, labels=False, small=cfg["small_markers"], mask=cfg["mask_property"])
 
     # Mark the highest receptor inside the frame and put its label on the side away from the centre.
     inside = (np.abs(x - cx) <= half) & (np.abs(y - cy) <= half)
     top = int(np.argmax(np.where(inside, z, -1)))
-    ax.plot(x[top], y[top], marker="x", color=INK, markersize=_MAP["highest_marker_pt"], markeredgewidth=_MAP["highest_marker_width_pt"], linestyle="none")
+    ax.plot(x[top], y[top], marker="x", color=_colour("ink"), markersize=_map("highest_marker_pt"),
+            markeredgewidth=_map("highest_marker_width_pt"), linestyle="none")
     away = np.array([x[top] - cx, y[top] - cy])
-    away = away / max(float(np.hypot(*away)), 1e-9) * _MAP["highest_label_gap_pt"]   # label offset along that direction
+    away = away / max(float(np.hypot(*away)), 1e-9) * _map("highest_label_gap_pt")   # label offset along that direction
     ax.annotate(f"highest: {z[top]:.0f} {unit_label}", xy=(x[top], y[top]), xytext=(away[0], away[1]), textcoords="offset points",
-                ha="center", va="center", fontsize=SIZE_VALUE, color=INK,
-                bbox={"facecolor": SURFACE, "edgecolor": "none", "alpha": _MAP["box_opacity"], "pad": _MAP["box_margin_pt"]},
-                arrowprops={"arrowstyle": "-", "color": INK2, "linewidth": _MAP["pointer_width_pt"]})
+                ha="center", va="center", fontsize=_size("value"), color=_colour("ink"),
+                bbox={"facecolor": _colour("surface"), "edgecolor": "none", "alpha": _map("box_opacity"), "pad": _map("box_margin_pt")},
+                arrowprops={"arrowstyle": "-", "color": _colour("soft_ink"), "linewidth": _map("pointer_width_pt")})
     ax.set_xlim(cx - half, cx + half)
     ax.set_ylim(cy - half, cy + half)
     ax.set_aspect("equal")
     ax.grid(False)
     ax.set_xlabel("east (m)")
     ax.set_ylabel("north (m)")
-    ax.set_title(title, fontsize=SIZE_PANEL)
-    bar = fig.colorbar(filled, ax=ax, shrink=_MAP["colour_bar_length"], pad=_MAP["colour_bar_gap"], ticks=levels)
+    ax.set_title(title, fontsize=_size("panel"))
+    bar = fig.colorbar(filled, ax=ax, shrink=_map("colour_bar_length"), pad=_map("colour_bar_gap"), ticks=levels)
     bar.outline.set_visible(False)
-    bar.set_label(unit_label, color=INK2)
+    bar.set_label(unit_label, color=_colour("soft_ink"))
     _north_and_scale(ax, cfg["scale_bar_m"], _length(cfg["scale_bar_m"]))
     save(fig, cfg["file"])
 
@@ -377,13 +385,14 @@ def concentration_maps() -> None:
     category = site["baseline"]["station_category_for_arm2"]
     outer = max(g[0] for g in site["receptors"]["grids"])               # half-width of the outer grid, m
     near, domain = _settings("map_near"), _settings("map_domain")
+    disclaimer = _settings("common")["disclaimer"]
     _field_map("tbound_no2_dv_total_conversion",
                f"{SCENARIO_LABELS['T-bound']}: {quantity} in the objective's form, total conversion\n"
-               f"Modelled increment near the site. {DISCLAIMER}",
+               f"Modelled increment near the site. {disclaimer}",
                near, near["half_width_m"])
     _field_map("tbound_no2_dv_arm2",
                f"{SCENARIO_LABELS['T-bound']}: {quantity} in the objective's form, BC ARM2 {category} curve\n"
-               f"Modelled increment over the {2 * outer / units.M_PER_KM:g} km domain. {DISCLAIMER}",
+               f"Modelled increment over the {2 * outer / units.M_PER_KM:g} km domain. {disclaimer}",
                domain, outer, objective["value_ug_m3"], baseline)
 
 
@@ -413,16 +422,17 @@ def screening_by_load() -> None:
     fig, axes = plt.subplots(1, 3, figsize=cfg["figure_size_in"])
     for ax, (key, label, note) in zip(axes, panels):
         values = [float(r[key]) for r in rows]
-        ax.bar(range(len(rows)), values, width=cfg["bar_width"], color=BLUE)
+        ax.bar(range(len(rows)), values, width=cfg["bar_width"], color=_colour("blue"))
         for i, v in enumerate(values):
-            ax.text(i, v, f"{v:,.0f}" if v >= cfg["whole_numbers_from"] else f"{v:.2f}", ha="center", va="bottom", fontsize=SIZE_LABEL, color=INK)
+            ax.text(i, v, f"{v:,.0f}" if v >= cfg["whole_numbers_from"] else f"{v:.2f}", ha="center", va="bottom",
+                    fontsize=_size("label"), color=_colour("ink"))
         ax.set_xticks(range(len(rows)), [f"{l}%" for l in load])
-        ax.set_title(label, fontsize=SIZE_BASE)
-        ax.set_xlabel(note(values), fontsize=SIZE_VALUE)
+        ax.set_title(label, fontsize=_size("body"))
+        ax.set_xlabel(note(values), fontsize=_size("value"))
         ax.grid(axis="x", visible=False)
         ax.set_ylim(0, max(values) * cfg["headroom"])   # room for the value labels
     fig.suptitle(f"One generator screened at {_count(len(rows))} loads with AERSCREEN", x=0.01, ha="left",
-                 fontsize=SIZE_TITLE, fontweight="semibold", y=1.04)
+                 fontsize=_size("title"), fontweight="semibold", y=1.04)
     save(fig, cfg["file"])
 
 
@@ -433,18 +443,18 @@ def evidence_comparison() -> None:
     fig, ax = plt.subplots(figsize=cfg["figure_size_in"])
 
     # Kinds as written by the inventory step: colour, marker, legend text, and the source they come from.
-    kinds = {"hourly rate at one load, nominal": (BLUE, "o", "data sheet: hourly rate at one load", "data sheet"),
-             "cycle average": (AQUA, "D", "data sheet weighted over the certification cycle", "data sheet"),
-             "limit on the cycle average": (INK, "|", "certification limit on that cycle average", "certification"),
-             "population average, all makers and duty cycles": (ORANGE, "s", cfg["population_label"], "AP-42")}
+    kinds = {"hourly rate at one load, nominal": (_colour("blue"), "o", "data sheet: hourly rate at one load", "data sheet"),
+             "cycle average": (_colour("aqua"), "D", "data sheet weighted over the certification cycle", "data sheet"),
+             "limit on the cycle average": (_colour("ink"), "|", "certification limit on that cycle average", "certification"),
+             "population average, all makers and duty cycles": (_colour("orange"), "s", cfg["population_label"], "AP-42")}
     names = []
     for i, r in enumerate(rows):
         colour, marker, _, _ = kinds[r["kind"]]
         value = float(r["g_per_bhp_h"])
-        ax.plot([0, value], [i, i], color=GRID, linewidth=1.2, zorder=1)
+        ax.plot([0, value], [i, i], color=_colour("grid"), linewidth=1.2, zorder=1)
         ax.plot(value, i, marker=marker, markersize=11 if marker == "|" else 8, color=colour, markeredgewidth=2.2 if marker == "|" else 0.8,
-                markeredgecolor=colour if marker == "|" else SURFACE, linestyle="none", zorder=3)
-        ax.text(value + 0.18, i, f"{value:.2f}", va="center", fontsize=SIZE_VALUE, color=INK)
+                markeredgecolor=colour if marker == "|" else _colour("surface"), linestyle="none", zorder=3)
+        ax.text(value + 0.18, i, f"{value:.2f}", va="center", fontsize=_size("value"), color=_colour("ink"))
         names.append(re.sub(r" \([^()]*\)$", "", r["quantity"]))   # a closing note in brackets is left to the tables
     ax.set_yticks(range(len(rows)), names)
     ax.invert_yaxis()
@@ -454,7 +464,7 @@ def evidence_comparison() -> None:
     ax.set_xlabel(cfg["x_label"].format(pollutant=cfg["pollutant"]) + (cfg["adds_remark"] if adds else ""))
     for colour, marker, label, _ in kinds.values():
         ax.plot([], [], marker=marker, color=colour, linestyle="none", markersize=8, markeredgewidth=2 if marker == "|" else 0.8, label=label)
-    ax.legend(loc="upper right", fontsize=SIZE_LABEL)
+    ax.legend(loc="upper right", fontsize=_size("label"))
     sources = {kinds[r["kind"]][3] for r in rows}
     ax.set_title(f"{_count(len(sources)).capitalize()} kinds of evidence for one engine. They are not interchangeable")
     save(fig, cfg["file"])
@@ -485,15 +495,15 @@ def no2_budget() -> None:
     fig, ax = plt.subplots(figsize=cfg["figure_size_in"])
     baseline = rows[0][2]
     for i, (label, increment, base) in enumerate(rows):
-        ax.plot([base, base + increment], [i, i], color=BLUE, linewidth=2.2, solid_capstyle="round", zorder=2)
-        ax.plot(base + increment, i, marker="o", markersize=7.5, color=BLUE, markeredgecolor=SURFACE, markeredgewidth=0.9, zorder=3)
-        ax.text((base + increment) * 1.09, i, f"{base + increment:,.0f}", va="center", fontsize=SIZE_VALUE, color=INK)
+        ax.plot([base, base + increment], [i, i], color=_colour("blue"), linewidth=2.2, solid_capstyle="round", zorder=2)
+        ax.plot(base + increment, i, marker="o", markersize=7.5, color=_colour("blue"), markeredgecolor=_colour("surface"), markeredgewidth=0.9, zorder=3)
+        ax.text((base + increment) * 1.09, i, f"{base + increment:,.0f}", va="center", fontsize=_size("value"), color=_colour("ink"))
 
     # Reference lines for the baseline and the objective, labelled above the first row.
-    ax.axvline(baseline, color=MUTED, linewidth=1.2)
-    ax.axvline(value, color=CRITICAL, linewidth=1.6)
-    ax.text(baseline * 0.97, -0.75, f"baseline {baseline:.0f}", ha="right", va="center", fontsize=SIZE_VALUE, color=INK2)
-    ax.text(value * 1.03, -0.75, f"objective {value:g}", ha="left", va="center", fontsize=SIZE_VALUE, color=CRITICAL)
+    ax.axvline(baseline, color=_colour("muted"), linewidth=1.2)
+    ax.axvline(value, color=_colour("critical"), linewidth=1.6)
+    ax.text(baseline * 0.97, -0.75, f"baseline {baseline:.0f}", ha="right", va="center", fontsize=_size("value"), color=_colour("soft_ink"))
+    ax.text(value * 1.03, -0.75, f"objective {value:g}", ha="left", va="center", fontsize=_size("value"), color=_colour("critical"))
     ax.set_xscale("log")
     ax.set_xlim(*cfg["xlim_ug_m3"])
     ax.set_ylim(len(rows) - 1 + cfg["room_below_rows"], -cfg["room_above_rows"])   # first row on top
@@ -520,36 +530,29 @@ def arm2_curves() -> None:
     us_low, us_high = config.load("no2")["arm2"]["us_epa_ratio_bounds"]    # US EPA default bounds, not the BC ones
     nox = np.arange(*cfg["nox_range_ug_m3"])
     fig, axes = plt.subplots(1, 2, figsize=cfg["figure_size_in"])
-    for curve, colour, label in [(category, BLUE, f"BC {category} stations (used here)"),
-                                 ("us_epa", ORANGE, "US EPA default (built into AERMOD)")]:
+    for curve, colour, label in [(category, _colour("blue"), f"BC {category} stations (used here)"),
+                                 ("us_epa", _colour("orange"), "US EPA default (built into AERMOD)")]:
         ratio = post.arm2_ratio(nox, curve) if curve != "us_epa" else np.clip(
-            np.polynomial.polynomial.polyval(nox, post.ARM2_COEFFICIENTS["us_epa"]), us_low, us_high)
+            np.polynomial.polynomial.polyval(nox, post.arm2_coefficients()["us_epa"]), us_low, us_high)
         axes[0].plot(nox, ratio, color=colour, label=label)
         axes[1].plot(nox, nox * ratio, color=colour)
     axes[0].set_ylim(0, cfg["ratio_ylim"])
     axes[0].set_xlabel(cfg["x_label"].format(unit=CONCENTRATION_UNIT))
-    axes[0].set_title(cfg["ratio_title"], fontsize=SIZE_PANEL)
+    axes[0].set_title(cfg["ratio_title"], fontsize=_size("panel"))
     axes[0].legend(loc="upper right")
 
     # Second panel: NO2 against NOx, with total conversion (ratio 1) dotted for reference.
-    axes[1].plot(nox, nox, color=MUTED, linewidth=1.2, linestyle=_dashes("dots"))
-    axes[1].text(*cfg["line_label_at_ug_m3"], "total conversion", rotation=cfg["line_label_angle_deg"], fontsize=SIZE_LABEL, color=INK2)
+    axes[1].plot(nox, nox, color=_colour("muted"), linewidth=1.2, linestyle=_dashes("dots"))
+    axes[1].text(*cfg["line_label_at_ug_m3"], "total conversion", rotation=cfg["line_label_angle_deg"], fontsize=_size("label"), color=_colour("soft_ink"))
     axes[1].set_xlabel(cfg["x_label"].format(unit=CONCENTRATION_UNIT))
-    axes[1].set_title(cfg["no2_title"].format(unit=CONCENTRATION_UNIT), fontsize=SIZE_PANEL)
+    axes[1].set_title(cfg["no2_title"].format(unit=CONCENTRATION_UNIT), fontsize=_size("panel"))
     axes[1].set_ylim(0, cfg["no2_ylim_ug_m3"])
-    fig.suptitle("Tier 2 conversion: the BC ARM2 curve beside the US default", x=0.01, ha="left", fontsize=SIZE_TITLE,
+    fig.suptitle("Tier 2 conversion: the BC ARM2 curve beside the US default", x=0.01, ha="left", fontsize=_size("title"),
                  fontweight="semibold", y=1.03)
     save(fig, cfg["file"])
 
 
 # -------------------------------------------------------------- location map
-
-# Colours and legend names of the land use types of landcover.ROUGHNESS.
-LAND_COLOURS = {"water": "#c9dcec", "urban": "#e2e1dc", "cultivated land": "#ead9a6", "grassland": "#d7e4b8",
-                "desert shrubland": "#c9cfa0", "coniferous forest": "#9dbb97", "deciduous forest": "#b5cfa8", "swamp": "#b9d6cf"}
-LAND_LABELS = {"water": "water", "urban": "urban and built-up", "cultivated land": "cropland", "grassland": "grassland",
-               "desert shrubland": "shrubland", "coniferous forest": "needleleaf forest", "deciduous forest": "broadleaf and mixed forest", "swamp": "wetland"}
-
 
 def _edition(coverage: str) -> str:
     """The year of the land cover map, the first four digits in a row of its coverage identifier."""
@@ -573,8 +576,9 @@ def location_map() -> None:
     classes, west, north = landcover.fetch(*cfg["window_lat_deg"], *cfg["window_lon_deg"], "map")
     _, _, dx, dy = landcover.cell_geometry(classes, west, north, lat0, lon0)
     types = landcover.type_array(classes)                           # -1 where the class has no land use type
-    names = list(landcover.ROUGHNESS)
-    cmap = ListedColormap([LAND_COLOURS[n] for n in names])
+    names = list(landcover.tables()["roughness"])
+    colours, labels = config.load("landcover")["land_use"]["colours"], config.load("landcover")["land_use"]["labels"]
+    cmap = ListedColormap([colours[n] for n in names])
     fig, ax = plt.subplots(figsize=cfg["figure_size_in"])
     ax.pcolormesh(dx / units.M_PER_KM, dy / units.M_PER_KM, np.ma.masked_less(types, 0), cmap=cmap, vmin=-0.5,
                   vmax=len(names) - 0.5, shading="nearest", rasterized=True)
@@ -595,26 +599,28 @@ def location_map() -> None:
     radius_km = station["roughness_radius_m"] / units.M_PER_KM
     box_km = station["box_half_width_m"] / units.M_PER_KM           # half-width of the square
     sx, sy = xy(m["surface_latitude"], m["surface_longitude"])
-    ax.add_patch(plt.Circle((sx, sy), radius_km, fill=False, edgecolor=INK, linewidth=1.0))
-    ax.add_patch(Rectangle((sx - box_km, sy - box_km), 2 * box_km, 2 * box_km, fill=False, edgecolor=INK, linewidth=1.0,
+    ax.add_patch(plt.Circle((sx, sy), radius_km, fill=False, edgecolor=_colour("ink"), linewidth=1.0))
+    ax.add_patch(Rectangle((sx - box_km, sy - box_km), 2 * box_km, 2 * box_km, fill=False, edgecolor=_colour("ink"), linewidth=1.0,
                            linestyle=_dashes("outline")))
-    ax.plot(sx, sy, marker="^", markersize=8, color=INK, markeredgecolor=SURFACE, linestyle="none")
+    ax.plot(sx, sy, marker="^", markersize=8, color=_colour("ink"), markeredgecolor=_colour("surface"), linestyle="none")
     ax.annotate(f"airport weather station\n{radius_km:g} km circle: roughness\n{2 * box_km:g} km box: albedo, Bowen ratio",
                 xy=(sx, sy), xytext=beside(sx, sy, "airport_label_offset_km"),
-                fontsize=SIZE_LABEL, color=INK, bbox={"facecolor": SURFACE, "edgecolor": "none", "alpha": cfg["label_box_opacity"], "pad": _MAP["box_margin_pt"]},
-                arrowprops={"arrowstyle": "-", "color": INK2, "linewidth": _MAP["pointer_width_pt"]})
+                fontsize=_size("label"), color=_colour("ink"),
+                bbox={"facecolor": _colour("surface"), "edgecolor": "none", "alpha": cfg["label_box_opacity"], "pad": _map("box_margin_pt")},
+                arrowprops={"arrowstyle": "-", "color": _colour("soft_ink"), "linewidth": _map("pointer_width_pt")})
 
     # Notional site and baseline station.
     px, py = xy(site["site"]["latitude"], site["site"]["longitude"])
-    ax.plot(px, py, marker="*", markersize=13, color=ORANGE, markeredgecolor=SURFACE, linestyle="none")
-    ax.annotate("notional site", xy=(px, py), xytext=beside(px, py, "site_label_offset_km"), fontsize=SIZE_VALUE, color=INK,
-                bbox={"facecolor": SURFACE, "edgecolor": "none", "alpha": cfg["label_box_opacity"], "pad": _MAP["box_margin_pt"]},
-                arrowprops={"arrowstyle": "-", "color": INK2, "linewidth": _MAP["pointer_width_pt"]})
+    ax.plot(px, py, marker="*", markersize=13, color=_colour("orange"), markeredgecolor=_colour("surface"), linestyle="none")
+    ax.annotate("notional site", xy=(px, py), xytext=beside(px, py, "site_label_offset_km"), fontsize=_size("value"), color=_colour("ink"),
+                bbox={"facecolor": _colour("surface"), "edgecolor": "none", "alpha": cfg["label_box_opacity"], "pad": _map("box_margin_pt")},
+                arrowprops={"arrowstyle": "-", "color": _colour("soft_ink"), "linewidth": _map("pointer_width_pt")})
     qx, qy = xy(b["latitude"], b["longitude"])
-    ax.plot(qx, qy, marker="s", markersize=7, color=BLUE, markeredgecolor=SURFACE, linestyle="none")
-    ax.annotate(f"{b['station']}\nbaseline station", xy=(qx, qy), xytext=beside(qx, qy, "baseline_label_offset_km"), fontsize=SIZE_VALUE, color=INK,
-                bbox={"facecolor": SURFACE, "edgecolor": "none", "alpha": cfg["label_box_opacity"], "pad": _MAP["box_margin_pt"]},
-                arrowprops={"arrowstyle": "-", "color": INK2, "linewidth": _MAP["pointer_width_pt"]})
+    ax.plot(qx, qy, marker="s", markersize=7, color=_colour("blue"), markeredgecolor=_colour("surface"), linestyle="none")
+    ax.annotate(f"{b['station']}\nbaseline station", xy=(qx, qy), xytext=beside(qx, qy, "baseline_label_offset_km"),
+                fontsize=_size("value"), color=_colour("ink"),
+                bbox={"facecolor": _colour("surface"), "edgecolor": "none", "alpha": cfg["label_box_opacity"], "pad": _map("box_margin_pt")},
+                arrowprops={"arrowstyle": "-", "color": _colour("soft_ink"), "linewidth": _map("pointer_width_pt")})
     ax.set_xlim(*cfg["xlim_km"])
     ax.set_ylim(*cfg["ylim_km"])
     ax.set_aspect("equal")
@@ -627,7 +633,7 @@ def location_map() -> None:
     # Legend of the land use types that cover a visible share of the window.
     present = [n for n in names if (types == names.index(n)).mean() > cfg["min_legend_share"]]
     year = _edition(config.load("landcover")["service"]["coverage"])
-    ax.legend([Rectangle((0, 0), 1, 1, color=LAND_COLOURS[n]) for n in present], [LAND_LABELS[n] for n in present],
+    ax.legend([Rectangle((0, 0), 1, 1, color=colours[n]) for n in present], [labels[n] for n in present],
               loc="upper left", bbox_to_anchor=(1.01, 1.0), title=f"land cover, {year}")
     setting = site["site"]["name"].partition(" on ")[2]               # "the Fraser River delta"
     ax.set_title("Setting: the measurement site, the baseline station and the notional site" + (f" on {setting}" if setting else ""))
@@ -657,23 +663,23 @@ def calpuff_quantiles() -> None:
         c = np.array([float(r[key]) for r in rows])
 
         # The 1:1 line and the band within the factor, then the paired quantiles.
-        ax.plot([lo, hi], [lo, hi], color=MUTED, linewidth=1.0)
-        ax.plot([lo, hi], [factor * lo, factor * hi], color=AXIS, linewidth=0.9, linestyle=_dashes("band"))
-        ax.plot([lo, hi], [lo / factor, hi / factor], color=AXIS, linewidth=0.9, linestyle=_dashes("band"))
-        ax.plot(a, c, marker="o", markersize=3.2, linestyle="none", color=BLUE, markeredgecolor="none")
+        ax.plot([lo, hi], [lo, hi], color=_colour("muted"), linewidth=1.0)
+        ax.plot([lo, hi], [factor * lo, factor * hi], color=_colour("axis"), linewidth=0.9, linestyle=_dashes("band"))
+        ax.plot([lo, hi], [lo / factor, hi / factor], color=_colour("axis"), linewidth=0.9, linestyle=_dashes("band"))
+        ax.plot(a, c, marker="o", markersize=3.2, linestyle="none", color=_colour("blue"), markeredgecolor="none")
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlim(lo, hi)
         ax.set_ylim(lo, hi)
         ax.set_aspect("equal")
-        ax.set_title(title, fontsize=SIZE_PANEL, loc="left")
+        ax.set_title(title, fontsize=_size("panel"), loc="left")
         ax.set_xlabel(f"AERMOD ({CONCENTRATION_UNIT})")
-        ax.text(lo * 2.3, lo * 3.0, "1 to 1", ha="center", va="center", fontsize=SIZE_NOTE, color=INK2, rotation=cfg["line_label_angle_deg"])
+        ax.text(lo * 2.3, lo * 3.0, "1 to 1", ha="center", va="center", fontsize=_size("note"), color=_colour("soft_ink"), rotation=cfg["line_label_angle_deg"])
         ax.set_xticks(ticks, [f"{t:,}" for t in ticks])
         ax.set_yticks(ticks, [f"{t:,}" for t in ticks])
     axes[0].set_ylabel(f"CALPUFF ({CONCENTRATION_UNIT})")
     fig.suptitle(cfg["title"].format(factor=band),
-                 x=0.02, y=1.02, ha="left", fontsize=SIZE_TITLE, fontweight="semibold")
+                 x=0.02, y=1.02, ha="left", fontsize=_size("title"), fontweight="semibold")
     save(fig, cfg["file"])
 
 

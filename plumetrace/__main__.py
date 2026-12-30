@@ -6,7 +6,7 @@ needs Excel), ``calpuff`` (its program is obtained separately), ``validate``,
 which checks existing output and rebuilds nothing, and ``compare`` and
 ``record``, which work with the reference values. Each step is the named
 function of one module, imported only when the step runs. The configuration is
-checked first, because several modules read it when they are imported.
+checked first, so that no step starts with a wrong value.
 """
 
 from __future__ import annotations

@@ -37,29 +37,42 @@ from . import aermod, config, inventory, met, units
 from .report import count_word, load_text, rank_words
 from .schema import ConfigError
 
-NO2 = config.load("no2")
-_SITE = config.site()
-
-# BC NO2 guidance (July 2022), Table A-2: sixth-order ARM2 curves, NOx in ug/m3,
-# with the US EPA default curve beside them for the ARM2 figure.
-ARM2_COEFFICIENTS = dict(NO2["arm2"]["coefficients"])
-ARM2_MIN, ARM2_MAX = NO2["arm2"]["ratio_bounds"]
-ARM2_CATEGORY = _SITE["baseline"]["station_category_for_arm2"]    # curve of the baseline station's setting
-FLOOR_SEARCH_UG_M3 = NO2["arm2"]["floor_search_ug_m3"]             # start, stop, step
-
-OLM_EQUILIBRIUM = NO2["olm"]["equilibrium_ratio"]       # NO2 guidance, section 3.2.1.3.1: the default equilibrium ratio
-MIN_VALID_HOURS = config.load("statistics")["daily"]["min_valid_hours"]
-P98_RANK_STEP_DAYS = config.load("statistics")["daily"]["p98_rank_step_days"]
-
-# Loads and inventory pollutants by modelled pollutant (config/aermod.toml).
-GOVERNING_LOAD = aermod.SETTINGS["loads"]["governing_percent"]
-EMERGENCY_LOADS = aermod.SETTINGS["loads"]["emergency_percent"]
-RATE_FROM = aermod.SETTINGS["pollutants"]["rate_from"]
-
 TIER_3_NOTE = "the highest in-stack ratio of the sources, ozone by month and hour from the baseline station, baseline added after"
 
 
-def arm2_ratio(nox_ug_m3, category: str = ARM2_CATEGORY):
+def governing_load() -> dict[str, int]:
+    """Load (%) of one engine on test, by modelled pollutant."""
+    return config.load("aermod")["loads"]["governing_percent"]
+
+
+def emergency_loads() -> dict[str, list[int]]:
+    """Loads (%) of the emergency bound, by modelled pollutant."""
+    return config.load("aermod")["loads"]["emergency_percent"]
+
+
+def arm2_coefficients() -> dict[str, list[float]]:
+    """Coefficients of the sixth-order ARM2 curves by name, for NOx in ug/m3."""
+    # BC NO2 guidance (July 2022), Table A-2, with the US EPA default curve beside them for the ARM2 figure.
+    return config.load("no2")["arm2"]["coefficients"]
+
+
+def arm2_bounds() -> tuple[float, float]:
+    """The lowest and the highest NO2/NOx ratio of the BC ARM2 curves."""
+    low, high = config.load("no2")["arm2"]["ratio_bounds"]
+    return low, high
+
+
+def arm2_category() -> str:
+    """Name of the ARM2 curve for the setting of the baseline station."""
+    return config.site()["baseline"]["station_category_for_arm2"]
+
+
+def _min_valid_hours() -> int:
+    """The least number of hours that a 24-hour average divides by."""
+    return config.load("statistics")["daily"]["min_valid_hours"]
+
+
+def arm2_ratio(nox_ug_m3, category: str | None = None):
     """NO2/NOx ratio of the BC ARM2 curve for a total NOx concentration in ug/m3.
 
     The polynomial is held between 0.9 and 0.2, as the guidance sets. It is a
@@ -67,31 +80,33 @@ def arm2_ratio(nox_ug_m3, category: str = ARM2_CATEGORY):
     first reaches 0.2 at 571 ug/m3 and then swings to 1.1 at 1,200 and below
     zero at 1,500. From the concentration where it first reaches the lower
     bound the ratio is therefore held at that bound. ``arm2_floor_from`` gives
-    that concentration.
+    that concentration. ``category`` names the curve, by default that of the
+    baseline station.
     """
-    coefficients = ARM2_COEFFICIENTS[category]
-    floor_from = arm2_floor_from(category)
+    category = arm2_category() if category is None else category
+    floor_from, (low, high) = arm2_floor_from(category), arm2_bounds()
     nox = np.asarray(nox_ug_m3, dtype=np.float64)
     # Evaluate the curve only up to the floor, then set every value from there on to the bound.
-    ratio = np.polynomial.polynomial.polyval(np.minimum(nox, floor_from), coefficients)
-    ratio = np.where(nox >= floor_from, ARM2_MIN, ratio)
-    return np.clip(ratio, ARM2_MIN, ARM2_MAX)
+    ratio = np.polynomial.polynomial.polyval(np.minimum(nox, floor_from), arm2_coefficients()[category])
+    ratio = np.where(nox >= floor_from, low, ratio)
+    return np.clip(ratio, low, high)
 
 
-def arm2_floor_from(category: str = ARM2_CATEGORY) -> float:
+def arm2_floor_from(category: str | None = None) -> float:
     """The NOx concentration (ug/m3) at which the ARM2 polynomial first reaches its lower bound.
 
     Found on the grid of ``arm2.floor_search_ug_m3`` in ``config/no2.toml``. A grid that ends before the
     curve gets there is an error, since the ratio would then follow the polynomial far beyond its data.
     """
-    grid = np.arange(*FLOOR_SEARCH_UG_M3)
-    below = np.nonzero(np.polynomial.polynomial.polyval(grid, ARM2_COEFFICIENTS[category]) <= ARM2_MIN)[0]
+    category, low = arm2_category() if category is None else category, arm2_bounds()[0]
+    grid = np.arange(*config.load("no2")["arm2"]["floor_search_ug_m3"])                # start, stop, step
+    below = np.nonzero(np.polynomial.polynomial.polyval(grid, arm2_coefficients()[category]) <= low)[0]
     if not len(below):
-        raise ConfigError(f"arm2.floor_search_ug_m3 in config/no2.toml ends before the curve {category!r} falls to {ARM2_MIN:g}, the lowest ratio")
+        raise ConfigError(f"arm2.floor_search_ug_m3 in config/no2.toml ends before the curve {category!r} falls to {low:g}, the lowest ratio")
     return float(grid[below[0]])
 
 
-def no2_arm2(nox_ug_m3, category: str = ARM2_CATEGORY):
+def no2_arm2(nox_ug_m3, category: str | None = None):
     """NO2 in ug/m3 from total NOx in ug/m3 by the BC ARM2 curve, in the input's float type."""
     nox = np.asarray(nox_ug_m3)
     return (nox * arm2_ratio(nox, category)).astype(nox.dtype if nox.dtype.kind == "f" else np.float64)
@@ -112,7 +127,8 @@ def no2_olm(nox_ug_m3, in_stack_no2_ug_m3, ozone_ppb):
     nox = np.asarray(nox_ug_m3, dtype=np.float32)
     in_stack = np.asarray(in_stack_no2_ug_m3, dtype=np.float32)
     ozone = (np.asarray(ozone_ppb, dtype=np.float32) * np.float32(units.NO2_UG_M3_PER_PPB))[:, None]
-    return in_stack + np.minimum(ozone, np.maximum(np.float32(OLM_EQUILIBRIUM) * nox - in_stack, 0.0))
+    equilibrium = np.float32(config.load("no2")["olm"]["equilibrium_ratio"])   # NO2 guidance, section 3.2.1.3.1: the default equilibrium ratio
+    return in_stack + np.minimum(ozone, np.maximum(equilibrium * nox - in_stack, 0.0))
 
 
 # -------------------------------------------------------------------- time base
@@ -120,10 +136,10 @@ def no2_olm(nox_ug_m3, in_stack_no2_ug_m3, ozone_ppb):
 class Clock:
     """Calendar fields and validity flags for the hours of a unit run."""
 
-    def __init__(self, dates: np.ndarray, met_tag: str = aermod.MET_TAG, flags: np.ndarray | None = None):
+    def __init__(self, dates: np.ndarray, met_tag: str | None = None, flags: np.ndarray | None = None):
         # AERMOD dates are YYMMDDHH, hour ending 1 to 24, local standard time.
         yy = dates // 1000000
-        self.year = aermod.CENTURY + yy
+        self.year = aermod.century() + yy
         self.month = dates // 10000 % 100
         self.day = dates // 100 % 100
         self.hour = dates % 100                       # hour ending, 1 to 24
@@ -135,6 +151,7 @@ class Clock:
         self.weekday = np.array([dt.date(int(y), int(m), int(d)).weekday()
                                  for y, m, d in zip(self.year[::24], self.month[::24], self.day[::24])]).repeat(24)
 
+        met_tag = met.base_tag() if met_tag is None else met_tag
         # The surface file must hold the same hours in the same order (its year has four digits).
         sfc = met.read_sfc(met.finished_dir(met_tag) / f"{met_tag}.sfc")
         if len(sfc) != self.n or not all(np.array_equal(sfc[name].to_numpy(), mine) for name, mine in
@@ -174,7 +191,7 @@ def _all_test_hours(clock: Clock) -> np.ndarray:
 
 def p98_rank(days: int) -> int:
     """Which highest daily value is the annual 98th percentile of ``days`` daily values (8 for 351 to 366)."""
-    return max(1, -(-days // P98_RANK_STEP_DAYS))
+    return max(1, -(-days // config.load("statistics")["daily"]["p98_rank_step_days"]))
 
 
 def daily_max(series: np.ndarray) -> np.ndarray:
@@ -221,14 +238,14 @@ def rolling_24h_max(series: np.ndarray, clock: Clock) -> np.ndarray:
     csum = np.cumsum(np.vstack([np.zeros((1, series.shape[1])), series.astype(np.float64)]), axis=0)
     vsum = np.concatenate([[0.0], np.cumsum(valid)])
     sums = csum[24:] - csum[:-24]
-    counts = np.maximum(vsum[24:] - vsum[:-24], MIN_VALID_HOURS)
+    counts = np.maximum(vsum[24:] - vsum[:-24], _min_valid_hours())
     return (sums / counts[:, None]).max(axis=0)
 
 
 def daily_means(series: np.ndarray, clock: Clock) -> np.ndarray:
     """Calendar-day 24-hour averages with the same rule for calm and missing hours."""
     sums = series.reshape(-1, 24, series.shape[1]).sum(axis=1, dtype=np.float64)
-    counts = np.maximum(clock.valid.reshape(-1, 24).sum(axis=1), MIN_VALID_HOURS)
+    counts = np.maximum(clock.valid.reshape(-1, 24).sum(axis=1), _min_valid_hours())
     return sums / counts[:, None]
 
 
@@ -237,7 +254,7 @@ def daily_means(series: np.ndarray, clock: Clock) -> np.ndarray:
 def rates() -> dict:
     """Emission rates in g/s used by the scenarios: generator rates by refined load, and the boiler's."""
     boiler = inventory.boiler_case()
-    return {"gen": {load: inventory.generator_case(load)["rates_g_per_s"] for load in aermod.REFINED_LOADS},
+    return {"gen": {load: inventory.generator_case(load)["rates_g_per_s"] for load in aermod.refined_loads()},
             "boiler": boiler["rates_g_per_s"]}
 
 
@@ -268,8 +285,8 @@ def scenario_series(name: str, pollutant: str, unit: dict, clock: Clock, engine:
     site = config.site()
     sc = site["scenarios"]
     q = rates()
-    load = GOVERNING_LOAD[pollutant]                 # load of an engine on test, from the screening
-    key = RATE_FROM[pollutant]                       # inventory pollutant that gives the rate
+    load = governing_load()[pollutant]               # load of an engine on test, from the screening
+    key = config.load("aermod")["pollutants"]["rate_from"][pollutant]                # inventory pollutant that gives the rate
     boiler_id = site["boiler"]["id"]
     numbers = range(1, len(site["generator"]["unit"]) + 1)
     chi = unit["chi"]
@@ -292,7 +309,7 @@ def scenario_series(name: str, pollutant: str, unit: dict, clock: Clock, engine:
     elif name == "E-bound":
         # The whole fleet at each emergency load; with more than one load the higher sum is kept.
         fleet = {}
-        for case in EMERGENCY_LOADS[pollutant]:
+        for case in emergency_loads()[pollutant]:
             fleet[case] = np.zeros((n_hours, n_rec), dtype=np.float32)
             for number in numbers:
                 fleet[case] += np.float32(q["gen"][case][key]) * chi[aermod.source_id(number, case)]
@@ -460,7 +477,7 @@ def _basis(site: dict, clock: Clock, receptors: list[dict], base: dict, ozone_ta
     the sources.
     """
     ratios = site["generator"]["no2_in_stack_ratio"], site["boiler"]["no2_in_stack_ratio"]
-    combine = {"max": max}[NO2["olm"]["combined_isr"]]
+    combine = {"max": max}[config.load("no2")["olm"]["combined_isr"]]
     return _Basis(clock=clock, receptors=receptors, centre=site["receptors"]["centre_m"], standards=_standards(site, base),
                   no2_by_hour=np.asarray(base["NO2"]["hour_of_day_p98"], dtype=np.float32)[clock.hour - 1][:, None],
                   ozone=ozone_table[clock.month - 1, clock.hour - 1], category=site["baseline"]["station_category_for_arm2"],
@@ -576,7 +593,7 @@ def _test_bound(basis: _Basis, nox: np.ndarray, arm2: Callable[[], np.ndarray], 
     highest = nox.max(axis=0)
     part = _Tables(summary=[_summary_row(
         basis, "T-bound", "NOx", "highest 1-hour value (diagnostic)", "as NO2, total conversion", highest,
-        note=f"one engine at {load_text(GOVERNING_LOAD['NOx'])} in any window hour, boiler on; "
+        note=f"one engine at {load_text(governing_load()['NOx'])} in any window hour, boiler on; "
              "each hour takes the engine that gives the most at the receptor")])
     notes = ("any engine may be the one on test", "each engine's hour converted on its total NOx, the highest kept, baseline added after", TIER_3_NOTE)
     no2, (tier_1, tier_2, tier_3) = _no2_one_hour(basis, "T-bound", nox, arm2, basis.isr, notes)
@@ -609,7 +626,7 @@ def _emergency(basis: _Basis, nox: np.ndarray, engines: str) -> _Tables:
     """Emergency operation as a continuous bound. ``engines`` is the size of the fleet in words."""
     highest = nox.max(axis=0)
     row = _summary_row(basis, "E-bound", "NOx", "highest 1-hour value", "as NO2, total conversion", highest,
-                       note=f"{engines} at {load_text(*EMERGENCY_LOADS['NOx'])} in every hour, a continuous-operation bound")
+                       note=f"{engines} at {load_text(*emergency_loads()['NOx'])} in every hour, a continuous-operation bound")
     top = row["receptor"]
     event = _hour_event(basis, "E-bound", f"NOx, highest hour, {engines} and the boiler", nox, int(nox[:, top].argmax()), top)
     part = _Tables(summary=[row], events=[event])
@@ -646,7 +663,7 @@ def _nox_tables(basis: _Basis, unit: dict, site: dict, short: list[tuple[int, in
     """
     clock = basis.clock
     nox = scenario_series("T-bound", "NOx", unit, clock)
-    responses = [unit["chi"][aermod.source_id(number, GOVERNING_LOAD["NOx"])] for number in _engine_numbers()]
+    responses = [unit["chi"][aermod.source_id(number, governing_load()["NOx"])] for number in _engine_numbers()]
     tables = _test_bound(basis, nox, lambda: test_bound_no2(unit, clock, basis.category), responses)
     consequence = completeness_consequence(nox, clock, short, _all_test_hours(clock))
     del nox
@@ -669,8 +686,8 @@ def _pm_tables(basis: _Basis, unit: dict, site: dict) -> _Tables:
     """The PM2.5 results of the monthly schedule and of the emergency bound."""
     tables = _Tables()
     for scenario, note in [
-            ("T-sched", f"monthly schedule at {load_text(GOVERNING_LOAD['PM2.5'])}, the load with the highest PM rate, boiler on"),
-            ("E-bound", f"{_fleet_words(site)} in every hour at {load_text(*EMERGENCY_LOADS['PM2.5'])}, whichever gives more, "
+            ("T-sched", f"monthly schedule at {load_text(governing_load()['PM2.5'])}, the load with the highest PM rate, boiler on"),
+            ("E-bound", f"{_fleet_words(site)} in every hour at {load_text(*emergency_loads()['PM2.5'])}, whichever gives more, "
                         "a continuous-operation bound")]:
         tables.add(_particulate(basis, scenario, scenario_series(scenario, "PM2.5", unit, basis.clock), note))
     return tables

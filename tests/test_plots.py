@@ -96,12 +96,12 @@ def test_figure_has_its_configured_size(drawn, change, figure):
     assert list(drawn[config.load("figures")[figure]["file"]].get_size_inches()) == [5.0, 3.0]
 
 
-def test_saved_figure_has_the_configured_margin(monkeypatch, tmp_path):
+def test_saved_figure_has_the_configured_margin(change, monkeypatch, tmp_path):
     saved = {}
     monkeypatch.setattr(config, "FIGURES", tmp_path / "figures")
     fig = plt.figure()
     monkeypatch.setattr(fig, "savefig", lambda path, **options: saved.update(options, name=path.name))
-    monkeypatch.setitem(plots._STYLE, "margin_in", 0.4)
+    change("style/margin_in", 0.4)
     plots.save(fig, "one")
     assert (saved["name"], saved["pad_inches"]) == ("one.png", 0.4)
 
@@ -225,17 +225,43 @@ def test_wind_rose_takes_colours_and_bar_width(drawn, change, monkeypatch):
     assert {round(bar.get_width(), 9) for bar in bars} == {round(np.radians(11.25), 9)}
 
 
-def test_location_map_takes_its_size_and_label_places(drawn, change, monkeypatch):
+@pytest.fixture
+def two_types(monkeypatch):
+    """A land cover window of two classes, one row each, that starts at the centre of the map, and their land use types."""
+    centre = plots.landcover.to_grid(*config.load("figures")["location_map"]["centre_deg"])
+    classes = {land_use: number for number, land_use in plots.landcover.class_to_type().items()}
+    first, second = list(classes)[:2]
+    cells = np.array([[classes[first]] * 4, [classes[second]] * 4])
+    monkeypatch.setattr(plots.landcover, "fetch", lambda *window: (cells, *centre))
+    return first, second
+
+
+def test_location_map_takes_its_size_and_label_places(drawn, change, two_types):
     change("location_map/figure_size_in", [5.0, 3.0])
     change("location_map/site_label_offset_km", [2.0, -3.0])
-    centre = plots.landcover.to_grid(*config.load("figures")["location_map"]["centre_deg"])
-    cells = np.full((4, 4), next(iter(plots.landcover.CLASS_TO_TYPE)))
-    monkeypatch.setattr(plots.landcover, "fetch", lambda *window: (cells, *centre))
     plots.location_map()
     fig = drawn["location_map"]
     assert list(fig.get_size_inches()) == [5.0, 3.0]
     label = next(text for text in fig.axes[0].texts if text.get_text() == "notional site")
     assert np.subtract(label.get_position(), label.xy) == pytest.approx([2.0, -3.0])
+
+
+def test_location_map_takes_the_colours_and_names_of_the_land_use_types(drawn, two_types, monkeypatch):
+    settings = config.load("landcover")["land_use"]
+    look = dict(zip(two_types, (("#123456", "one name"), ("#abcdef", "another name")), strict=True))
+    for land_use, (colour, name) in look.items():
+        monkeypatch.setitem(settings["colours"], land_use, colour)
+        monkeypatch.setitem(settings["labels"], land_use, name)
+    plots.location_map()
+    fig = drawn["location_map"]
+    fig.canvas.draw()
+    ax, to_hex = fig.axes[0], plt.matplotlib.colors.to_hex
+    legend, cells = ax.get_legend(), ax.collections[0]
+    shown = zip((patch.get_facecolor() for patch in legend.get_patches()), legend.get_texts(), strict=True)
+    assert {to_hex(colour): text.get_text() for colour, text in shown} == dict(look.values())
+    assert cells.get_visible()
+    drawn_colours = [to_hex(colour, keep_alpha=True) for colour in cells.get_facecolor().reshape(-1, 4)]
+    assert drawn_colours == ["#123456ff"] * 4 + ["#abcdefff"] * 4
 
 
 def test_highest_receptor_of_a_map_lies_inside_its_frame(drawn, change, monkeypatch):

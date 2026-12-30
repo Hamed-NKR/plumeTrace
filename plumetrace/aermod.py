@@ -36,21 +36,23 @@ from . import bpip, config, inventory, met, runs
 
 LOG = logging.getLogger(__name__)
 CODE = runs.code_version(__file__, config.__file__)           # the code that turns the program's output into the stored files
-SETTINGS = config.load("aermod")
-REFINED_LOADS = SETTINGS["loads"]["refined_percent"]          # %, load cases carried by the unit run
-UNIT_POLLUTANT = SETTINGS["run"]["unit_pollutant"]
-UNIT_AVERAGING = SETTINGS["run"]["unit_averaging"]
-EDGE_TOLERANCE_M = SETTINGS["receptors"]["edge_tolerance_m"]
-MET_TAG = config.load("meteorology")["run"]["tag"]            # file stem of the base AERMET run
 
-# AERMOD writes dates as YYMMDDHH. The century is taken from the first model
-# year, which assumes that the period does not cross a century.
-CENTURY = min(config.site()["meteorology"]["years"]) // 100 * 100
+
+def refined_loads() -> list[int]:
+    """Load cases (%) carried by the unit run."""
+    return config.load("aermod")["loads"]["refined_percent"]
+
+
+def century() -> int:
+    """The year that the two-digit years of AERMOD's dates are added to."""
+    # AERMOD writes dates as YYMMDDHH. The century is taken from the first model
+    # year, which assumes that the period does not cross a century.
+    return min(config.site()["meteorology"]["years"]) // 100 * 100
 
 
 def source_id(number: int, load: int) -> str:
     """AERMOD source id of generator ``number`` (1-based position in the unit list) at ``load`` %."""
-    return SETTINGS["sources"]["id_format"].format(number=number, load=load)
+    return config.load("aermod")["sources"]["id_format"].format(number=number, load=load)
 
 
 # ---------------------------------------------------------------------- receptors
@@ -68,7 +70,7 @@ def _inside(x: float, y: float, corners: list[list[float]]) -> bool:
     return inside
 
 
-def _on_edge(x: float, y: float, corners: list[list[float]], tolerance: float = EDGE_TOLERANCE_M) -> bool:
+def _on_edge(x: float, y: float, corners: list[list[float]], tolerance: float) -> bool:
     """True when a point lies within ``tolerance`` metres of the polygon's outline."""
     n = len(corners)
     for i in range(n):
@@ -104,6 +106,7 @@ def receptors() -> list[dict]:
 
     # Nested grids about the receptor centre, finest first. Each grid leaves out
     # the square that the finer grid inside it already covers.
+    tolerance = config.load("aermod")["receptors"]["edge_tolerance_m"]
     cx, cy = site["receptors"]["centre_m"]
     previous = 0.0
     for half, spacing in site["receptors"]["grids"]:
@@ -114,7 +117,7 @@ def receptors() -> list[dict]:
                 if previous and abs(dx) <= previous and abs(dy) <= previous:
                     continue                       # covered by the finer grid
                 x, y = cx + dx, cy + dy
-                if _inside(x, y, boundary) or _on_edge(x, y, boundary):
+                if _inside(x, y, boundary) or _on_edge(x, y, boundary, tolerance):
                     continue                       # inside the property, or on its line
                 out.append({"kind": f"grid {spacing:g} m", "x": x, "y": y})
         previous = half
@@ -131,14 +134,14 @@ def receptors() -> list[dict]:
 def unit_sources(stack_height: float | None = None, loads: list[int] | tuple[int, ...] | None = None) -> list[dict]:
     """Every source and load case of the refined model, with release parameters.
 
-    Generator cases come first, load by load (``REFINED_LOADS`` unless
+    Generator cases come first, load by load (``refined_loads`` unless
     ``loads`` is given) and unit by unit, then the boiler. ``stack_height``
     in metres replaces the generator stack height of every case. Temperatures
     are in K, exit velocities in m/s, diameters in m.
     """
     site = config.site()
     out = []
-    for load in (REFINED_LOADS if loads is None else loads):
+    for load in (refined_loads() if loads is None else loads):
         case = inventory.generator_case(load)
         for number, unit in enumerate(site["generator"]["unit"], start=1):
             out.append({"id": source_id(number, load), "stack": unit["id"], "unit": unit["id"], "load": load,
@@ -157,9 +160,9 @@ def unit_sources(stack_height: float | None = None, loads: list[int] | tuple[int
 # ------------------------------------------------------------------------- inputs
 
 def write_input(path, title: str, sources: list[dict], rates: dict[str, float], downwash: dict,
-                groups: dict[str, list[str]], pollutant: str = UNIT_POLLUTANT, averaging: str = UNIT_AVERAGING,
+                groups: dict[str, list[str]], pollutant: str | None = None, averaging: str | None = None,
                 post_groups: list[str] | None = None, hour_factors: dict[str, list[float]] | None = None,
-                tables: list[str] | None = None, met_tag: str = MET_TAG, extra_co: list[str] | None = None,
+                tables: list[str] | None = None, met_tag: str | None = None, extra_co: list[str] | None = None,
                 receptor_rows: list[dict] | None = None, upper_air_id: str | None = None,
                 urban_population: int | None = None, olm: dict | None = None) -> None:
     """Write one AERMOD input file, with CRLF line ends.
@@ -167,7 +170,8 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
     ``rates`` gives the emission rate of each source id in g/s. ``downwash``
     is the BPIPPRM output, or None to model the stacks without the building.
     ``groups`` maps source group names to their members ("ALL" for every
-    source). ``hour_factors`` gives 24 hour-of-day factors per source id
+    source). ``pollutant`` and ``averaging`` default to those of the unit run
+    and ``met_tag`` to the base AERMET run. ``hour_factors`` gives 24 hour-of-day factors per source id
     (EMISFACT HROFDY, hour-ending 1 to 24). ``urban_population`` turns the
     urban option on for every source. ``olm`` turns on the ozone-limiting
     method with one combined plume: a dictionary with the hourly ozone file
@@ -177,9 +181,9 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
     """
     site = config.site()
     weather = site["meteorology"]
-    run = SETTINGS["run"]
-    elevation = SETTINGS["elevations"]["datum_elevation_m"]
-    hill = SETTINGS["elevations"]["hill_height_m"]
+    met_tag = met.base_tag() if met_tag is None else met_tag
+    run, elevations = config.load("aermod")["run"], config.load("aermod")["elevations"]
+    elevation, hill = elevations["datum_elevation_m"], elevations["hill_height_m"]
     if config.site()["receptors"]["flagpole_m"] != 0.0:          # DISCCART lines here carry no flagpole height
         raise ValueError("the AERMOD input here uses ground-level receptors, so receptors.flagpole_m must be 0")
 
@@ -189,8 +193,8 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
         f"   TITLEONE  {title}",
         f"   TITLETWO  {run['title_two']}",
         f"   MODELOPT  {run['modelopt']}" + (" OLM" if olm else "") + (" NOMINO3" if olm and olm.get("no_ozone_floor") else ""),
-        f"   AVERTIME  {averaging}",
-        f"   POLLUTID  {pollutant}",
+        f"   AVERTIME  {run['unit_averaging'] if averaging is None else averaging}",
+        f"   POLLUTID  {run['unit_pollutant'] if pollutant is None else pollutant}",
         "   RUNORNOT  RUN",
         "   ERRORFIL  errors.out",                    # the calm and missing hours are read back from this file
     ]
@@ -327,8 +331,9 @@ def finished(work) -> bool:
     return True
 
 
-def stage_met(work, met_tag: str = MET_TAG) -> None:
-    """Copy the AERMET surface and profile files beside the input file."""
+def stage_met(work, met_tag: str | None = None) -> None:
+    """Copy the AERMET surface and profile files, by default those of the base run, beside the input file."""
+    met_tag = met.base_tag() if met_tag is None else met_tag
     source = met.finished_dir(met_tag)
     names = [f"{met_tag}.{ext}" for ext in ("sfc", "pfl")]
     for name in names:
@@ -379,7 +384,8 @@ def hour_flags(errors_path, dates: np.ndarray) -> np.ndarray:
 
     Returns a boolean array of shape (2, hours): row 0 calm, row 1 missing.
     """
-    stamp = {int(d) + CENTURY * 1000000: i for i, d in enumerate(dates)}   # YYMMDDHH to YYYYMMDDHH
+    start = century() * 1000000
+    stamp = {int(d) + start: i for i, d in enumerate(dates)}               # YYMMDDHH to YYYYMMDDHH
     flags = np.zeros((2, len(dates)), dtype=bool)
     for line in errors_path.read_text(encoding="ascii", errors="replace").splitlines():
         parts = line.split()
@@ -449,7 +455,7 @@ def _check_unit(work) -> runs.Facts:
     return facts | {"sources": len(ids)}
 
 
-def unit_run(tag: str = "unit", met_tag: str = MET_TAG, stack_height: float | None = None,
+def unit_run(tag: str = "unit", met_tag: str | None = None, stack_height: float | None = None,
              sources: list[dict] | None = None, receptor_rows: list[dict] | None = None,
              upper_air_id: str | None = None, urban_population: int | None = None, building: bool = True) -> None:
     """Run the unit-rate case and store one array of hourly responses per source.
@@ -461,13 +467,14 @@ def unit_run(tag: str = "unit", met_tag: str = MET_TAG, stack_height: float | No
     """
     site = config.site()
     work = config.WORK / "aermod" / tag
+    met_tag = met.base_tag() if met_tag is None else met_tag
 
     # A stack height other than the base one needs its own BPIPPRM run. The boiler keeps its height.
     heights = {s["id"]: stack_height for s in bpip.stacks() if s["id"] != site["boiler"]["id"]} if stack_height else None
     downwash = bpip.run(tag if stack_height else "base", heights) if building else None
     sources = sources or unit_sources(stack_height)
     rows = receptor_rows or receptors()
-    rate = SETTINGS["run"]["unit_rate_g_per_s"]
+    rate = config.load("aermod")["run"]["unit_rate_g_per_s"]
     with runs.open_run(work, programs=[_program()], code=CODE, verify=_check_unit, settings={"unit_rate_g_per_s": rate}) as r:
         stage_met(r.folder, met_tag)
         write_input(r.folder / "aermod.inp", f"{site['project']['name']} unit-rate responses ({tag})", sources,

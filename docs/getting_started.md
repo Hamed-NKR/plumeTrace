@@ -161,7 +161,7 @@ Values that describe the case or a method choice belong here. Some are written i
 | `site.toml` | The site, building, property line, receptors, sources, scenarios, objectives, stations and screening temperatures |
 | `inventory.toml` | Which register rows are read, the certification test-cycle weights, the evidence comparison, the workbook name and tolerances |
 | `downloads.toml` | Program archives with their SHA-256 values, and the addresses of the data archives |
-| `landcover.toml` | The land cover service, the averaging areas and the guideline's tables of roughness, albedo and Bowen ratio |
+| `landcover.toml` | The land cover service, the averaging areas, the colours and names of the land use types on the map, and the guideline's tables of roughness, albedo and Bowen ratio |
 | `meteorology.toml` | AERMET options and the completeness rule |
 | `screening.toml` | AERSCREEN options |
 | `aermod.toml` | AERMOD options, the load cases of the unit-rate run and the source identifiers |

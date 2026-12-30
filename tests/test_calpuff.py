@@ -22,8 +22,8 @@ def aermet(tmp_path, monkeypatch):
 
     surface = [" ".join([f"31 1 1 1 {k + 1}", *["1.0"] * 13, f"{field(k, 280.0 + k):.1f}"]) for k in range(HOURS)]
     profile = [" ".join([f"31 1 1 {k + 1}", *["1.0"] * 4, f"{field(k, float(k)):.2f}"]) for k in range(HOURS)]
-    (tmp_path / f"{met.TAG}.sfc").write_text("\n".join(["header", *surface]) + "\n")
-    (tmp_path / f"{met.TAG}.pfl").write_text("\n".join(profile) + "\n")
+    (tmp_path / f"{met.base_tag()}.sfc").write_text("\n".join(["header", *surface]) + "\n")
+    (tmp_path / f"{met.base_tag()}.pfl").write_text("\n".join(profile) + "\n")
     monkeypatch.setattr(aermod, "met_used", lambda tag, met_tag: tmp_path)
     monkeypatch.setattr(aermod, "load_unit", lambda tag: {"flags": (np.zeros(HOURS, dtype=bool), missing)})
     work = tmp_path / "work"
@@ -64,7 +64,7 @@ def test_period_without_a_start_begins_at_the_first_hour(aermet, monkeypatch):
 @pytest.mark.parametrize("hours", [slice(1, 4), slice(3, 4)])
 def test_missing_hour_takes_the_temperature_that_aermet_substituted(aermet, hours):
     # The profile lacks the temperature of the third hour, which is 282.0 K in the surface file. The fourth is missing.
-    profile = aermet.parent / f"{met.TAG}.pfl"
+    profile = aermet.parent / f"{met.base_tag()}.pfl"
     profile.write_text(profile.read_text().replace(" 2.00\n", " 99.90\n"))
     counted = calpuff.prepare_met(aermet, hours)["temperature_filled"]
     assert written(aermet)[-1] == (4, 8.85)
@@ -74,7 +74,7 @@ def test_missing_hour_takes_the_temperature_that_aermet_substituted(aermet, hour
 @pytest.mark.parametrize(("line", "start", "first"), [(3, 3, (4, 2.0)), (2, 4, (5, 4.0))])
 def test_unreadable_field_that_is_not_needed_does_no_harm(aermet, line, start, first):
     # The missing fourth hour takes the data of the third, and a period from the valid fifth hour needs neither.
-    profile = aermet.parent / f"{met.TAG}.pfl"
+    profile = aermet.parent / f"{met.base_tag()}.pfl"
     lines = profile.read_text().splitlines()
     lines[line] = " ".join([*lines[line].split()[:-1], "*****"])
     profile.write_text("\n".join(lines) + "\n")
@@ -118,6 +118,20 @@ def notes():
     return {row["parameter"]: row["note"] for row in table}
 
 
+def test_grid_is_the_configured_one_unless_it_is_given(monkeypatch):
+    monkeypatch.setattr(calpuff, "grid_cells", lambda: 8)
+    monkeypatch.setattr(calpuff, "grid_km", lambda: 1.5)
+
+    def grid(**given):
+        table = calpuff.control_file(template(), [], {}, {}, [], (2031, 1, 1), 24, calpuff.MBDW["isc"], **given)[1]
+        values = {row["parameter"]: row["value"] for row in table}
+        return values["NX"], values["NY"], values["DGRIDKM"]
+
+    assert grid() == (8, 8, 1.5)
+    assert grid(cells=16) == (16, 16, 1.5)
+    assert grid(cell_km=0.75) == (8, 8, 0.75)
+
+
 def test_notes_of_the_case_are_those_of_the_saved_table():
     saved = {row["parameter"]: row["note"] for row in config.read_csv(config.MODELS / "calpuff" / "settings.csv")}
     assert notes() == saved
@@ -144,7 +158,7 @@ def test_notes_of_the_case_are_those_of_the_saved_table():
 )
 def test_note_follows_the_setting(monkeypatch, name, setting, note):
     before = notes()
-    monkeypatch.setitem(calpuff.SETTINGS["control"], name, setting)
+    monkeypatch.setitem(config.load("calpuff")["control"], name, setting)
     after = notes()
     assert after[name] == note != before[name]
     others = {
@@ -169,7 +183,7 @@ def test_every_setting_that_the_schema_allows_has_a_note():
 
 
 def test_setting_without_a_note_is_an_error(monkeypatch):
-    monkeypatch.setitem(calpuff.SETTINGS["control"], "MSLUG", 2)
+    monkeypatch.setitem(config.load("calpuff")["control"], "MSLUG", 2)
     with pytest.raises(ConfigError, match=r"control\.MSLUG = 2 .* has no note"):
         notes()
 
@@ -215,7 +229,7 @@ def written_file(downwash):
 
 @pytest.mark.parametrize("downwash", ["isc", "prime"])
 def test_sources_buildings_and_receptors_of_the_control_file(monkeypatch, downwash):
-    monkeypatch.setattr(calpuff, "DATUM_M", 3.0)
+    monkeypatch.setitem(config.load("aermod")["elevations"], "datum_elevation_m", 3.0)
     monkeypatch.setitem(config.site()["receptors"], "flagpole_m", 1.5)
     text = written_file(downwash)[0]
 
@@ -257,7 +271,7 @@ def test_options_of_the_control_file(monkeypatch):
         "anemometer_height_m": 10,
     }
     monkeypatch.setitem(config.site(), "meteorology", config.site()["meteorology"] | station)
-    monkeypatch.setattr(calpuff.landcover, "AIRPORT_DEVELOPED_Z0", 0.05)
+    monkeypatch.setitem(config.load("landcover")["method"], "airport_developed_z0_m", 0.05)
     text, table = written_file("prime")
     head = text[: text.index("Subgroup (13b)")].splitlines()
     assert head[:5] == [
@@ -269,7 +283,7 @@ def test_options_of_the_control_file(monkeypatch):
     ]
     options = dict(line.strip("! ").split(" = ") for line in head[5:])
     assert options == {
-        **{name: str(value) for name, value in calpuff.SETTINGS["control"].items()},
+        **{name: str(value) for name, value in config.load("calpuff")["control"].items()},
         **dict(zip(["IBYR", "IBMO", "IBDY", "IRLG", "XBTZ"], ["2031", "2", "1", "672", "8.0"], strict=True)),
         **dict(zip(["IUTMZN", "XORIGKM", "YORIGKM", "DGRIDKM"], ["10", "-4.900", "-5.200", "0.25"], strict=True)),
         **dict.fromkeys(["MBDW", "NPT1", "NREC"], "2"),
@@ -285,7 +299,7 @@ def test_options_of_the_control_file(monkeypatch):
 
 
 def test_option_that_nothing_sets_is_an_error(monkeypatch):
-    monkeypatch.setitem(calpuff.SETTINGS["control"], "MEXTRA", 1)
+    monkeypatch.setitem(config.load("calpuff")["control"], "MEXTRA", 1)
     with pytest.raises(KeyError, match=r"calpuff\.toml that the control file does not set: MEXTRA"):
         written_file("isc")
 
@@ -302,7 +316,7 @@ def test_template_without_an_option_is_an_error(line):
 @pytest.mark.parametrize("days", [3, 2])
 def test_statistic_needs_as_many_days_as_its_rank(monkeypatch, clock, days):
     # The program stopped in the first hours of a day, which still counts as a day.
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "period_rank", 3)
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "period_rank", 3)
     hours = clock(5 * 24)
     use = np.arange(hours.n) < (days - 1) * 24 + 2
     reference = np.repeat(np.float32([[50.0], [40.0], [30.0], [20.0], [10.0]]), 24, axis=0)
@@ -317,7 +331,7 @@ def test_statistic_needs_as_many_days_as_its_rank(monkeypatch, clock, days):
 
 def test_reference_of_zero_gives_no_ratio(monkeypatch, clock):
     # Two days have a value, each at another receptor, so the second highest day is zero at both.
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "period_rank", 2)
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "period_rank", 2)
     hours = clock(2 * 24)
     reference = np.repeat(np.float32([[50.0, 0.0], [0.0, 40.0]]), 24, axis=0)
     use = np.ones(hours.n, dtype=bool)
@@ -338,8 +352,8 @@ def test_reference_of_zero_gives_no_ratio(monkeypatch, clock):
     ids=["single pair", "constant reference", "constant series", "infinite value"],
 )
 def test_pairs_without_a_correlation_are_named(monkeypatch, clock, reference, series, reason):
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "period_rank", 1)
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "pair_threshold_ug_m3", 10.0)
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "period_rank", 1)
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "pair_threshold_ug_m3", 10.0)
     hours = clock(2 * 24)
     reference, series = (np.repeat(np.float32(days), 24)[:, None] for days in (reference, series))
     if "fewer" in reason:
@@ -367,7 +381,7 @@ def test_carry_over_needs_an_hour_with_a_value():
 
 def test_pairs_need_a_value_above_the_threshold_and_a_reference(monkeypatch):
     values = np.float32([[50.0, 20.0]])
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "pair_threshold_ug_m3", 50)
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "pair_threshold_ug_m3", 50)
     with pytest.raises(ConfigError, match=r"neither model exceeds comparison\.pair_threshold_ug_m3 = 50 "):
         calpuff._pairs(values, values)
     with pytest.raises(runs.RunError, match="the reference is zero at every receptor and hour"):
@@ -436,12 +450,14 @@ def step(tmp_path, monkeypatch):
     demo.parent.mkdir(parents=True)
     demo.write_text(template())
     settings = {"period_rank": 2, "pair_threshold_ug_m3": 10.0, "pair_factor": 2.0, "carryover_hours": 2}
-    monkeypatch.setitem(calpuff.SETTINGS, "comparison", settings | {"top_hours_fraction": 0.014, "alignment_lag_h": 1})
     monkeypatch.setitem(
-        calpuff.SETTINGS, "runs", calpuff.SETTINGS["runs"] | {"prime_year_index": 0, "prime_months": [1, 2]}
+        config.load("calpuff"), "comparison", settings | {"top_hours_fraction": 0.014, "alignment_lag_h": 1}
     )
-    monkeypatch.setitem(calpuff.SETTINGS, "numerics", {"month": 2, "refinement": 2, "ratio_band": [0.9, 1.1]})
-    monkeypatch.setitem(calpuff.SETTINGS, "quantiles", {"levels": [[50.0, 100.5, 50.0]]})
+    monkeypatch.setitem(
+        config.load("calpuff"), "runs", config.load("calpuff")["runs"] | {"prime_year_index": 0, "prime_months": [1, 2]}
+    )
+    monkeypatch.setitem(config.load("calpuff"), "numerics", {"month": 2, "refinement": 2, "ratio_band": [0.9, 1.1]})
+    monkeypatch.setitem(config.load("calpuff"), "quantiles", {"levels": [[50.0, 100.5, 50.0]]})
     unit = {"dates": np.arange(3 * 96), "flags": flags, "chi": {"G1": aermod_hours / 4, "B1": aermod_hours}}
     monkeypatch.setattr(sensitivity, "base_run", lambda: None)
     monkeypatch.setattr(sensitivity, "near_receptors", lambda: NEAR)
@@ -482,7 +498,7 @@ def test_tables_are_written_after_the_last_run_and_in_order(step):
         ("prime_2031_01", 2, 0, 48, (2031, 1, 1)),
         ("prime_2031_02", 2, 48, 96, (2031, 2, 1)),
     ]
-    assert step[5] == ("isc_fine_2031_02", 1, 48, 96, (2031, 2, 1), 2 * calpuff.GRID_CELLS, calpuff.GRID_KM / 2)
+    assert step[5] == ("isc_fine_2031_02", 1, 48, 96, (2031, 2, 1), 2 * calpuff.grid_cells(), calpuff.grid_km() / 2)
     assert step[6:] == [f"calpuff_{name}.csv" if name != "settings" else "settings.csv" for name in TABLES]
 
 
@@ -496,7 +512,7 @@ def test_tables_are_written_after_the_last_run_and_in_order(step):
 )
 def test_no_table_is_written_when_the_comparison_fails(step, monkeypatch, setting):
     part, name, value = setting
-    monkeypatch.setitem(calpuff.SETTINGS[part], name, value)
+    monkeypatch.setitem(config.load("calpuff")[part], name, value)
     if name == "carryover_hours":
         monkeypatch.setattr(calpuff, "_word", str)
     with pytest.raises((runs.RunError, ConfigError)):
@@ -563,7 +579,7 @@ def test_tables_of_the_step(step):
     # Hours in all, missing, with a temperature filled, calm, compared, of PRIME, compared there, after the missing one, calm on top.
     assert [value for _, value in table("hours")] == ["288", "1", "6", "2", "285", "78", "76", "2", "1"]
     labels = [label for label, _ in table("hours")]
-    assert (labels[0], labels[3], labels[4]) == (calpuff.HOURS_TOTAL, calpuff.HOURS_CALM, calpuff.HOURS_COMPARED_ISC)
+    assert (labels[0], labels[3], labels[4]) == (calpuff.hours_total(), calpuff.HOURS_CALM, calpuff.HOURS_COMPARED_ISC)
     assert labels[1].startswith("hours AERMET marks missing, ")
     assert labels[2].startswith("hours whose temperature AERMET substituted ")
     assert labels[5:] == [
@@ -599,7 +615,7 @@ def short_years(calm=(), missing=()):
 
 
 def test_one_run_per_year_and_one_per_listed_month(monkeypatch):
-    monkeypatch.setitem(calpuff.SETTINGS, "runs", {"prime_year_index": 1, "prime_months": [2]})
+    monkeypatch.setitem(config.load("calpuff"), "runs", {"prime_year_index": 1, "prime_months": [2]})
     assert calpuff._jobs(short_years()) == [
         ("isc_2031", "isc", slice(0, 96), (2031, 1, 1)),
         ("isc_2032", "isc", slice(96, 192), (2032, 1, 1)),
@@ -609,7 +625,7 @@ def test_one_run_per_year_and_one_per_listed_month(monkeypatch):
 
 
 def test_label_names_the_year_of_the_prime_runs(monkeypatch):
-    monkeypatch.setitem(calpuff.SETTINGS, "runs", {"prime_year_index": 1, "prime_months": [2]})
+    monkeypatch.setitem(config.load("calpuff"), "runs", {"prime_year_index": 1, "prime_months": [2]})
     hours = np.ones((3 * 96, 1), dtype=np.float32)
     data = calpuff.Compared(short_years(), hours, hours, hours)
     assert calpuff._comparison_rows(data)[2]["period"] == "hours of 2032 that the PRIME runs completed"
@@ -633,7 +649,7 @@ def test_runs_are_joined_on_the_hours_of_the_clock():
 
 
 def test_hours_that_a_filled_hour_or_a_start_can_reach(monkeypatch):
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "carryover_hours", 2)
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "carryover_hours", 2)
     missing = np.isin(np.arange(9), [2, 3, 6])
     assert np.nonzero(calpuff._after_missing(missing))[0].tolist() == [4, 5, 7, 8]
     jobs = [
@@ -645,8 +661,42 @@ def test_hours_that_a_filled_hour_or_a_start_can_reach(monkeypatch):
     assert np.nonzero(calpuff._first_hours(jobs, "prime", 9))[0].tolist() == [3, 4]
 
 
+@pytest.mark.parametrize(
+    ("hours", "want"),
+    [(0, [1, 2, 3]), (1, [9, 1, 2]), (-1, [2, 3, 9]), (3, [9, 9, 9]), (-3, [9, 9, 9]), (4, [9, 9, 9]), (-4, [9, 9, 9])],
+)
+def test_shift_brings_no_hour_from_the_other_end(hours, want):
+    values = np.array([[1, 10], [2, 20], [3, 30]])
+    moved = calpuff._shifted(values, hours, 9)
+    assert moved[:, 0].tolist() == want
+    assert values.tolist() == [[1, 10], [2, 20], [3, 30]]
+
+
+def test_missing_hour_at_the_end_does_not_reach_the_start(monkeypatch):
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "carryover_hours", 2)
+    assert not calpuff._after_missing(np.arange(6) == 5).any()
+    assert np.nonzero(calpuff._after_missing(np.arange(6) == 0))[0].tolist() == [1, 2]
+
+
+@pytest.mark.parametrize("end", [0, -1])
+def test_alignment_leaves_out_the_hours_beyond_both_ends(monkeypatch, end):
+    # One hour at an end of the record is high enough to lower any correlation in which it stands beside the other end.
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "alignment_lag_h", 1)
+    aermod_hours = np.repeat(np.arange(3.0 * 96)[:, None] % 7, 2, axis=1)
+    aermod_hours[end] = 1e6
+    near = {0: -1, -1: 1}[end]  # the shift that sets this hour beside the other end when the record is wrapped
+    late = np.full_like(aermod_hours, np.nan)
+    if near == -1:
+        late[:-1] = aermod_hours[1:]
+    else:
+        late[1:] = aermod_hours[:-1]
+    late[np.isnan(late)] = 0.0
+    rows = calpuff._alignment_rows(calpuff.Compared(short_years(), aermod_hours, late, late))
+    assert {row["calpuff_hour_minus_aermod_hour"]: row["correlation_of_fields"] for row in rows}[near] == 1.0
+
+
 def test_alignment_finds_the_shift_between_the_clocks(monkeypatch):
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "alignment_lag_h", 2)
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "alignment_lag_h", 2)
     aermod_hours = np.random.default_rng(1).random((3 * 96, 2))
     late = np.roll(aermod_hours, 1, axis=0)
     rows = calpuff._alignment_rows(calpuff.Compared(short_years(), aermod_hours, late, late))
@@ -670,7 +720,7 @@ def test_alignment_of_a_constant_field_is_an_error():
 
 
 def test_missing_hour_is_not_among_the_highest(monkeypatch):
-    monkeypatch.setitem(calpuff.SETTINGS["comparison"], "top_hours_fraction", 2 / (3 * 96))
+    monkeypatch.setitem(config.load("calpuff")["comparison"], "top_hours_fraction", 2 / (3 * 96))
     isc = np.ones((3 * 96, 1))
     isc[[10, 20, 30]] = [[50.0], [90.0], [40.0]]
     data = calpuff.Compared(short_years(calm=[30], missing=[20]), isc, isc, isc)

@@ -16,23 +16,24 @@ def test_arm2_is_applied_to_the_summed_nox():
     assert both < 2 * one
 
 
-@pytest.mark.parametrize("category", sorted(post.ARM2_COEFFICIENTS))
+@pytest.mark.parametrize("category", sorted(post.arm2_coefficients()))
 def test_arm2_ratio_stays_within_the_guidance_bounds(category):
     ratio = post.arm2_ratio(np.arange(0.0, 3000.0, 0.5), category)
-    assert ratio.min() >= post.ARM2_MIN
-    assert ratio.max() <= post.ARM2_MAX
+    low, high = post.arm2_bounds()
+    assert ratio.min() >= low
+    assert ratio.max() <= high
 
 
 def test_arm2_urban_curve_is_held_at_its_floor():
     # The fitted polynomial reaches 0.2 at 571 ug/m3 and swings above 1 by 1,200.
     assert post.arm2_floor_from("urban") == pytest.approx(571.0, abs=1.0)
-    assert np.polynomial.polynomial.polyval(1200.0, post.ARM2_COEFFICIENTS["urban"]) > 1.0
-    assert post.arm2_ratio(np.array([1200.0]), "urban")[0] == post.ARM2_MIN
+    assert np.polynomial.polynomial.polyval(1200.0, post.arm2_coefficients()["urban"]) > 1.0
+    assert post.arm2_ratio(np.array([1200.0]), "urban")[0] == post.arm2_bounds()[0]
 
 
 def test_search_that_ends_before_the_floor_is_an_error(monkeypatch):
     # Up to 500 ug/m3 the urban curve stays above 0.2, and an endless range would let the ratio follow it to 1.1.
-    monkeypatch.setattr(post, "FLOOR_SEARCH_UG_M3", [0.0, 500.0, 1.0])
+    monkeypatch.setitem(config.load("no2")["arm2"], "floor_search_ug_m3", [0.0, 500.0, 1.0])
     with pytest.raises(ConfigError, match=r"floor_search_ug_m3 .* ends before the curve 'urban' falls to 0\.2"):
         post.arm2_ratio(np.array([1200.0]), "urban")
 
@@ -40,7 +41,7 @@ def test_search_that_ends_before_the_floor_is_an_error(monkeypatch):
 def three_engines(monkeypatch, clock):
     """A day of three engines and a boiler at one receptor, where the second engine gives the highest NO2 and the third
     the highest NOx. The coastal curve gives 76.0, 83.1 and 75.4 ug/m3 of NO2."""
-    load = post.GOVERNING_LOAD["NOx"]
+    load = post.governing_load()["NOx"]
     chi = {
         config.site()["boiler"]["id"]: np.zeros((24, 1), dtype=np.float32),
         post.aermod.source_id(1, load): np.full((24, 1), 100.0, dtype=np.float32),

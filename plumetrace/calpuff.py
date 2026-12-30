@@ -42,21 +42,11 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from . import aermod, bpip, config, inventory, landcover, met, post, runs, sensitivity, units
+from . import aermod, bpip, config, inventory, met, post, runs, sensitivity, units
 from .schema import ConfigError
 
 LOG = logging.getLogger(__name__)
 CODE = runs.code_version(__file__, units.__file__, config.__file__)      # the code that turns the program's output into the stored files
-
-SETTINGS = config.load("calpuff")
-# Column of the share of receptor-hours within the comparison factor, named after the factor.
-PAIRS_FIELD = f"pairs_within_factor_{SETTINGS['comparison']['pair_factor']:g}_pct"
-GRID_CELLS = SETTINGS["grid"]["cells"]            # cells each way of the square grid
-GRID_KM = SETTINGS["grid"]["cell_km"]             # km, cell size
-SPECIES = SETTINGS["species"]["name"]             # species name in the control file and the output files
-
-# Elevations: the same datum as the AERMOD runs, so that both models see the same geometry.
-DATUM_M = config.load("aermod")["elevations"]["datum_elevation_m"]     # m, base of every source and receptor
 
 MBDW = {"isc": 1, "prime": 2}          # CALPUFF's building downwash switch
 LABEL = {"isc": "ISC-type", "prime": "PRIME"}
@@ -75,8 +65,37 @@ def _one_to(n: int) -> str:
     return words[0] if n == 1 else ", ".join(words[:-1]) + " or " + words[-1]
 
 
-# Quantities of results/calpuff_hours.csv that the checks look up by name.
-HOURS_TOTAL = f"hours in the {_word(len(config.site()['meteorology']['years']))} years"
+def species() -> str:
+    """Species name in the control file and the output files."""
+    return config.load("calpuff")["species"]["name"]
+
+
+def grid_cells() -> int:
+    """Cells each way of the square grid."""
+    return config.load("calpuff")["grid"]["cells"]
+
+
+def grid_km() -> float:
+    """Cell size in km."""
+    return config.load("calpuff")["grid"]["cell_km"]
+
+
+def _datum_m() -> float:
+    """Base elevation (m) of every source and receptor, the datum of the AERMOD runs, so that both models see the same geometry."""
+    return config.load("aermod")["elevations"]["datum_elevation_m"]
+
+
+def _pairs_field() -> str:
+    """Column of the share of receptor-hours within the comparison factor, named after the factor."""
+    return f"pairs_within_factor_{config.load('calpuff')['comparison']['pair_factor']:g}_pct"
+
+
+def hours_total() -> str:
+    """The count of all hours in results/calpuff_hours.csv, which the checks look up by this name."""
+    return f"hours in the {_word(len(config.site()['meteorology']['years']))} years"
+
+
+# Other quantities of that table that the checks look up by name.
 HOURS_CALM = "calm hours, skipped by AERMOD and modelled by CALPUFF"
 HOURS_COMPARED_ISC = f"hours compared, {LABEL['isc']} downwash"
 
@@ -113,13 +132,14 @@ def prepare_met(work, hours: slice) -> dict:
     missing and calm flags of the hours written and the count of temperatures
     filled.
     """
+    tag = met.base_tag()
     unit = aermod.load_unit("unit")
-    source = aermod.met_used("unit", met.TAG)
+    source = aermod.met_used("unit", tag)
     missing = unit["flags"][1][hours]                  # flags[0] marks calm hours, flags[1] missing hours, as AERMOD lists them
     calm = unit["flags"][0][hours]
-    sfc = (source / f"{met.TAG}.sfc").read_text(encoding="ascii", errors="replace").splitlines()
+    sfc = (source / f"{tag}.sfc").read_text(encoding="ascii", errors="replace").splitlines()
     header, all_sfc = sfc[0], sfc[1:]
-    all_pfl = (source / f"{met.TAG}.pfl").read_text(encoding="ascii", errors="replace").splitlines()
+    all_pfl = (source / f"{tag}.pfl").read_text(encoding="ascii", errors="replace").splitlines()
     sfc, pfl = all_sfc[hours], all_pfl[hours]
     if len(sfc) != len(pfl) or len(sfc) != len(missing):
         raise ValueError("surface, profile and flag records do not line up")
@@ -210,22 +230,23 @@ def _one_species(text: str) -> str:
     dropped.
     """
     names = ("SO2", "SO4", "NO", "NO2", "HNO3", "NO3", "PM10")       # the species of the demonstration file
+    modelled = species()
     out = []
     for line in text.split("\n"):
         m = re.match(r"^!\s*CSPEC\s*=\s*([A-Z0-9]+)\s*!", line)
         if m:
             if m.group(1) == names[0]:
-                out.append(f"! CSPEC = {SPECIES} !         !END!")
+                out.append(f"! CSPEC = {modelled} !         !END!")
             continue
         m = re.match(r"^!\s*([A-Z0-9]+)\s*=(.*)!\s*$", line)
         if m and m.group(1) in names:
             count = m.group(2).count(",") + 1
             if m.group(1) == names[0] and count == 4:
                 # Group 3b: modelled, emitted, not deposited, in no output group.
-                out.append(f"!          {SPECIES}  =         1,               1,           0,                 0   !")
+                out.append(f"!          {modelled}  =         1,               1,           0,                 0   !")
             elif m.group(1) == names[0] and count == 7:
                 # Group 5: concentrations saved on disk and not printed, and no fluxes.
-                out.append(f"!          {SPECIES} =     0,           1,           0,           0,           0,           0,           0   !")
+                out.append(f"!          {modelled} =     0,           1,           0,           0,           0,           0,           0   !")
             continue
         out.append(line)
     return "\n".join(out)
@@ -242,18 +263,18 @@ Setting = tuple[str, Any, str]          # name of an option in the control file,
 
 def _option(*names: str) -> list[Setting]:
     """Options as configured, each with the note on that setting."""
-    c = SETTINGS["control"]
+    c = config.load("calpuff")["control"]
     return [(name, c[name], _note(name, c[name])) for name in names]
 
 
 def _turbulence_is_computed() -> bool:
     """Whether CALPUFF computes the turbulence that the profile file lacks."""
-    return SETTINGS["control"]["MDISP"] == MICROMETEOROLOGY
+    return config.load("calpuff")["control"]["MDISP"] == MICROMETEOROLOGY
 
 
 def _run_settings(start: tuple[int, int, int], n_hours: int) -> list[Setting]:
     """Run control: the period, the species and the meteorological files."""
-    c = SETTINGS["control"]
+    c = config.load("calpuff")["control"]
     offset = config.site()["site"]["utc_offset_h"]
     zone = "Pacific Standard Time" if offset == PACIFIC_OFFSET_H else "local standard time"
     return [
@@ -268,7 +289,7 @@ def _run_settings(start: tuple[int, int, int], n_hours: int) -> list[Setting]:
 
 def _technical_settings(mbdw: int) -> list[Setting]:
     """The technical options, BC guideline Table 7.1."""
-    c = SETTINGS["control"]
+    c = config.load("calpuff")["control"]
     profiles = _option("MCTURB") if _turbulence_is_computed() else [("MCTURB", c["MCTURB"], "not used with this choice of MDISP")]
     return [
         *_option("MGAUSS", "MCTADJ", "MCTSG", "MSLUG", "MTRANS", "MTIP"), ("MBDW", mbdw, "building downwash: 1 ISC-type, 2 PRIME"),
@@ -279,9 +300,10 @@ def _technical_settings(mbdw: int) -> list[Setting]:
     ]
 
 
-def _grid_settings(cells: int, cell_km: float) -> list[Setting]:
-    """The grid, which carries the puffs and scales the sampling step. The meteorology is one station."""
-    c, site = SETTINGS["control"], config.site()
+def _grid_settings(cells: int | None, cell_km: float | None) -> list[Setting]:
+    """The grid, which carries the puffs and scales the sampling step, by default the configured one. The meteorology is one station."""
+    c, site = config.load("calpuff")["control"], config.site()
+    cells, cell_km = grid_cells() if cells is None else cells, grid_km() if cell_km is None else cell_km
     centre = site["receptors"]["centre_m"]
     half = cells * cell_km / 2.0                     # km, half the width of the grid
     utm_zone = int((site["site"]["longitude"] + 180.0) // 6.0) + 1
@@ -300,7 +322,7 @@ def _grid_settings(cells: int, cell_km: float) -> list[Setting]:
 
 def _output_settings() -> list[Setting]:
     """What the program writes, and the chemistry inputs that are not used."""
-    c = SETTINGS["control"]
+    c = config.load("calpuff")["control"]
     return [
         ("ICON", c["ICON"], "hourly concentrations saved"), ("IDRY", c["IDRY"], ""), ("IWET", c["IWET"], ""), ("IVIS", c["IVIS"], ""),
         ("LCOMPRS", c["LCOMPRS"], "no compression, so the file can be read record by record"),
@@ -311,9 +333,10 @@ def _output_settings() -> list[Setting]:
 
 def _station_settings() -> list[Setting]:
     """Site values of the single station. CALPUFF takes longitude in degrees west as positive."""
-    c, m = SETTINGS["control"], config.site()["meteorology"]
+    c, m = config.load("calpuff")["control"], config.site()["meteorology"]
+    roughness = config.load("landcover")["method"]["airport_developed_z0_m"]      # m, urban cells under the airport rule
     return [
-        ("Z0IN", f"{landcover.AIRPORT_DEVELOPED_Z0:g}", "roughness of the measurement site, replaced hour by hour from the surface file"),
+        ("Z0IN", f"{roughness:g}", "roughness of the measurement site, replaced hour by hour from the surface file"),
         ("ELEVIN", f"{m['surface_elevation_m']:.1f}", "station elevation"),
         ("XLATIN", f"{m['surface_latitude']:.3f}", "station latitude"), ("XLONIN", f"{-m['surface_longitude']:.3f}", "station longitude, degrees west (CALPUFF counts west as positive)"),
         ("ANEMHT", f"{m['anemometer_height_m']:.1f}", "anemometer height"),
@@ -343,10 +366,10 @@ def _source_lines(sources: list[dict], rates: dict) -> list[str]:
     diameter, exit velocity, exit temperature (K), the downwash flag (1. =
     building downwash applies) and the emission rate in g/s.
     """
-    block = []
+    block, datum = [], _datum_m()
     for n, s in enumerate(sources, start=1):
         block += [f"   {n} ! SRCNAM = {s['id']} !",
-                  f"   {n} ! X = {s['xy'][0] / units.M_PER_KM:.4f}, {s['xy'][1] / units.M_PER_KM:.4f}, {s['height']:.2f}, {DATUM_M:.1f}, "
+                  f"   {n} ! X = {s['xy'][0] / units.M_PER_KM:.4f}, {s['xy'][1] / units.M_PER_KM:.4f}, {s['height']:.2f}, {datum:.1f}, "
                   f"{s['diameter']:.3f}, {s['velocity']:.3f}, {s['temperature']:.2f}, 1., {rates[s['id']]:.6E} !",
                   f"   {n} ! ZPLTFM  =       .0 !",                  # no platform
                   f"   {n} ! FMFAC  =      1.0 !   !END!"]          # momentum flux factor, the program default
@@ -371,8 +394,8 @@ def _building_lines(sources: list[dict], downwash: dict, mbdw: int) -> list[str]
 
 def _receptor_lines(receptor_rows: list[dict]) -> list[str]:
     """Discrete receptors (17b): x and y in km, ground elevation and height above ground in m."""
-    flagpole = config.site()["receptors"]["flagpole_m"]
-    return [f"   {n} ! X = {float(r['x']) / units.M_PER_KM:.5f}, {float(r['y']) / units.M_PER_KM:.5f}, {DATUM_M:.1f}, {flagpole:.1f} !   !END!"
+    flagpole, datum = config.site()["receptors"]["flagpole_m"], _datum_m()
+    return [f"   {n} ! X = {float(r['x']) / units.M_PER_KM:.5f}, {float(r['y']) / units.M_PER_KM:.5f}, {datum:.1f}, {flagpole:.1f} !   !END!"
             for n, r in enumerate(receptor_rows, start=1)]
 
 
@@ -405,12 +428,13 @@ def _settings_table(settings: list[Setting], text: str) -> list[dict]:
 
 def control_file(template: str, sources: list[dict], rates: dict, downwash: dict, receptor_rows: list[dict],
                  start: tuple[int, int, int], n_hours: int, mbdw: int,
-                 cells: int = GRID_CELLS, cell_km: float = GRID_KM) -> tuple[str, list[dict]]:
+                 cells: int | None = None, cell_km: float | None = None) -> tuple[str, list[dict]]:
     """The CALPUFF control file for this case, and the list of its settings.
 
     ``start`` is the first day (year, month, day), ``n_hours`` the length of
     the run, ``mbdw`` the downwash switch (``MBDW``), ``rates`` the NOx rate of
-    each source in g/s and ``downwash`` the parsed BPIPPRM table. The settings
+    each source in g/s and ``downwash`` the parsed BPIPPRM table. The grid
+    is the configured one unless ``cells`` and ``cell_km`` are given. The settings
     list holds a row for every option set with a note, for the table in
     ``models/calpuff/settings.csv``.
     """
@@ -418,7 +442,7 @@ def control_file(template: str, sources: list[dict], rates: dict, downwash: dict
         *_run_settings(start, n_hours), *_technical_settings(mbdw), *_grid_settings(cells, cell_km), *_output_settings(), *_station_settings(),
         ("NPT1", len(sources), "point sources"), ("NREC", len(receptor_rows), "discrete receptors"),
     ]
-    unused = set(SETTINGS["control"]) - {name for name, _, _ in settings}
+    unused = set(config.load("calpuff")["control"]) - {name for name, _, _ in settings}
     if unused:
         raise KeyError(f"options in calpuff.toml that the control file does not set: {', '.join(sorted(unused))}")
     text = _with_settings(template, settings)
@@ -486,6 +510,7 @@ def read_con(path, n_receptors: int) -> tuple[list[dt.datetime], np.ndarray]:
 
     # Hours: a time record and a source record of 32 bytes each, then the values.
     first = 2 + n_comments + HEADER_AFTER_COMMENTS
+    modelled = species()
     wanted = 15 + 4 * n_receptors                             # species and layer, then 4-byte reals
     ends, rows = [], []
     for k in range(first, len(records), 3):
@@ -504,8 +529,8 @@ def read_con(path, n_receptors: int) -> tuple[list[dt.datetime], np.ndarray]:
         if length != wanted:
             raise ValueError(f"{path}: hour {len(ends) + 1} holds {(length - 15) // 4} receptor values, not {n_receptors}")
         name = data[offset:offset + 12].decode("ascii", errors="replace").strip()      # twelve characters, then the layer
-        if name != SPECIES:
-            raise ValueError(f"{path}: species {name!r} where {SPECIES!r} was expected")
+        if name != modelled:
+            raise ValueError(f"{path}: species {name!r} where {modelled!r} was expected")
         ends.append(end)
         rows.append(np.frombuffer(data, dtype="<f4", count=n_receptors, offset=offset + 15))
     return ends, np.array(rows).reshape(-1, n_receptors) * units.UG_PER_G
@@ -557,7 +582,7 @@ def _check_run(work, start: tuple[int, int, int], n_hours: int, n_receptors: int
 
 
 def run(tag: str, mbdw: int, hours: slice, start: tuple[int, int, int], downwash: dict,
-        cells: int = GRID_CELLS, cell_km: float = GRID_KM) -> np.ndarray:
+        cells: int | None = None, cell_km: float | None = None) -> np.ndarray:
     """One CALPUFF run of the full-load engines and the boiler, with their NOx rates.
 
     Returns hourly concentrations in ug/m3 for the hours of the run, one
@@ -584,7 +609,7 @@ def run(tag: str, mbdw: int, hours: slice, start: tuple[int, int, int], downwash
             # The run. Starts are staggered under a lock, and the runs themselves overlap.
             with _START:
                 r.launch([exe, "CALPUFF.INP"], config.load("runs")["limits_s"]["calpuff"])
-                time.sleep(SETTINGS["runs"]["start_delay_s"])
+                time.sleep(config.load("calpuff")["runs"]["start_delay_s"])
             r.wait(may_crash=may_stop)
             ended = _store_hours(r.folder, start, n_hours, len(rows), flags["temperature_filled"], may_stop)
             if r.crashed and ended == COMPLETED:
@@ -626,8 +651,9 @@ def emission_rates(sources: list[dict]) -> dict:
 
 def _balance_rows(work) -> list[list[str]]:
     """The species lines of CALPUFF's hourly mass balance file, one an hour, as fields."""
+    name = species()
     lines = (work / "MASSBAL.DAT").read_text(encoding="ascii", errors="replace").splitlines()
-    return [parts for parts in map(str.split, lines) if len(parts) == 12 and parts[3] == SPECIES]
+    return [parts for parts in map(str.split, lines) if len(parts) == 12 and parts[3] == name]
 
 
 def mass_balance(work) -> dict:
@@ -654,7 +680,7 @@ def _pairs(reference: np.ndarray, series: np.ndarray) -> tuple[np.ndarray, np.nd
     A threshold that no value exceeds leaves nothing to compare, and a
     reference of zero throughout gives no ratio. Both are errors.
     """
-    threshold = SETTINGS["comparison"]["pair_threshold_ug_m3"]
+    threshold = config.load("calpuff")["comparison"]["pair_threshold_ug_m3"]
     above = (reference > threshold) | (series > threshold)
     if not above.any():
         raise ConfigError(f"neither model exceeds comparison.pair_threshold_ug_m3 = {threshold:g} in config/calpuff.toml, so no pair is left")
@@ -665,7 +691,7 @@ def _pairs(reference: np.ndarray, series: np.ndarray) -> tuple[np.ndarray, np.nd
 
 def _within_factor_pct(ratio: np.ndarray) -> float:
     """Share of ratios within the pairing factor of 1, both ways, in %."""
-    factor = SETTINGS["comparison"]["pair_factor"]
+    factor = config.load("calpuff")["comparison"]["pair_factor"]
     return float(np.mean((ratio >= 1.0 / factor) & (ratio <= factor)) * units.PERCENT)
 
 
@@ -695,7 +721,7 @@ def _row(period: str, model: str, downwash: str, series: np.ndarray, reference: 
     at least that many days. Hours outside ``use`` count as zero. Ratios are
     left empty for the reference itself.
     """
-    rank = SETTINGS["comparison"]["period_rank"]
+    rank = config.load("calpuff")["comparison"]["period_rank"]
     days = int(use.reshape(-1, 24).any(axis=1).sum())
     if not three_year_form and days < rank:
         raise runs.RunError(f"the {period} lie on {days} days, and comparison.period_rank in config/calpuff.toml asks for rank {rank} "
@@ -712,17 +738,17 @@ def _row(period: str, model: str, downwash: str, series: np.ndarray, reference: 
     row = {"period": period, "model": model, "downwash": downwash, "hours": int(use.sum()),
            "highest_1h": round(float(kept.max()), 1), "statistic": round(form(kept), 1), "mean": round(float(c.mean(dtype=np.float64)), 2)}
     if series is reference:
-        row |= {"ratio_highest": "", "ratio_statistic": "", "ratio_mean": "", PAIRS_FIELD: "", "correlation_of_pairs": ""}
+        row |= {"ratio_highest": "", "ratio_statistic": "", "ratio_mean": "", _pairs_field(): "", "correlation_of_pairs": ""}
     else:
         above, ratio = _pairs(a, c)
         base = form(ref)
         if not base:
             raise runs.RunError(f"the statistic of the reference model is zero for {period}, and no ratio to it can be formed")
-        threshold = SETTINGS["comparison"]["pair_threshold_ug_m3"]
+        threshold = config.load("calpuff")["comparison"]["pair_threshold_ug_m3"]
         what = f"AERMOD and {model} with {downwash} downwash ({period}, pairs above {threshold:g} ug/m3 in either model)"
         row |= {"ratio_highest": round(row["highest_1h"] / float(ref.max()), 2), "ratio_statistic": round(row["statistic"] / base, 2),
                 "ratio_mean": round(row["mean"] / float(a.mean(dtype=np.float64)), 2),
-                PAIRS_FIELD: round(_within_factor_pct(ratio), 1),
+                _pairs_field(): round(_within_factor_pct(ratio), 1),
                 "correlation_of_pairs": _correlation(a[above], c[above], what)}
     row["highest_in_calm_hours"] = round(float(np.nanmax(series[calm])), 1) if calm is not None and calm.any() else ""
     return row
@@ -736,7 +762,7 @@ def _carry_row(downwash: str, hours: str, series: np.ndarray, reference: np.ndar
     a, c = reference[use], np.nan_to_num(series[use])
     return {"downwash": downwash, "hours": hours, "hours_compared": int(use.sum()),
             "ratio_highest": round(float(c.max() / a.max()), 3), "ratio_mean": round(float(c.mean(dtype=np.float64) / a.mean(dtype=np.float64)), 3),
-            PAIRS_FIELD: round(_within_factor_pct(_pairs(a, c)[1]), 1)}
+            _pairs_field(): round(_within_factor_pct(_pairs(a, c)[1]), 1)}
 
 
 class Compared(NamedTuple):
@@ -750,7 +776,7 @@ class Compared(NamedTuple):
     @property
     def prime_year(self) -> int:
         """The year that the PRIME runs cover."""
-        return self.clock.years[SETTINGS["runs"]["prime_year_index"]]
+        return self.clock.years[config.load("calpuff")["runs"]["prime_year_index"]]
 
     @property
     def reached(self) -> np.ndarray:
@@ -780,7 +806,7 @@ def _job(clock: post.Clock, tag: str, downwash: str, year: int, month: int | Non
 
 def _jobs(clock: post.Clock) -> list[Job]:
     """One run per year with ISC-type downwash, then one per listed month with PRIME."""
-    plan = SETTINGS["runs"]
+    plan = config.load("calpuff")["runs"]
     prime_year = clock.years[plan["prime_year_index"]]
     return [*(_job(clock, f"isc_{year}", "isc", year) for year in clock.years),
             *(_job(clock, f"prime_{prime_year}_{month:02d}", "prime", prime_year, month) for month in plan["prime_months"])]
@@ -788,7 +814,7 @@ def _jobs(clock: post.Clock) -> list[Job]:
 
 def _run_all(jobs: list[Job], downwash: dict) -> list[np.ndarray]:
     """The concentrations of every run, several runs at a time."""
-    with ThreadPoolExecutor(max_workers=SETTINGS["runs"]["workers"]) as pool:
+    with ThreadPoolExecutor(max_workers=config.load("calpuff")["runs"]["workers"]) as pool:
         return list(pool.map(lambda job: run(job.tag, MBDW[job.downwash], job.hours, job.start, downwash), jobs))
 
 
@@ -837,11 +863,25 @@ def _comparison_rows(data: Compared) -> list[dict]:
     ]
 
 
+def _shifted(values: np.ndarray, hours: int, beyond) -> np.ndarray:
+    """``values`` moved to later hours, or to earlier ones when ``hours`` is negative. Hours from beyond the record hold ``beyond``."""
+    moved = np.full_like(values, beyond)
+    if hours < 0:
+        moved[:hours] = values[-hours:]
+    else:
+        moved[hours:] = values[:max(len(values) - hours, 0)]
+    return moved
+
+
 def _after_missing(missing: np.ndarray) -> np.ndarray:
-    """The hours that follow a missing hour within the carry-over time and are not missing themselves."""
+    """The hours that follow a missing hour within the carry-over time and are not missing themselves.
+
+    No missing hour is taken to lie before the record, because the first run
+    starts there with clean air.
+    """
     after = np.zeros_like(missing)
-    for lag in range(1, SETTINGS["comparison"]["carryover_hours"] + 1):
-        after |= np.roll(missing, lag)
+    for lag in range(1, config.load("calpuff")["comparison"]["carryover_hours"] + 1):
+        after |= _shifted(missing, lag, False)
     return after & ~missing
 
 
@@ -850,7 +890,7 @@ def _first_hours(jobs: list[Job], downwash: str, n: int) -> np.ndarray:
     starts = np.zeros(n, dtype=bool)
     for job in jobs:
         if job.downwash == downwash:
-            starts[job.hours.start:job.hours.start + SETTINGS["comparison"]["carryover_hours"]] = True
+            starts[job.hours.start:job.hours.start + config.load("calpuff")["comparison"]["carryover_hours"]] = True
     return starts
 
 
@@ -863,7 +903,7 @@ def _carry_rows(data: Compared, jobs: list[Job]) -> list[dict]:
     every run shows how much the comparison depends on them.
     """
     clock, after = data.clock, _after_missing(data.clock.missing)
-    count = _word(SETTINGS["comparison"]["carryover_hours"])
+    count = _word(config.load("calpuff")["comparison"]["carryover_hours"])
     without = f"without the {count} hours after each missing hour and the first {count} hours of each run"
     rows = []
     for option, series, use in [("isc", data.isc, clock.valid), ("prime", data.prime, data.both)]:
@@ -874,13 +914,13 @@ def _carry_rows(data: Compared, jobs: list[Job]) -> list[dict]:
 
 def _fine_job(clock: post.Clock) -> Job:
     """The month of the first year that is run again with finer cells, which shortens the puff sampling step."""
-    first, month = clock.years[0], SETTINGS["numerics"]["month"]
+    first, month = clock.years[0], config.load("calpuff")["numerics"]["month"]
     return _job(clock, f"isc_fine_{first}_{month:02d}", "isc", first, month)
 
 
 def _numerics_rows(job: Job, base: np.ndarray, fine: np.ndarray) -> list[dict]:
     """The numerical sensitivity, from the valid hours of the run ``job`` with base cells and with fine ones."""
-    low, high = SETTINGS["numerics"]["ratio_band"]
+    low, high = config.load("calpuff")["numerics"]["ratio_band"]
     ratio = _pairs(base, fine)[1]
     return [
         {"quantity": f"hours compared ({job.start[0]}-{job.start[1]:02d}, {LABEL['isc']} downwash)", "value": len(base)},
@@ -888,7 +928,7 @@ def _numerics_rows(job: Job, base: np.ndarray, fine: np.ndarray) -> list[dict]:
         {"quantity": "mean over all receptors and hours, fine cells over base cells",
          "value": round(float(fine.mean(dtype=np.float64) / base.mean(dtype=np.float64)), 3)},
         {"quantity": f"receptor-hours within {(high - 1.0) * units.PERCENT:.0f}% of each other, where either exceeds "
-                     f"{SETTINGS['comparison']['pair_threshold_ug_m3']:g} ug/m3 (%)",
+                     f"{config.load('calpuff')['comparison']['pair_threshold_ug_m3']:g} ug/m3 (%)",
          "value": round(float(np.mean((ratio >= low) & (ratio <= high)) * units.PERCENT), 1)},
     ]
 
@@ -906,16 +946,16 @@ def _calm_on_top(data: Compared) -> tuple[int, int]:
     """The count of the highest hours by CALPUFF value, ISC-type downwash, missing hours set aside, and how many of them are calm."""
     clock = data.clock
     hourly_max = np.where(clock.missing, 0.0, data.isc.max(axis=1))
-    n_top = int(round(SETTINGS["comparison"]["top_hours_fraction"] * clock.n))
+    n_top = int(round(config.load("calpuff")["comparison"]["top_hours_fraction"] * clock.n))
     return n_top, int(clock.calm[np.argsort(hourly_max)[-n_top:]].sum())
 
 
 def _hours_rows(data: Compared, filled: int) -> list[dict]:
     """Hour accounting. ``filled`` counts the temperatures that were written into the profile files of the yearly runs."""
-    clock, comparison = data.clock, SETTINGS["comparison"]
+    clock, comparison = data.clock, config.load("calpuff")["comparison"]
     n_top, calm_on_top = _calm_on_top(data)
     return [
-        {"quantity": HOURS_TOTAL, "value": int(clock.n)},
+        {"quantity": hours_total(), "value": int(clock.n)},
         {"quantity": "hours AERMET marks missing, given the meteorology of the last valid hour and left out of every comparison",
          "value": int(clock.missing.sum())},
         {"quantity": "hours whose temperature AERMET substituted in the surface file only, written into the profile file as well "
@@ -932,12 +972,15 @@ def _hours_rows(data: Compared, filled: int) -> list[dict]:
 
 
 def _alignment_rows(data: Compared) -> list[dict]:
-    """Alignment of the two clocks. The concentration fields of the two models must correlate best with no shift."""
+    """Alignment of the two clocks. The concentration fields of the two models must correlate best with no shift.
+
+    An hour that the shift takes from beyond the record is left out.
+    """
     valid, rows = data.clock.valid, []
-    max_lag = SETTINGS["comparison"]["alignment_lag_h"]
+    max_lag = config.load("calpuff")["comparison"]["alignment_lag_h"]
     for lag in range(-max_lag, max_lag + 1):
-        shifted = np.roll(data.isc, -lag, axis=0)            # CALPUFF at hour t + lag beside AERMOD at hour t
-        ok = valid & np.roll(valid, -lag)
+        shifted = _shifted(data.isc, -lag, np.nan)           # CALPUFF at hour t + lag beside AERMOD at hour t
+        ok = valid & _shifted(valid, -lag, False)
         rows.append({"calpuff_hour_minus_aermod_hour": lag,
                      "correlation_of_fields": _correlation(data.aermod[ok].ravel(), shifted[ok].ravel(), f"the two models at a shift of {lag} h")})
     return rows
@@ -946,7 +989,7 @@ def _alignment_rows(data: Compared) -> list[dict]:
 def _quantile_rows(data: Compared) -> list[dict]:
     """Quantiles of the highest receptor value of each compared hour, for the figure."""
     valid, both = data.clock.valid, data.both
-    levels = np.concatenate([np.arange(*level) for level in SETTINGS["quantiles"]["levels"]])
+    levels = np.concatenate([np.arange(*level) for level in config.load("calpuff")["quantiles"]["levels"]])
     sets = {"aermod_three_years": data.aermod[valid].max(axis=1), "calpuff_isc_three_years": data.isc[valid].max(axis=1),
             "aermod_prime_hours": data.aermod[both].max(axis=1), "calpuff_prime": data.prime[both].max(axis=1)}
     return [{"percentile": round(float(q), 2), **{k: round(float(np.percentile(v, q)), 3) for k, v in sets.items()}} for q in levels]
@@ -956,7 +999,7 @@ def _log_rows(rows: list[dict]) -> None:
     """One line for each row of the comparison."""
     for row in rows:
         LOG.info(f"calpuff: {row['period'][:28]:<28} {row['model']:<8} {row['downwash']:<9} highest hour {row['highest_1h']:>8}  statistic {row['statistic']:>8}  "
-                 f"mean {row['mean']:>6}  within a factor of {SETTINGS['comparison']['pair_factor']:g} {row[PAIRS_FIELD]}  calm {row['highest_in_calm_hours']}")
+                 f"mean {row['mean']:>6}  within a factor of {config.load('calpuff')['comparison']['pair_factor']:g} {row[_pairs_field()]}  calm {row['highest_in_calm_hours']}")
 
 
 def build() -> list[dict]:
@@ -981,8 +1024,8 @@ def build() -> list[dict]:
     data = Compared(clock, _aermod_hours(unit["chi"], rates), isc, prime)
     rows, carry = _comparison_rows(data), _carry_rows(data, jobs)
 
-    again, refinement = _fine_job(clock), SETTINGS["numerics"]["refinement"]
-    fine = run(again.tag, MBDW[again.downwash], again.hours, again.start, downwash, cells=refinement * GRID_CELLS, cell_km=GRID_KM / refinement)
+    again, refinement = _fine_job(clock), config.load("calpuff")["numerics"]["refinement"]
+    fine = run(again.tag, MBDW[again.downwash], again.hours, again.start, downwash, cells=refinement * grid_cells(), cell_km=grid_km() / refinement)
     use = clock.valid[again.hours]
     numerics = _numerics_rows(again, isc[again.hours][use], fine[use])
 

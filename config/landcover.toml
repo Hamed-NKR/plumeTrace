@@ -1,5 +1,6 @@
 # plumeTrace land cover: surface characteristics for AERMET by the manual
-# method of the BC guideline (section 4.3), from the 2020 Land Cover of Canada.
+# method of the BC guideline (section 4.3), from the 2020 Land Cover of Canada,
+# and the colours and names of the land use types on the location map.
 # The station and site positions are case values and stay in site.toml.
 
 [service]
@@ -45,11 +46,33 @@ radius_m = 3000.0              # m, radius of the land use shares around the not
 "17" = "urban"                 # urban and built-up
 "18" = "water"
 
+# Land use types on the location map. Every type of the roughness table needs a
+# colour and a legend name of its own.
+[land_use.colours]
+"water" = "#c9dcec"
+"urban" = "#e2e1dc"
+"cultivated land" = "#ead9a6"
+"grassland" = "#d7e4b8"
+"desert shrubland" = "#c9cfa0"
+"coniferous forest" = "#9dbb97"
+"deciduous forest" = "#b5cfa8"
+"swamp" = "#b9d6cf"
+
+[land_use.labels]
+"water" = "water"
+"urban" = "urban and built-up"
+"cultivated land" = "cropland"
+"grassland" = "grassland"
+"desert shrubland" = "shrubland"
+"coniferous forest" = "needleleaf forest"
+"deciduous forest" = "broadleaf and mixed forest"
+"swamp" = "wetland"
+
 # ------------------------------------------------------------- guideline tables
 # BC guideline Tables 4.2 (roughness), 4.3 (albedo) and 4.4a, b, c (Bowen ratio
 # for dry, average and wet conditions). Every row lists the seasons in the
-# order of "seasons". The row order of each table sets the order of the land use
-# types in the code and in the output tables.
+# order of "seasons". The row order of the roughness table sets the order of the
+# land use types in the code and in the output tables.
 
 [tables]
 seasons = ["spring", "summer", "autumn", "winter"]

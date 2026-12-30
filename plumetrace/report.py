@@ -20,11 +20,6 @@ from pathlib import Path
 from . import config
 from .schema import load_text as load_text  # for the modules that take their words from here
 
-SETTINGS = config.load("report")
-# The CALPUFF comparison's rank and factor, for the table headings (config/calpuff.toml).
-_CALPUFF = config.load("calpuff")["comparison"]
-_PAIRS_FIELD = f"pairs_within_factor_{_CALPUFF['pair_factor']:g}_pct"      # as calpuff.PAIRS_FIELD
-PAGES = SETTINGS["pages"]                                 # the names of the tables that each page has to hold
 CHECK_FILES = ("hand_checks.csv", "check_report.csv")      # result files that the check-report step writes
 
 # Words for counts and ranks in table labels and result notes.
@@ -111,7 +106,7 @@ def annual() -> str:
     rows = config.read_csv(config.RESULTS / "annual_emissions.csv")
     return _table(["Source", "Activity", "Hours per unit and year", "Pollutant", "t/y"],
                   [[r["source"], r["activity"], f"{float(r['hours_per_unit_per_year']):.0f}", r["pollutant"], _n(r["t_per_year"], 2)]
-                   for r in rows if r["pollutant"] in SETTINGS["annual"]["pollutants"]], "llrlr")
+                   for r in rows if r["pollutant"] in config.load("report")["annual"]["pollutants"]], "llrlr")
 
 
 def hand_checks() -> str:
@@ -159,7 +154,7 @@ def surface() -> str:
     shares = config.read_csv(config.RESULTS / "landcover_shares.csv")
     text = _table(["Season", "Albedo", "Bowen ratio", "Roughness by sector (m)"], out)
     for place in dict.fromkeys(r["place"] for r in shares):
-        top = [r for r in shares if r["place"] == place and float(r["share"]) >= SETTINGS["surface"]["min_land_share"]]
+        top = [r for r in shares if r["place"] == place and float(r["share"]) >= config.load("report")["surface"]["min_land_share"]]
         text += f"\n\nLand cover, {place}: " + ", ".join(f"{r['land_type']} {float(r['share']):.0%}" for r in top) + "."
     return text
 
@@ -239,9 +234,16 @@ def baseline_methods() -> str:
                     _n(r["total_hour_of_day_baseline_ug_m3"]), f"{float(r['hour_of_day_pct_of_objective']):,.0f}%"] for r in rows], "llrrrr")
 
 
+def _pairs_field(settings: dict) -> str:
+    """Column of ``calpuff_comparison.csv`` and ``calpuff_carryover.csv`` with the share of pairs within the factor, as ``calpuff`` names it."""
+    return f"pairs_within_factor_{settings['pair_factor']:g}_pct"
+
+
 def calpuff_comparison() -> str:
     """AERMOD and CALPUFF side by side, one table per compared period; ratios to AERMOD in brackets."""
     rows = config.read_csv(config.RESULTS / "calpuff_comparison.csv")
+    settings = config.load("calpuff")["comparison"]          # the rank and the factor of the headings
+    pairs = _pairs_field(settings)
     years = count_word(len(config.site()["meteorology"]["years"])).capitalize()    # the first period is every model year
 
     def cell(r, key, ratio):
@@ -252,10 +254,10 @@ def calpuff_comparison() -> str:
         sub = [r for r in rows if r["period"] == period]
         out.append(f"**{_cap(period)}** ({int(sub[0]['hours']):,} hours)\n\n" + _table(
             ["Model", "Downwash", "Highest 1-hour NOx (µg/m³)",
-             f"{years}-year 98th percentile statistic (µg/m³)" if k == 0 else f"{rank_words(_CALPUFF['period_rank']).capitalize()} daily maximum (µg/m³)", "Mean over all receptors and hours (µg/m³)",
-             f"Receptor-hours within a factor of {factor_text(_CALPUFF['pair_factor'])}", "Correlation of receptor-hours", "Highest value in a calm hour (µg/m³)"],
+             f"{years}-year 98th percentile statistic (µg/m³)" if k == 0 else f"{rank_words(settings['period_rank']).capitalize()} daily maximum (µg/m³)", "Mean over all receptors and hours (µg/m³)",
+             f"Receptor-hours within a factor of {factor_text(settings['pair_factor'])}", "Correlation of receptor-hours", "Highest value in a calm hour (µg/m³)"],
             [[r["model"], r["downwash"], cell(r, "highest_1h", "ratio_highest"), cell(r, "statistic", "ratio_statistic"), cell(r, "mean", "ratio_mean"),
-              f"{float(r[_PAIRS_FIELD]):.0f}%" if r[_PAIRS_FIELD] else "",
+              f"{float(r[pairs]):.0f}%" if r[pairs] else "",
               f"{float(r['correlation_of_pairs']):.2f}" if r["correlation_of_pairs"] else "",
               _n(r["highest_in_calm_hours"]) if r["highest_in_calm_hours"] else ("not modelled" if r["model"] == "AERMOD" else "")] for r in sub], "llrrrrrr"))
     return "\n\n".join(out)
@@ -272,9 +274,11 @@ def calpuff_alignment() -> str:
 def calpuff_carryover() -> str:
     """CALPUFF against AERMOD by downwash option and by the hours used."""
     rows = config.read_csv(config.RESULTS / "calpuff_carryover.csv")
-    return _table(["Downwash", "Hours used", "Hours", "Highest hour, ratio to AERMOD", "Mean, ratio to AERMOD", f"Receptor-hours within a factor of {factor_text(_CALPUFF['pair_factor'])}"],
+    settings = config.load("calpuff")["comparison"]
+    pairs = _pairs_field(settings)
+    return _table(["Downwash", "Hours used", "Hours", "Highest hour, ratio to AERMOD", "Mean, ratio to AERMOD", f"Receptor-hours within a factor of {factor_text(settings['pair_factor'])}"],
                   [[r["downwash"], _cap(r["hours"]), f"{int(r['hours_compared']):,}", f"{float(r['ratio_highest']):.2f}", f"{float(r['ratio_mean']):.2f}",
-                    f"{float(r[_PAIRS_FIELD]):.0f}%"] for r in rows], "llrrrr")
+                    f"{float(r[pairs]):.0f}%"] for r in rows], "llrrrr")
 
 
 def calpuff_numerics() -> str:
@@ -324,7 +328,7 @@ def sensitivity() -> str:
 
     def cell(r, key):
         change = float(r[f"{key}_change_pct"])
-        shown = r["case"] != "base" and abs(change) >= SETTINGS["sensitivity"]["min_change_pct_shown"]
+        shown = r["case"] != "base" and abs(change) >= config.load("report")["sensitivity"]["min_change_pct_shown"]
         return _n(r[f"{key}_ug_m3"]) + (f" ({change:+.0f}%)" if shown else "")
 
     rows = config.read_csv(path)
@@ -396,7 +400,7 @@ def _is_current(path: Path, tables: list[str]) -> bool:
 
 def stale() -> list[str]:
     """Pages that are missing, that lack a table or whose tables differ from the result files."""
-    return [page for page, tables in PAGES.items() if not _is_current(config.ROOT / page, tables)]
+    return [page for page, tables in config.load("report")["pages"].items() if not _is_current(config.ROOT / page, tables)]
 
 
 def build() -> None:
@@ -407,7 +411,7 @@ def build() -> None:
     without its closing marker would overwrite the text after it. ``stale``
     still lists that page.
     """
-    for page, tables in PAGES.items():
+    for page, tables in config.load("report")["pages"].items():
         path = config.ROOT / page
         if not path.exists():
             print(f"tables: PROBLEM: {page} is missing")

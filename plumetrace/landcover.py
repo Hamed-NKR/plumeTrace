@@ -38,29 +38,25 @@ from PIL import Image
 
 from . import config, units
 
-_SETTINGS = config.load("landcover")
 
-SERVICE = _SETTINGS["service"]["url"]
-COVERAGE = _SETTINGS["service"]["coverage"]
-CELL = _SETTINGS["grid"]["cell_m"]                     # m
-GRID_ORIGIN = tuple(_SETTINGS["grid"]["origin_m"])     # outer corner of the national grid, EPSG:3979
+def tables() -> dict:
+    """BC guideline Tables 4.2, 4.3 and 4.4 (a, b, c): ``roughness`` (m), ``albedo`` and ``bowen`` by moisture class.
 
-# Column order of the guideline tables below.
-SEASONS = list(_SETTINGS["tables"]["seasons"])
+    Each land use type has one value for each of ``seasons``, in that order.
+    The key order of the roughness table fixes the index of each type in
+    ``type_array`` and the column order of the output tables.
+    """
+    return config.load("landcover")["tables"]
 
-# BC guideline Tables 4.2, 4.3 and 4.4 (a, b, c), one tuple per land use type in
-# the order of SEASONS. The key order of ROUGHNESS fixes the index of each type
-# in type_array() and the column order of the output tables.
-ROUGHNESS = {name: tuple(row) for name, row in _SETTINGS["tables"]["roughness"].items()}
-ALBEDO = {name: tuple(row) for name, row in _SETTINGS["tables"]["albedo"].items()}
-BOWEN = {moisture: {name: tuple(row) for name, row in table.items()}
-         for moisture, table in _SETTINGS["tables"]["bowen"].items()}
 
-# 2020 Land Cover of Canada class to the land use type of BC guideline Table 4.1.
-CLASS_TO_TYPE = {int(code): land_type for code, land_type in _SETTINGS["class_to_type"].items()}
+def class_to_type() -> dict[int, str]:
+    """The class of the 2020 Land Cover of Canada to the land use type of BC guideline Table 4.1."""
+    return {int(code): land_type for code, land_type in config.load("landcover")["class_to_type"].items()}
 
-# Roughness (m) given to urban cells around the station under the airport rule.
-AIRPORT_DEVELOPED_Z0 = _SETTINGS["method"]["airport_developed_z0_m"]
+
+def _cell() -> float:
+    """Side of a raster cell (m)."""
+    return config.load("landcover")["grid"]["cell_m"]
 
 
 # ----------------------------------------------------------------- map projection
@@ -111,8 +107,9 @@ def to_geographic(easting: np.ndarray, northing: np.ndarray) -> tuple[np.ndarray
 
 def _snap(value: float, origin: float, down: bool) -> float:
     """A grid coordinate (m) moved down or up to the nearest cell edge of the national grid."""
-    steps = (value - origin) / CELL
-    return origin + (math.floor(steps) if down else math.ceil(steps)) * CELL
+    cell = _cell()
+    steps = (value - origin) / cell
+    return origin + (math.floor(steps) if down else math.ceil(steps)) * cell
 
 
 def fetch(lat_min: float, lat_max: float, lon_min: float, lon_max: float, name: str = "window"):
@@ -125,22 +122,25 @@ def fetch(lat_min: float, lat_max: float, lon_min: float, lon_max: float, name: 
     """
     # The box corners are projected and the window widened to whole cells, so
     # that the returned cells are those of the national grid.
+    settings = config.load("landcover")
+    service, cell = settings["service"], settings["grid"]["cell_m"]
+    east0, north0 = settings["grid"]["origin_m"]             # outer corner of the national grid
     corners = [to_grid(lat, lon) for lat in (lat_min, lat_max) for lon in (lon_min, lon_max)]
-    e_min = _snap(min(c[0] for c in corners), GRID_ORIGIN[0], True)
-    e_max = _snap(max(c[0] for c in corners), GRID_ORIGIN[0], False)
-    n_min = _snap(min(c[1] for c in corners), GRID_ORIGIN[1], True)
-    n_max = _snap(max(c[1] for c in corners), GRID_ORIGIN[1], False)
+    e_min = _snap(min(c[0] for c in corners), east0, True)
+    e_max = _snap(max(c[0] for c in corners), east0, False)
+    n_min = _snap(min(c[1] for c in corners), north0, True)
+    n_max = _snap(max(c[1] for c in corners), north0, False)
     folder = config.RAW / "landcover"
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{name}_{COVERAGE}.tif"
+    path = folder / f"{name}_{service['coverage']}.tif"
     if not path.exists():
         # WCS 1.1.1 GetCoverage request for the box, as GeoTIFF.
-        url = (f"{SERVICE}?service=WCS&version=1.1.1&request=GetCoverage&identifier={COVERAGE}"
+        url = (f"{service['url']}?service=WCS&version=1.1.1&request=GetCoverage&identifier={service['coverage']}"
                f"&BoundingBox={e_min:.0f},{n_min:.0f},{e_max:.0f},{n_max:.0f},urn:ogc:def:crs:EPSG::3979"
                "&format=image/geotiff")
         agent = f"{config.site()['project']['name']} land cover fetch"
         request = urllib.request.Request(url, headers={"User-Agent": agent})
-        with urllib.request.urlopen(request, timeout=_SETTINGS["service"]["timeout_s"]) as response:
+        with urllib.request.urlopen(request, timeout=service["timeout_s"]) as response:
             path.write_bytes(response.read())
     image = Image.open(path)
     classes = np.asarray(image)
@@ -148,8 +148,8 @@ def fetch(lat_min: float, lat_max: float, lon_min: float, lon_max: float, name: 
     # a window on another grid would misplace every cell.
     scale = image.tag_v2.get(33550)      # ModelPixelScaleTag
     tie = image.tag_v2.get(33922)        # ModelTiepointTag: raster (i, j, k), then model (x, y, z) of that point
-    if scale is None or tie is None or abs(scale[0] - CELL) > 1e-6:
-        raise ValueError(f"the land cover window is not on the {CELL:g} m national grid")
+    if scale is None or tie is None or abs(scale[0] - cell) > 1e-6:
+        raise ValueError(f"the land cover window is not on the {cell:g} m national grid")
     return classes, float(tie[3]), float(tie[4])
 
 
@@ -160,8 +160,9 @@ def cell_geometry(classes: np.ndarray, west: float, north: float, lat0: float, l
     two of the four arrays.
     """
     rows, cols = classes.shape
-    east = west + (np.arange(cols) + 0.5) * CELL
-    nrth = north - (np.arange(rows) + 0.5) * CELL
+    cell = _cell()
+    east = west + (np.arange(cols) + 0.5) * cell
+    nrth = north - (np.arange(rows) + 0.5) * cell
     ee, nn = np.meshgrid(east, nrth)
     lat, lon = to_geographic(ee, nn)
     # Local plane around the point. Grid north is not true north this far from
@@ -173,9 +174,9 @@ def cell_geometry(classes: np.ndarray, west: float, north: float, lat0: float, l
 
 def type_array(classes: np.ndarray) -> np.ndarray:
     """Index into the land use types for every cell (-1 where the class has no type)."""
-    names = list(ROUGHNESS)
+    names = list(tables()["roughness"])
     out = np.full(classes.shape, -1, dtype=int)
-    for code, land_type in CLASS_TO_TYPE.items():
+    for code, land_type in class_to_type().items():
         out[classes == code] = names.index(land_type)
     return out
 
@@ -188,10 +189,11 @@ def _season_index(season: str, south_coast: bool | None = None) -> int:
     setting in ``config/landcover.toml``.
     """
     if south_coast is None:
-        south_coast = _SETTINGS["method"]["winter_uses_autumn"]
+        south_coast = config.load("landcover")["method"]["winter_uses_autumn"]
+    seasons = tables()["seasons"]
     if season == "winter" and south_coast:
-        return SEASONS.index("autumn")
-    return SEASONS.index(season)
+        return seasons.index("autumn")
+    return seasons.index(season)
 
 
 def _weighted_z0(types: np.ndarray, distance: np.ndarray, col: int, airport_z0: float | None = None) -> float:
@@ -201,9 +203,10 @@ def _weighted_z0(types: np.ndarray, distance: np.ndarray, col: int, airport_z0: 
     point does not take all the weight. ``airport_z0`` replaces the table value
     of urban cells.
     """
-    names = list(ROUGHNESS)
-    weights = 1.0 / np.maximum(distance, CELL / 2)
-    values = np.array([ROUGHNESS[names[i]][col] for i in types])
+    roughness = tables()["roughness"]
+    names = list(roughness)
+    weights = 1.0 / np.maximum(distance, _cell() / 2)
+    values = np.array([roughness[names[i]][col] for i in types])
     if airport_z0 is not None:
         values = np.where(types == names.index("urban"), airport_z0, values)
     return float(np.exp(np.sum(weights * np.log(values)) / np.sum(weights)))
@@ -219,8 +222,8 @@ def station_characteristics(lat0: float, lon0: float, moisture: str | None = Non
     ``n_sectors`` and ``airport`` default to ``config/landcover.toml``;
     ``moisture`` is carried through as a label only, as every class is computed.
     """
-    method = _SETTINGS["method"]
-    area = _SETTINGS["around_station"]
+    settings = config.load("landcover")
+    method, area, guideline = settings["method"], settings["around_station"], settings["tables"]
     moisture = moisture if moisture is not None else method["moisture"]
     n_sectors = n_sectors if n_sectors is not None else method["sectors"]
     airport = airport if airport is not None else method["airport_rule"]
@@ -228,7 +231,7 @@ def station_characteristics(lat0: float, lon0: float, moisture: str | None = Non
     classes, west, north = fetch(lat0 - dlat, lat0 + dlat, lon0 - dlon, lon0 + dlon, "station")
     distance, bearing, dx, dy = cell_geometry(classes, west, north, lat0, lon0)
     types = type_array(classes)
-    names = list(ROUGHNESS)
+    names = list(guideline["roughness"])
     width = 360.0 / n_sectors           # degrees
     half = area["box_half_width_m"]
     near = (distance <= area["roughness_radius_m"]) & (types >= 0)
@@ -244,8 +247,8 @@ def station_characteristics(lat0: float, lon0: float, moisture: str | None = Non
         cell_types = types[in_sector]
         shares = {names[i]: float((cell_types == i).mean()) for i in range(len(names)) if (cell_types == i).any()}
         z0 = {season: _weighted_z0(cell_types, distance[in_sector], _season_index(season),
-                                   AIRPORT_DEVELOPED_Z0 if airport else None)
-              for season in SEASONS}
+                                   method["airport_developed_z0_m"] if airport else None)
+              for season in guideline["seasons"]}
         dominant = max(shares, key=shares.get)
         sectors.append({"sector": k + 1, "start_deg": start, "end_deg": end, "cells": int(in_sector.sum()),
                         "shares": shares, "dominant": dominant, "z0": z0})
@@ -254,11 +257,11 @@ def station_characteristics(lat0: float, lon0: float, moisture: str | None = Non
     # class) over the square box, without weighting.
     box_types = types[box]
     albedo, bowen = {}, {}
-    for season in SEASONS:
+    for season in guideline["seasons"]:
         col = _season_index(season)
-        albedo[season] = float(np.mean([ALBEDO[names[i]][col] for i in box_types]))
-        bowen[season] = {m: float(np.exp(np.mean(np.log([BOWEN[m][names[i]][col] for i in box_types]))))
-                         for m in BOWEN}
+        albedo[season] = float(np.mean([guideline["albedo"][names[i]][col] for i in box_types]))
+        bowen[season] = {m: float(np.exp(np.mean(np.log([table[names[i]][col] for i in box_types]))))
+                         for m, table in guideline["bowen"].items()}
     box_shares = {names[i]: float((box_types == i).mean()) for i in range(len(names)) if (box_types == i).any()}
     return {"sectors": sectors, "albedo": albedo, "bowen": bowen, "box_shares": box_shares,
             "moisture": moisture, "classes": classes, "west": west, "north": north}
@@ -270,17 +273,18 @@ def setting(lat0: float, lon0: float, radius_m: float | None = None, name: str =
     The roughness uses the same radius and weighting as at the station, over
     all directions. ``radius_m`` defaults to ``config/landcover.toml``.
     """
-    area = _SETTINGS["around_site"]
+    settings = config.load("landcover")
+    area = settings["around_site"]
     radius_m = radius_m if radius_m is not None else area["radius_m"]
     dlat, dlon = area["window_deg"]
     classes, west, north = fetch(lat0 - dlat, lat0 + dlat, lon0 - dlon, lon0 + dlon, name)
     distance, _, _, _ = cell_geometry(classes, west, north, lat0, lon0)
     types = type_array(classes)
-    names = list(ROUGHNESS)
+    names = list(settings["tables"]["roughness"])
     inside = (distance <= radius_m) & (types >= 0)
     shares = {names[i]: float((types[inside] == i).mean()) for i in range(len(names)) if (types[inside] == i).any()}
-    near = (distance <= _SETTINGS["around_station"]["roughness_radius_m"]) & (types >= 0)
-    z0 = {season: _weighted_z0(types[near], distance[near], _season_index(season)) for season in SEASONS}
+    near = (distance <= settings["around_station"]["roughness_radius_m"]) & (types >= 0)
+    z0 = {season: _weighted_z0(types[near], distance[near], _season_index(season)) for season in settings["tables"]["seasons"]}
     return {"shares": shares, "z0_1km": z0}
 
 
@@ -292,17 +296,18 @@ def build() -> dict:
     """
     site = config.site()
     met = site["meteorology"]
-    station_area = _SETTINGS["around_station"]
+    settings = config.load("landcover")
+    station_area = settings["around_station"]
     roughness_km = station_area["roughness_radius_m"] / units.M_PER_KM
     box_km = 2 * station_area["box_half_width_m"] / units.M_PER_KM
-    site_km = _SETTINGS["around_site"]["radius_m"] / units.M_PER_KM
+    site_km = settings["around_site"]["radius_m"] / units.M_PER_KM
     result = station_characteristics(met["surface_latitude"], met["surface_longitude"])
 
     # AERMET's sector table: one row per sector and season. Albedo and Bowen
     # ratio are the same in every sector; the roughness varies.
     rows = []
     for s in result["sectors"]:
-        for season in SEASONS:
+        for season in settings["tables"]["seasons"]:
             rows.append({"season": season, "sector": s["sector"], "start_deg": int(s["start_deg"]),
                          "end_deg": int(s["end_deg"]), "albedo": round(result["albedo"][season], 3),
                          "bowen_average": round(result["bowen"][season]["average"], 3),
@@ -316,7 +321,7 @@ def build() -> dict:
     for s in result["sectors"]:
         row = {"sector": s["sector"], "start_deg": int(s["start_deg"]), "end_deg": int(s["end_deg"]),
                f"cells_within_{roughness_km:g}km": s["cells"], "dominant_type": s["dominant"]}
-        for land_type in ROUGHNESS:
+        for land_type in settings["tables"]["roughness"]:
             row[land_type.replace(" ", "_") + "_share"] = round(s["shares"].get(land_type, 0.0), 3)
         sector_rows.append(row)
     config.write_csv(config.RESULTS / "landcover_sectors_met_station.csv", sector_rows)

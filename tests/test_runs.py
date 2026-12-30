@@ -320,7 +320,7 @@ def test_calpuff_step_compares_with_a_base_run_of_the_present_case(monkeypatch):
     monkeypatch.setattr(aermod, "load_unit", load)
     with pytest.raises(Reached):
         calpuff.build()
-    loads = (sensitivity.NOX_LOAD, sensitivity.CASES["test_load"]["load_percent"])
+    loads = (sensitivity.base_load(), sensitivity.cases()["test_load"]["load_percent"])
     assert order == [("sens_base", len(sensitivity.sources(loads=loads))), "sens_base"]
 
 
@@ -898,9 +898,9 @@ def calpuff_folder(root, written, log, listing="  End of run -- Clock time: 04:5
     hours = []
     for k in range(written):
         clock = struct.pack("<8i", 2031, 1, k, 0, 2031, 1, k + 1, 0)
-        hours += [clock, b" " * 32, calpuff.SPECIES.encode().ljust(15) + struct.pack("<2f", 1e-6 * k, 2e-6)]
+        hours += [clock, b" " * 32, calpuff.species().encode().ljust(15) + struct.pack("<2f", 1e-6 * k, 2e-6)]
     (root / "CPUF.CON").write_bytes(b"".join(map(framed, head + hours)))
-    balance = [f"2031 1 {k + 1} {calpuff.SPECIES}" + " 1.0" * 8 for k in range(written)]
+    balance = [f"2031 1 {k + 1} {calpuff.species()}" + " 1.0" * 8 for k in range(written)]
     (root / "MASSBAL.DAT").write_text("\n".join(["header", *balance]) + "\n")
     (root / "run.log").write_text(log)
     (root / "CPUF.LST").write_text(listing)
@@ -1174,7 +1174,7 @@ def play_calpuff(played, monkeypatch):
     monkeypatch.setattr(calpuff, "emission_rates", lambda sources: {})
     monkeypatch.setattr(calpuff, "prepare_met", lambda work, hours: {"missing": [False] * 4, "temperature_filled": 0})
     monkeypatch.setattr(calpuff, "control_file", lambda *given: ("control file", [{"setting": "a", "value": 1}]))
-    monkeypatch.setitem(calpuff.SETTINGS["runs"], "start_delay_s", 0)
+    monkeypatch.setitem(config.load("calpuff")["runs"], "start_delay_s", 0)
     return "calpuff", lambda: calpuff.run("case", 1, slice(0, 4), (2031, 1, 1), {})
 
 

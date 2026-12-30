@@ -52,7 +52,6 @@ import numpy as np
 
 from . import aermod, background, bpip, calpuff, config, inventory, met, post, report, units
 
-SETTINGS = config.load("checks")
 REPORT: list[dict] = []
 HAND_CHECKS = config.RESULTS / "hand_checks.csv"
 CHECK_REPORT = config.RESULTS / "check_report.csv"
@@ -85,39 +84,34 @@ def _units_and_boiler() -> tuple[int, str]:
 def _worked_plant() -> Iterator[None]:
     """The inputs of ``[worked_cases]`` in the place of the configured case, until the decorated function returns.
 
-    The production modules read their settings when they are imported. These
-    are set to the fixed inputs here and put back afterwards, so a worked case
-    calls the same functions as the result steps, and its answer does not
-    depend on the site, the engines, the schedule or the statistics in use. The
+    The production modules read their settings through ``config.load``. It
+    gives them the fixed inputs here and the configuration again afterwards, so
+    a worked case calls the same functions as the result steps, and its answer
+    does not depend on the site, the engines, the schedule or the statistics in
+    use. Asking for a setting that is not among the inputs is an error. The
     checks run one after another, since the settings are those of the process.
     """
-    fixed = SETTINGS["worked_cases"]
-    scenarios, loads, arm2 = fixed["scenarios"], fixed["loads"], fixed["arm2"]
-    site = {"generator": {"unit": [{"id": name} for name in scenarios["scheduled_hours"]]}, "boiler": {"id": fixed["boiler_id"]},
-            "scenarios": scenarios, "baseline": {"station_category_for_arm2": fixed["no2_category"]}}
-    rates = fixed["rates_g_per_s"]
-    settings = [
-        (config, "site", lambda: site),
+    settings = config.load("checks")
+    fixed = settings["worked_cases"]
+    scenarios, rates = fixed["scenarios"], fixed["rates_g_per_s"]
+    files = {
+        "checks": settings,
+        "site": {"generator": {"unit": [{"id": name} for name in scenarios["scheduled_hours"]]}, "boiler": {"id": fixed["boiler_id"]},
+                 "scenarios": scenarios, "baseline": {"station_category_for_arm2": fixed["no2_category"]}},
+        "aermod": {"sources": {"id_format": fixed["source_id_format"]}, "loads": fixed["loads"],
+                   "pollutants": {"rate_from": {"NOx": "NOx", "PM2.5": "PM"}}},
+        "statistics": {"daily": fixed["statistics"]},
+        "no2": {"arm2": fixed["arm2"], "olm": fixed["olm"]},
+    }
+    replaced = [
+        (config, "load", files.__getitem__),
         (inventory, "generator_case", lambda load: {"rates_g_per_s": rates[str(load)]}),
         (inventory, "boiler_case", lambda: {"rates_g_per_s": rates["boiler"]}),
-        (aermod, "SETTINGS", aermod.SETTINGS | {"sources": {"id_format": fixed["source_id_format"]}}),
-        (aermod, "REFINED_LOADS", loads["refined_percent"]),
-        (post, "RATE_FROM", {"NOx": "NOx", "PM2.5": "PM"}),
-        (post, "GOVERNING_LOAD", loads["governing_percent"]),
-        (post, "EMERGENCY_LOADS", loads["emergency_percent"]),
-        (post, "MIN_VALID_HOURS", fixed["statistics"]["min_valid_hours"]),
-        (post, "P98_RANK_STEP_DAYS", fixed["statistics"]["p98_rank_step_days"]),
-        (background, "STATISTICS", {"daily": fixed["statistics"]}),
-        (post, "OLM_EQUILIBRIUM", fixed["olm"]["equilibrium_ratio"]),
-        (post, "ARM2_COEFFICIENTS", arm2["coefficients"]),
-        (post, "ARM2_MIN", arm2["ratio_bounds"][0]),
-        (post, "ARM2_MAX", arm2["ratio_bounds"][1]),
-        (post, "FLOOR_SEARCH_UG_M3", arm2["floor_search_ug_m3"]),
     ]
     # A name in this list that its module no longer has is an error, not a new attribute.
-    kept = [(module, name, getattr(module, name)) for module, name, _ in settings]
+    kept = [(module, name, getattr(module, name)) for module, name, _ in replaced]
     try:
-        for module, name, value in settings:
+        for module, name, value in replaced:
             setattr(module, name, value)
         yield
     finally:
@@ -170,11 +164,12 @@ def _curve_bounds() -> None:
     """The ARM2 curves of ``config/no2.toml`` that the results use, over the whole range of NOx."""
     # Every curve stays within the guidance's bounds over the whole NOx range, sampled every 0.5 ug/m3.
     nox = np.arange(0.0, 3000.0, 0.5)
-    for category in post.ARM2_COEFFICIENTS:
+    low, high = post.arm2_bounds()
+    for category in post.arm2_coefficients():
         ratio = post.arm2_ratio(nox, category)
         no2 = nox * ratio
-        ok = ratio.min() >= post.ARM2_MIN - 1e-12 and ratio.max() <= post.ARM2_MAX + 1e-12
-        _worked_row(f"ARM2 {category}: ratio within {post.ARM2_MIN:g} to {post.ARM2_MAX:g}", ok, f"{ratio.min():.3f} to {ratio.max():.3f}")
+        ok = ratio.min() >= low - 1e-12 and ratio.max() <= high + 1e-12
+        _worked_row(f"ARM2 {category}: ratio within {low:g} to {high:g}", ok, f"{ratio.min():.3f} to {ratio.max():.3f}")
     urban = nox * post.arm2_ratio(nox, "urban")
     drop = float(np.min(np.diff(urban)))
     _worked_row("ARM2 urban: NO2 behaviour as NOx rises", None,
@@ -286,7 +281,7 @@ def _unit_conversions() -> None:
     The factors (0.3048 m per ft, 0.745699872 kW per bhp, 46.0055 g/mol,
     24.465 L/mol) repeat ``units.py`` on purpose.
     """
-    given = SETTINGS["worked_cases"]["unit_conversions"]
+    given = config.load("checks")["worked_cases"]["unit_conversions"]
     deg_f, acfm, bhp, ppb = given["temperature_degf"], given["flow_cfm"], given["power_bhp"], given["no2_ppb"]
     kelvin, flow = units.degf_to_k(deg_f), units.CFM_TO_M3_PER_S * acfm
     power, no2 = units.BHP_TO_KW * bhp, units.ppb_to_ug_m3(ppb, units.M_NO2)
@@ -319,7 +314,7 @@ class _SyntheticPlant:
         self.clock = _SyntheticClock()
         count, self.boiler = _units_and_boiler()
         self.engines = range(1, count + 1)
-        self.full, self.half = max(aermod.REFINED_LOADS), min(aermod.REFINED_LOADS)       # the two load cases of the unit run
+        self.full, self.half = max(aermod.refined_loads()), min(aermod.refined_loads())       # the two load cases of the unit run
         self.full_rates = inventory.generator_case(self.full)["rates_g_per_s"]
         self.half_rates = inventory.generator_case(self.half)["rates_g_per_s"]
         self.boiler_rates = inventory.boiler_case()["rates_g_per_s"]
@@ -472,10 +467,11 @@ def _one_load_for_the_fleet(plant: _SyntheticPlant) -> None:
 def _arm2_floor() -> None:
     """Where the ARM2 polynomial stops being used. The answer, 571 ug/m3, is that of the urban curve."""
     start = post.arm2_floor_from("urban")
-    raw = float(np.polynomial.polynomial.polyval(1200.0, post.ARM2_COEFFICIENTS["urban"]))
+    floor = post.arm2_bounds()[0]
+    raw = float(np.polynomial.polynomial.polyval(1200.0, post.arm2_coefficients()["urban"]))
     held = float(post.arm2_ratio(np.array([1200.0]), "urban")[0])
-    _worked_row("ARM2 urban curve held at its floor past the fitted range", close(start, 571.0, absolute=1.0) and held == post.ARM2_MIN and raw > 1.0,
-                f"the polynomial first reaches {post.ARM2_MIN:g} at {start:.0f} ug/m3 and would give {raw:.2f} at 1,200; the ratio used there is {held:.1f}")
+    _worked_row("ARM2 urban curve held at its floor past the fitted range", close(start, 571.0, absolute=1.0) and held == floor and raw > 1.0,
+                f"the polynomial first reaches {floor:g} at {start:.0f} ug/m3 and would give {raw:.2f} at 1,200; the ratio used there is {held:.1f}")
 
 
 # ----------------------------------------------------------- 2. hand calculations
@@ -564,7 +560,7 @@ def _generator_nox(full: _FullLoad) -> dict:
 
 def _fuel_consumption(full: _FullLoad) -> dict:
     """The brake-specific fuel consumption, a cross-check of the fuel rate that the sulphur balance uses."""
-    limits = SETTINGS["hand_calculations"]
+    limits = config.load("checks")["hand_calculations"]
     bsfc = full.fuel_kg_per_h * units.G_PER_KG / (full.power.value * units.BHP_TO_KW)
     lo, hi = limits["bsfc_range_g_per_kwh"]
     typical = limits["bsfc_typical_g_per_kwh"]
@@ -587,7 +583,7 @@ def _exhaust_flow(full: _FullLoad) -> dict:
     exhaust_kg_h = flow * density * units.SECONDS_PER_HOUR
     air_fuel = (exhaust_kg_h - full.fuel_kg_per_h) / full.fuel_kg_per_h
     excess = air_fuel / units.DIESEL_STOICH_AFR
-    lo, hi = SETTINGS["hand_calculations"]["excess_air_range"]
+    lo, hi = config.load("checks")["hand_calculations"]["excess_air_range"]
     return _hand_row("exhaust flow implies a plausible air to fuel ratio", lo <= excess <= hi,
                      f"{flow:.3f} m3/s x {density:.4f} kg/m3 x 3600 s/h = {exhaust_kg_h:.0f} kg/h of exhaust; air to fuel = {air_fuel:.1f}, "
                      f"excess-air ratio {excess:.2f} (turbocharged diesel at full load: about {lo:g} to {hi:g})",
@@ -637,7 +633,7 @@ def _cycle_standard(full: _FullLoad) -> dict:
                      weighted <= limit < full.nox.value,
                      f"data sheet weighted over the D2 cycle {weighted:.2f} g/bhp-h, limit {limit:.2f}, full-load NOx alone {full.nox.text}",
                      check="certification standard is a cycle average",
-                     steps="D2 weights " + ", ".join(f"{w:.2f}" for w in inventory.D2_CYCLE_WEIGHTS.values()) + " on rate times power",
+                     steps="D2 weights " + ", ".join(f"{w:.2f}" for w in inventory.d2_cycle_weights().values()) + " on rate times power",
                      result=f"{weighted:.2f} g/bhp-h against a limit of {limit:.2f}", expectation="below the limit, while the full-load rate is above the number")
 
 
@@ -658,7 +654,7 @@ def _boiler_nox(reg: dict, boiler: dict) -> dict:
 
 def _boiler_velocity(boiler: dict) -> None:
     """The boiler's exit velocity, which has no row in ``results/hand_checks.csv``."""
-    lo, hi = SETTINGS["hand_calculations"]["boiler_velocity_range_m_per_s"]
+    lo, hi = config.load("checks")["hand_calculations"]["boiler_velocity_range_m_per_s"]
     velocity = boiler["velocity_m_per_s"]
     record("hand calculations", "boiler exit velocity is in a normal range", lo <= velocity <= hi,
            f"{velocity:.1f} m/s from {boiler['flow_m3_per_s']:.3f} m3/s wet at {boiler['temperature_k']:.0f} K")
@@ -670,9 +666,9 @@ def meteorology() -> None:
     """Group 3: the processed surface file against the model period, AERMOD's own flags and the screening inputs."""
     g = "meteorology"
     import calendar
-    site = config.site()
+    site, tag = config.site(), met.base_tag()
     years = site["meteorology"]["years"]
-    frame = met.read_sfc(met.finished_dir(met.TAG) / f"{met.TAG}.sfc")
+    frame = met.read_sfc(met.finished_dir(tag) / f"{tag}.sfc")
     expected = sum(366 if calendar.isleap(y) else 365 for y in years) * 24
     record(g, "hours in the surface file", len(frame) == expected, f"{len(frame)} of {expected} expected for {years}")
     last = frame.iloc[-1]
@@ -687,7 +683,7 @@ def meteorology() -> None:
     valid_t = frame.loc[frame["temperature"] < 900, "temperature"]
     tmin, tmax = float(valid_t.min()), float(valid_t.max())
     scr = site["screening"]
-    tol = SETTINGS["meteorology"]["screening_temperature_tol_k"]
+    tol = config.load("checks")["meteorology"]["screening_temperature_tol_k"]
     record(g, "screening temperature range equals the record", abs(tmin - scr["min_temperature_k"]) < tol and abs(tmax - scr["max_temperature_k"]) < tol,
            f"record {tmin:.1f} to {tmax:.1f} K, screening {scr['min_temperature_k']} to {scr['max_temperature_k']} K")
 
@@ -764,7 +760,7 @@ def _emergency_rates() -> dict:
 def _window_engine() -> tuple[int, str]:
     """The engine of the runs in the test window: its 1-based number and its source id at the governing load."""
     ids = [u["id"] for u in config.site()["generator"]["unit"]]
-    number = ids.index(SETTINGS["direct_runs"]["unit"]) + 1
+    number = ids.index(config.load("checks")["direct_runs"]["unit"]) + 1
     return number, aermod.source_id(number, config.load("aermod")["loads"]["governing_percent"]["NOx"])
 
 
@@ -823,7 +819,7 @@ def build_runs(rerun: bool = False) -> None:
 def _compare(name: str, native: np.ndarray, rebuilt: np.ndarray) -> None:
     """One row of group 4: AERMOD's own table against the same statistic from the unit responses, at every receptor."""
     worst = float(np.max(np.abs(rebuilt - native) / np.maximum(native, 1e-6)))
-    record("direct AERMOD runs", name, worst < SETTINGS["direct_runs"]["rel_tol"],
+    record("direct AERMOD runs", name, worst < config.load("checks")["direct_runs"]["rel_tol"],
            f"largest relative difference over {len(native):,} receptors {worst:.1e}; highest receptor {native.max():.2f} native, {rebuilt.max():.2f} from unit responses")
 
 
@@ -919,7 +915,7 @@ def ozone_limiting(unit: dict, clock) -> None:
 def calpuff_reader() -> None:
     """The reader of CALPUFF's concentration file, on small synthetic files written here."""
     g = "CALPUFF comparison"
-    modelled = f"{calpuff.SPECIES:<12}{1:>3}".encode("ascii")      # species name in twelve characters, then layer 1
+    modelled = f"{calpuff.species():<12}{1:>3}".encode("ascii")      # species name in twelve characters, then layer 1
 
     def framed(payload: bytes) -> bytes:
         """One unformatted record: the payload between two copies of its length."""
@@ -992,13 +988,13 @@ def calpuff_tables() -> None:
         return
     rows = config.read_csv(path)
     worst = max(abs(float(r["emitted_t"]) / float(r["expected_t"]) - 1.0) for r in rows)
-    record(g, "mass emitted by CALPUFF equals the emission rates times the hours", worst < SETTINGS["calpuff"]["mass_balance_rel_tol"],
+    record(g, "mass emitted by CALPUFF equals the emission rates times the hours", worst < config.load("checks")["calpuff"]["mass_balance_rel_tol"],
            "; ".join(f"{r['year']}: {r['emitted_t']} t against {r['expected_t']} t" for r in rows))
 
     # The hour accounting of the comparison against the meteorology step's summary.
     hours = {r["quantity"]: int(r["value"]) for r in config.read_csv(config.RESULTS / "calpuff_hours.csv")}
     summary = {r["quantity"]: r["value"] for r in config.read_csv(config.RESULTS / "met_summary.csv")}
-    same = (hours[calpuff.HOURS_TOTAL] == int(summary["rows_in_file"])
+    same = (hours[calpuff.hours_total()] == int(summary["rows_in_file"])
             and hours[calpuff.HOURS_CALM] == int(summary["calm_hours"])
             and hours[calpuff.HOURS_COMPARED_ISC] == int(summary["valid_model_hours"]))
     record(g, "hours compared equal the hours AERMOD models", same,
@@ -1030,7 +1026,7 @@ def pages(found_stale: list[str]) -> None:
     path = config.RESULTS / "sensitivity.csv"
     name = "sensitivity base case on the near receptors equals the full run"
     if path.exists():
-        tol = SETTINGS["pages"]
+        tol = config.load("checks")["pages"]
         base = next(r for r in config.read_csv(path) if r["case"] == "base")
         full = {(r["scenario"], r["pollutant"], r["method"].split(",")[0]): float(r["increment_ug_m3"])
                 for r in config.read_csv(config.RESULTS / "results_summary.csv")

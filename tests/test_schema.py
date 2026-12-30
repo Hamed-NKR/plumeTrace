@@ -266,6 +266,10 @@ def test_file_without_a_version_is_refused(files):
         ),
         ("landcover", "service/coverage", "EPSG3979-landcover-2020", "are the year of its edition"),
         ("landcover", "service/coverage", "landcover-0000", "are the year of its edition"),
+        ("landcover", "land_use/colours/water", "blue", "must be a # and six hexadecimal digits in small letters"),
+        ("landcover", "land_use/labels/water", "water ", "must be a name that starts with a letter or digit"),
+        ("landcover", "land_use/labels/water", "\u200bwater", "must be a name that starts with a letter or digit"),
+        ("landcover", "land_use/labels/lake", "lake", "has a name that must be one of"),
         ("landcover", "class_to_type/017", "water", "has a name that must be the number of a land cover class"),
         ("runs", "success/aermet/listing", "report.rpt", "must be '{name}.rpt', not 'report.rpt'"),
         ("runs", "success/calpuff/listing", "{name}.LST", "must be 'CPUF.LST', not '{name}.LST'"),
@@ -391,6 +395,7 @@ def small():
         "figures": {
             "common": {"disclaimer": "invented"},
             "style": {
+                "colours": {"surface": "#fcfcfb"},
                 "map_frame": {"arrow_tip_inset": 0.1, "arrow_label_inset": 0.2},
                 "site_marks": {"marker_pt": 6, "small_marker_pt": 3, "edge_width_pt": 1},
             },
@@ -406,6 +411,10 @@ def small():
         # A degree of longitude is 111.32 km at the site and half of that at the station, at 60 degrees north.
         "landcover": {
             "method": {"airport_rule": True},
+            "land_use": {
+                "colours": {"urban": "#000000", "water": "#0000ff"},
+                "labels": {"urban": "town", "water": "lake"},
+            },
             "tables": {"roughness": {"urban": [1, 1, 1, 1]}},
             "around_station": {"window_deg": [0.1, 0.1], "roughness_radius_m": 1000, "box_half_width_m": 5500},
             "around_site": {"window_deg": [0.03, 0.03], "radius_m": 3000},
@@ -862,6 +871,27 @@ def test_airport_rule_without_a_roughness_for_urban_land(small):
 
 def test_straight_corner_and_inward_corner_of_an_outline(small):
     with_value(small["site"], "boundary/corners_m", [[0, 0], [20, 0], [40, 0], [40, 40], [20, 30], [0, 40]])
+    assert schema.comparison_problems(small) == []
+
+
+def test_every_land_use_type_has_a_colour_and_a_name_of_its_own(small):
+    with_value(small["landcover"], "tables/roughness/swamp", [1, 1, 1, 1])
+    with_value(small["landcover"], "tables/roughness/cultivated land", [1, 1, 1, 1])
+    small["landcover"]["land_use"] = {
+        "colours": {"urban": "#000000", "swamp": "#000000", "cultivated land": "#fcfcfb"},
+        "labels": {"urban": "town", "swamp": "town"},
+    }
+    assert schema.comparison_problems(small) == [
+        "landcover.toml: land_use.colours.swamp must differ from that of urban, not '#000000'.",
+        "landcover.toml: land_use.labels.swamp must differ from that of urban, not 'town'.",
+        'landcover.toml: land_use.labels."cultivated land" is required for a type of tables.roughness, and is missing.',
+        'landcover.toml: land_use.colours."cultivated land" must differ from style.colours.surface in figures.toml, '
+        "not '#fcfcfb'.",
+    ]
+
+
+def test_colour_of_a_type_without_a_roughness_may_repeat(small):
+    with_value(small["landcover"], "land_use/colours/water", "#000000")
     assert schema.comparison_problems(small) == []
 
 

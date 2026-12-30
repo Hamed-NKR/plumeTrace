@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 import subprocess
 import zipfile
+from pathlib import Path
 from xml.etree import ElementTree
 
 from openpyxl import Workbook, load_workbook
@@ -22,15 +23,6 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from . import config, inventory, units
-
-# Usual full-load fuel consumption of a large diesel engine, g/kWh, quoted beside the workbook's result (config/checks.toml).
-_BSFC_TYPICAL = config.load("checks")["hand_calculations"]["bsfc_typical_g_per_kwh"]
-
-_PROJECT = config.site()["project"]
-_CFG = config.load("inventory")["workbook"]
-PATH = config.INVENTORY / _CFG["file"].format(name=_PROJECT["name"])
-TITLE = _CFG["title"].format(name=_PROJECT["name"])
-AUTHOR = _PROJECT["author"]
 
 # Cell styles: blue for inputs, black for formulas.
 INPUT = Font(name="Calibri", size=11, color="1F4E9E")
@@ -40,6 +32,21 @@ NOTE = Font(name="Calibri", size=10, color="666666")
 HEAD = PatternFill("solid", fgColor="EEF1F5")
 
 _WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def path() -> Path:
+    """The workbook file under ``inventory/``, named after the project."""
+    return config.INVENTORY / config.load("inventory")["workbook"]["file"].format(name=config.site()["project"]["name"])
+
+
+def title() -> str:
+    """The first line of the Read me sheet, which is the title in the file's properties too."""
+    return config.load("inventory")["workbook"]["title"].format(name=config.site()["project"]["name"])
+
+
+def author() -> str:
+    """The author in the file's properties."""
+    return config.site()["project"]["author"]
 
 
 def _count(n: int) -> str:
@@ -88,7 +95,7 @@ def _read_me_sheet(wb, engines: int) -> None:
     """What the file is and how to read it."""
     ws = _sheet(wb, "Read me", [110])
     lines = [
-        TITLE,
+        title(),
         f"Hypothetical site: {_count(engines)} standby diesel generator sets and one natural gas boiler.",
         "Blue cells are inputs, copied from the evidence register (sheet Evidence) or the case definition (sheet Constants).",
         "Black cells are formulas. Each derived number can be traced to its inputs in the sheet.",
@@ -159,25 +166,26 @@ def _generator_inputs(ws, reg: dict, loads: list[int], rows: _GeneratorRows) -> 
 
     def val(parameter, unit):
         """Values of one register parameter in the unit the register has to give, one per load."""
-        return [inventory.register_value(reg, inventory.GEN_SOURCE, parameter, l, unit) for l in loads]
+        return [inventory.register_value(reg, inventory.generator_source(), parameter, l, unit) for l in loads]
 
     _row(ws, 3, "Brake power", val("brake_power", "bhp"), "bhp", "data sheet", True, "0")
     _row(ws, 4, "Fuel rate", val("fuel_rate", "gal/h"), "US gal/h", "data sheet", True, "0.0")
     _row(ws, 5, "Exhaust flow, actual", val("exhaust_flow", "acfm"), "acfm", "data sheet", True, "0")
     _row(ws, 6, "Exhaust temperature", val("exhaust_temperature", "degF"), "degF", "data sheet", True, "0")
-    for r, p in zip(rows.factors, inventory.GEN_POLLUTANTS):
+    for r, p in zip(rows.factors, inventory.generator_pollutants()):
         _row(ws, r, f"{p} factor", val(p, inventory.PER_BRAKE_POWER), "g/bhp-h", "data sheet, nominal", True, "0.00")
 
 
 def _generator_formulas(ws, ref: dict[str, str], cols: list[str], rows: _GeneratorRows) -> None:
     """Power and fuel in SI units, the rates in g/s and kg/h, and the exhaust, worked out from the inputs."""
     kw = rows.kw
+    low, high = config.load("checks")["hand_calculations"]["bsfc_typical_g_per_kwh"]    # usual at full load for a large diesel engine
     _row(ws, kw, "Brake power", [f"={c}3*{ref['BHP_TO_KW']}" for c in cols], "kW", "bhp x kW/bhp", fmt="0.0")
     _row(ws, kw + 1, "Fuel rate", [f"={c}4*{ref['GAL_TO_L']}" for c in cols], "L/h", "gal/h x L/gal", fmt="0.0")
     _row(ws, kw + 2, "Fuel rate", [f"={c}{kw + 1}*{ref['FUEL_DENSITY']}" for c in cols], "kg/h", "L/h x density", fmt="0.0")
     _row(ws, kw + 3, "Specific fuel consumption", [f"={c}{kw + 2}*{_lit(units.G_PER_KG)}/{c}{kw}" for c in cols], "g/kWh",
-         f"cross-check: about {_BSFC_TYPICAL[0]:g} to {_BSFC_TYPICAL[1]:g} near full load", fmt="0.0")
-    for r, (p, src) in zip(rows.rates, zip(inventory.GEN_POLLUTANTS, rows.factors)):
+         f"cross-check: about {low:g} to {high:g} near full load", fmt="0.0")
+    for r, (p, src) in zip(rows.rates, zip(inventory.generator_pollutants(), rows.factors)):
         _row(ws, r, f"{p} rate", [f"={c}{src}*{c}3/{S_PER_H}" for c in cols], "g/s", f"factor x brake power / {S_PER_H}")
     # Sulphur balance: kg/h x mg/kg x kg/mg x SO2/S x g/kg / s/h.
     _row(ws, rows.so2, "SO2 rate",
@@ -198,7 +206,7 @@ def _generator_sheet(wb, reg: dict, ref: dict[str, str], loads: list[int]) -> tu
     ws = _sheet(wb, "Generator", [46] + [13] * len(loads) + [12, 60])
     _header(ws, 1, ["One generator set, by load"] + [f"{l}%" for l in loads] + ["Unit", "Source or formula"])
     cols = [get_column_letter(2 + i) for i in range(len(loads))]
-    rows = _GeneratorRows(inventory.GEN_POLLUTANTS)
+    rows = _GeneratorRows(inventory.generator_pollutants())
     _generator_inputs(ws, reg, loads, rows)
     _generator_formulas(ws, ref, cols, rows)
     expected: Expected = {}
@@ -207,7 +215,7 @@ def _generator_sheet(wb, reg: dict, ref: dict[str, str], loads: list[int]) -> tu
         values = {r: case["rates_g_per_s"][p] for p, r in rows.rate_of.items()}
         values |= {rows.exhaust: case["flow_m3_per_s"], rows.exhaust + 1: case["temperature_k"], rows.exhaust + 2: case["velocity_m_per_s"]}
         expected |= {("Generator", f"{col}{r}"): value for r, value in values.items()}
-    full = cols[loads.index(inventory.ANNUAL_LOAD)]
+    full = cols[loads.index(inventory.annual_load())]
     return {p: f"Generator!{full}{r}" for p, r in rows.rate_of.items()}, expected
 
 
@@ -223,7 +231,7 @@ def _boiler_sheet(wb, reg: dict, ref: dict[str, str], source: str) -> tuple[dict
 
     ws = _sheet(wb, "Boiler", [50, 16, 16, 70])
     _header(ws, 1, ["Natural gas boiler, full firing", "Value", "Unit", "Source or formula"])
-    pollutants = inventory.BOILER_POLLUTANTS
+    pollutants = inventory.boiler_pollutants()
     factors = range(6, 6 + len(pollutants))
     rates = range(factors.stop + 1, factors.stop + 1 + len(pollutants))
     flue = rates.stop + 1                               # Fd row; Fw and the flue gas rows follow
@@ -292,9 +300,9 @@ def _record_sheets(wb) -> None:
 
 def _set_properties(wb) -> None:
     """The author and the title only. Every other field the library fills is cleared."""
-    wb.properties.creator = AUTHOR
-    wb.properties.lastModifiedBy = AUTHOR
-    wb.properties.title = TITLE
+    wb.properties.creator = author()
+    wb.properties.lastModifiedBy = author()
+    wb.properties.title = title()
     for field in ("subject", "description", "keywords", "category", "contentStatus", "version", "identifier", "language"):
         setattr(wb.properties, field, None)
 
@@ -317,8 +325,8 @@ def build_file() -> dict:
     annual_cells = _annual_sheet(wb, engine_rates, boiler_rates, ref["N_GENERATORS"], float(site["scenarios"]["boiler_hours_per_year"]))
     _record_sheets(wb)
     _set_properties(wb)
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(PATH)
+    path().parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path())
     return engine_cells | boiler_cells | annual_cells
 
 
@@ -360,7 +368,7 @@ def _quoted(text: str) -> str:
 
 def _save_script() -> str:
     """``FINAL_SAVE`` with the workbook's path, author and title."""
-    texts = {"__PATH__": str(PATH), "__AUTHOR__": AUTHOR, "__TITLE__": TITLE}
+    texts = {"__PATH__": str(path()), "__AUTHOR__": author(), "__TITLE__": title()}
     return re.sub("|".join(texts), lambda found: _quoted(texts[found.group()]), FINAL_SAVE)
 
 
@@ -374,8 +382,9 @@ def final_save() -> None:
 def strip_local_path() -> None:
     """Remove the folder path that Excel writes into the workbook part when it saves."""
     import shutil
-    temporary = PATH.with_suffix(".tmp")
-    with zipfile.ZipFile(PATH) as source, zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as target:
+    book = path()
+    temporary = book.with_suffix(".tmp")
+    with zipfile.ZipFile(book) as source, zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as target:
         for item in source.infolist():
             data = source.read(item.filename)
             if item.filename == "xl/workbook.xml":
@@ -384,7 +393,7 @@ def strip_local_path() -> None:
                 text = re.sub(r"<mc:AlternateContent[^>]*>\s*<mc:Choice[^>]*>\s*<x15ac:absPath[^>]*/>\s*</mc:Choice>\s*</mc:AlternateContent>", "", text)
                 data = text.encode("utf-8")
             target.writestr(item, data)
-    shutil.move(str(temporary), str(PATH))
+    shutil.move(str(temporary), str(book))
 
 
 def verify(expected: dict) -> tuple[int, float, list[str]]:
@@ -394,8 +403,9 @@ def verify(expected: dict) -> tuple[int, float, list[str]]:
     outside the Annual sheet, and a list of problems (empty when the file
     passes).
     """
-    wb = load_workbook(PATH, data_only=True)
-    rel_tol, annual_abs_tol = _CFG["rel_tol"], _CFG["annual_abs_tol"]
+    wb = load_workbook(path(), data_only=True)
+    settings, owner = config.load("inventory")["workbook"], author()
+    rel_tol, annual_abs_tol = settings["rel_tol"], settings["annual_abs_tol"]
     worst, problems = 0.0, []
 
     # Saved values against the script. Annual rows are compared within an absolute band,
@@ -414,7 +424,7 @@ def verify(expected: dict) -> tuple[int, float, list[str]]:
 
     # The file itself: no local paths, no library names in the properties, the owner as author,
     # no custom properties and no comments.
-    with zipfile.ZipFile(PATH) as archive:
+    with zipfile.ZipFile(path()) as archive:
         core = archive.read("docProps/core.xml").decode("utf-8")
         app = archive.read("docProps/app.xml").decode("utf-8")
         parts = archive.namelist()
@@ -427,7 +437,7 @@ def verify(expected: dict) -> tuple[int, float, list[str]]:
         if needle in (core + app).lower():
             problems.append(f"file properties mention {needle}")
     properties = {item.tag.rpartition("}")[2]: item.text for item in ElementTree.fromstring(core)}     # by name, without the namespace
-    if properties.get("creator") != AUTHOR or properties.get("lastModifiedBy") != AUTHOR:
+    if properties.get("creator") != owner or properties.get("lastModifiedBy") != owner:
         problems.append("author or last author is not the owner")
     if any(p.startswith("docProps/custom") or "comments" in p.lower() for p in parts):
         problems.append("custom properties or comments are present")
@@ -439,7 +449,7 @@ def build() -> None:
     expected = build_file()
     final_save()
     count, worst, problems = verify(expected)
-    print(f"workbook: {PATH.name}: {count} cells compared with the script, largest relative difference {worst:.1e}")
+    print(f"workbook: {path().name}: {count} cells compared with the script, largest relative difference {worst:.1e}")
     for p in problems:
         print(f"workbook: PROBLEM: {p}")
     if problems:
