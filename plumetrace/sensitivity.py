@@ -1,21 +1,21 @@
 """Sensitivity runs.
 
-Each case changes one choice of the base run and reports the same four
-numbers, so the size of each lever can be read from one table. The cases use
-the inner receptors (the property line, the 20 m and 50 m grids, which cover a
-square of 1 km, and the discrete receptors), where every reported maximum of
-the base run lies, and the generators at their governing load with the boiler.
-The first row repeats the base case on that reduced set and must reproduce the
-full run.
+Each case changes one choice of the base run and reports the same numbers, so
+the size of each lever can be read from one table. The cases use the inner
+receptors (the property line, the 20 m and 50 m grids, which cover a square of
+1 km, and the discrete receptors), where every reported maximum of the base run
+lies, and the generators at the loads of the scenarios that are reported, with
+the boiler of a case that has one. The first row repeats the base case on that
+reduced set and must reproduce the full run.
 
 Cases that need a new model run: generator stack height, the stacks without
-the building, the urban option, the sounding station, and the roughness length
+the buildings, the urban option, the sounding station, and the roughness length
 given to AERMET. Cases formed from the responses of the base run, which also
 carries the engines at the alternate test load: the load during a test, the
 test window and the ARM2 curve. A finished model run is used again as long as
 its inputs, the program and the code are the same (see ``runs``).
 
-The cases, their parameters and their wording are in
+The cases, their parameters and wording, and the scenarios reported are in
 ``config/sensitivity.toml``. Writes ``results/sensitivity.csv``, and the
 model runs under ``_work/aermod/sens_*`` and ``_work/aermet``.
 """
@@ -26,7 +26,7 @@ import logging
 
 import numpy as np
 
-from . import aermod, config, inventory, landcover, met, post, units
+from . import aermod, config, landcover, met, post, report, units
 from .schema import ConfigError, case_fields, repeated_names
 
 LOG = logging.getLogger(__name__)
@@ -55,7 +55,7 @@ def near_receptors() -> list[dict]:
 
 
 def sources(stack_height: float | None = None, loads: tuple[int, ...] | None = None) -> list[dict]:
-    """Generator sources at the given loads (%), by default the base load, and the boiler, as in the base unit run."""
+    """Generator sources at the given loads (%), by default the base load, and any boiler, as in the base unit run."""
     return aermod.unit_sources(stack_height, (base_load(),) if loads is None else loads)
 
 
@@ -71,48 +71,23 @@ def base_run() -> None:
 
 def metrics(tag: str, met_tag: str | None = None, load: int | None = None, hours: list[int] | None = None,
             category: str | None = None) -> dict:
-    """The four reported numbers of one case, in ug/m3.
+    """The reported numbers of one case, in ug/m3, which are the columns of ``config/sensitivity.toml``.
 
-    ``load`` (%) is the load of the engine on test, ``hours`` the hour-ending
-    test window and ``category`` the ARM2 curve. Each defaults to the base
-    case. The test bound combines the engines hour by hour before the
-    statistic, as the main results do.
+    ``load`` (%) takes the place of the governing load, ``hours`` that of the
+    hour-ending test window, both in the scenarios that use them, and
+    ``category`` names the ARM2 curve. Each defaults to the base case.
     """
-    site = config.site()
-    met_tag = met.base_tag() if met_tag is None else met_tag
-    load = base_load() if load is None else load
-    category = category or site["baseline"]["station_category_for_arm2"]
-    hours = hours or site["scenarios"]["test_window_hours"]
-    boiler_id = site["boiler"]["id"]
-    numbers = range(1, len(site["generator"]["unit"]) + 1)
     unit = aermod.load_unit(tag)
-    clock = post.Clock(unit["dates"], met_tag=met_tag, flags=unit["flags"])
-    chi = unit["chi"]
-
-    # NOx rates in g/s: the engine on test, the whole fleet in an emergency, and the boiler in every hour.
-    (emergency_load,) = post.emergency_loads()["NOx"]
-    q_gen = np.float32(inventory.generator_case(load)["rates_g_per_s"]["NOx"])
-    q_full = np.float32(inventory.generator_case(emergency_load)["rates_g_per_s"]["NOx"])
-    boiler = np.float32(inventory.boiler_case()["rates_g_per_s"]["NOx"]) * np.asarray(chi[boiler_id])
-
-    # Test bound: one engine in the window hours with the boiler, the highest engine kept in
-    # each hour and at each receptor, as NOx (Tier 1) and as ARM2 NO2 converted engine by engine.
-    mask = clock.window(hours).astype(np.float32)[:, None]
-    nox = no2 = None
-    for engine in numbers:
-        series = boiler + q_gen * np.asarray(chi[aermod.source_id(engine, load)]) * mask
-        converted = post.no2_arm2(series, category)
-        nox = series if nox is None else np.maximum(nox, series)
-        no2 = converted if no2 is None else np.maximum(no2, converted)
-
-    # Emergency bound: every engine at the emergency load with the boiler, in every hour.
-    emergency = boiler.copy()
-    for engine in numbers:
-        emergency += q_full * np.asarray(chi[aermod.source_id(engine, emergency_load)])
-    return {"tbound_no2_tier1": float(post.design_value_98(nox, clock)[0].max()),
-            "tbound_no2_tier2": float(post.design_value_98(no2, clock)[0].max()),
-            "ebound_nox_highest_hour": float(emergency.max()),
-            "boiler_no2_tier1": float(post.design_value_98(boiler, clock)[0].max())}
+    clock = post.Clock(unit["dates"], met_tag=met.base_tag() if met_tag is None else met_tag, flags=unit["flags"])
+    found = {}
+    for column in config.load("sensitivity")["columns"]:
+        if column["statistic"] == "no2_tier2":
+            series = post.arm2_series(column["scenario"], unit, clock, category or post.arm2_category(), load=load, window=hours)
+        else:
+            series = post.scenario_series(column["scenario"], "NOx", unit, clock, load=load, window=hours)
+        highest = series if column["statistic"] == "nox_highest_hour" else post.design_value_98(series, clock)[0]
+        found[report.sensitivity_column(column)] = float(highest.max())
+    return found
 
 
 def case_texts(z0_site: float) -> dict[str, tuple[str, str]]:
@@ -131,11 +106,21 @@ def case_texts(z0_site: float) -> dict[str, tuple[str, str]]:
     return texts
 
 
+def _change(value: float, base: float) -> float | str:
+    """The change from the base case in percent. It is empty for a base value of zero, such as that of a short outage."""
+    return round(units.PERCENT * (value / base - 1.0), 1) if base else ""
+
+
+def _signed(change: float | str) -> str:
+    """A change in percent for the log, with words for the empty one."""
+    return "no percentage, base value 0" if change == "" else f"{change:+.1f}%"
+
+
 def build() -> list[dict]:
     """Run every case and write ``results/sensitivity.csv``.
 
-    Each row holds the four numbers in ug/m3 and their change from the base
-    case in %.
+    Each row holds the numbers in ug/m3 and their change from the base case
+    in %.
     """
     site, settings = config.site(), cases()
     raised = site["generator"]["stack_height_m"] + settings["stack_raised"]["height_increment_m"]
@@ -182,14 +167,14 @@ def build() -> list[dict]:
     reference = results[0][2]
     out = []
     for name, text, m in results:
-        row = {"case": name, "what_changes": text}
+        row: dict[str, str | float] = {"case": name, "what_changes": text}
         for key, value in m.items():
             row[f"{key}_ug_m3"] = round(value, 2)
-            row[f"{key}_change_pct"] = round(units.PERCENT * (value / reference[key] - 1.0), 1)
+            row[f"{key}_change_pct"] = _change(value, reference[key])
         out.append(row)
     config.write_csv(config.RESULTS / "sensitivity.csv", out)
     for row in out:
-        LOG.info(f"sensitivity: {row['case']:<18} T-bound Tier 1 {row['tbound_no2_tier1_ug_m3']:>8} ({row['tbound_no2_tier1_change_pct']:+.1f}%)  "
-                 f"Tier 2 {row['tbound_no2_tier2_ug_m3']:>7}  E-bound hour {row['ebound_nox_highest_hour_ug_m3']:>8} "
-                 f"({row['ebound_nox_highest_hour_change_pct']:+.1f}%)  boiler {row['boiler_no2_tier1_ug_m3']:>6}")
+        values = [f"{column['name']} {row[f'{name}_ug_m3']:>8} ({_signed(row[f'{name}_change_pct'])})"
+                  for column in config.load("sensitivity")["columns"] for name in [report.sensitivity_column(column)]]
+        LOG.info(f"sensitivity: {row['case']:<18} {'  '.join(values)}")
     return out

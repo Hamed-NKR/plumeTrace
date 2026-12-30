@@ -28,6 +28,20 @@ values = { "bpip" = 3, "aerscreen" = 3 }
 kind = "key"
 reason = "Name of a step on the command line."
 
+[[entry]]
+file = "__main__.py"
+scope = "usage"
+values = { "all" = 1 }
+kind = "key"
+reason = "Name of a step on the command line."
+
+[[entry]]
+file = "__main__.py"
+scope = "main"
+values = { "all" = 2 }
+kind = "key"
+reason = "Name of a step on the command line."
+
 # -------------------- aermod.py
 
 [[entry]]
@@ -558,6 +572,13 @@ values = { "6" = 2 }
 kind = "file-format"
 reason = "Layout and file names of BPIPPRM and of the AERMOD building keywords, with 36 wind directions."
 
+[[entry]]
+file = "bpip.py"
+scope = "<module>"
+values = { "one" = 1 }
+kind = "file-format"
+reason = "Number in words, for a title or a text."
+
 # -------------------- calpuff.py
 
 [[entry]]
@@ -1010,28 +1031,50 @@ values = { "3" = 1 }
 kind = "file-format"
 reason = "Decimal places of a table, a position, or the length of a printed text."
 
+[[entry]]
+file = "calpuff.py"
+scope = "<module>"
+values = { "one" = 1 }
+kind = "file-format"
+reason = "Number in words, for a title or a text."
+
 # -------------------- config.py
 
 [[entry]]
 file = "config.py"
 scope = "<module>"
-values = { "config" = 1, "_tools" = 1, "_raw" = 1, "_work" = 1 }
+values = { "config" = 1, "cases" = 1, "_tools" = 1, "_raw" = 1 }
 kind = "file-format"
 reason = "Folder of the repository, the same for every case."
 
 [[entry]]
 file = "config.py"
 scope = "<module>"
-values = { "site.toml" = 1, "inventory" = 1, "results" = 1, "figures" = 1, "met" = 1, "models" = 1 }
-topic = "site.toml [project]"
-reason = "The folders and the case file belong to one case."
+values = { "case.toml" = 1, "inventory" = 1, "results" = 1, "figures" = 1, "met" = 1, "models" = 1, "_work" = 1 }
+kind = "file-format"
+reason = "The case file and the folders of a case, with the same names in every case."
 
 [[entry]]
 file = "config.py"
-scope = "load"
-values = { "{}.toml" = 1 }
+scope = "select"
 kind = "file-format"
-reason = "Ending of the configuration files."
+reason = "Message, and the folders of a case, with the same names in every case."
+[entry.values]
+"inventory" = 1
+"results" = 1
+"figures" = 1
+"met" = 1
+"models" = 1
+"_work" = 1
+"[a-z][a-z0-9_-]*" = 1
+"there is no case {}, because cases/ has no folder of that name with a case.toml" = 1
+
+[[entry]]
+file = "config.py"
+scope = "source"
+values = { "config" = 1, "{}.toml" = 2 }
+kind = "file-format"
+reason = "Folder and ending of the configuration files."
 
 [[entry]]
 file = "config.py"
@@ -1171,6 +1214,13 @@ reason = "Name of a result table, the same for every case."
 "annual_emissions.csv" = 1
 "evidence_comparison.csv" = 1
 
+[[entry]]
+file = "inventory.py"
+scope = "evidence_comparison"
+values = { "all" = 1 }
+kind = "key"
+reason = "Load column of a register row that holds for every load."
+
 # -------------------- landcover.py
 
 [[entry]]
@@ -1285,6 +1335,13 @@ scope = "build"
 values = { "summer" = 2 }
 topic = "landcover.toml [method] season_shown"
 reason = "Season of the summary line."
+
+[[entry]]
+file = "landcover.py"
+scope = "<module>"
+values = { "window" = 1 }
+kind = "key"
+reason = "Name by which the code finds a part of the settings or of an array."
 
 # -------------------- met.py
 
@@ -1552,10 +1609,10 @@ reason = "Largest number of month and variable pairs named in the message."
 
 [[entry]]
 file = "plots.py"
-scope = "<module>"
-values = { "Boiler alone" = 2, "T-sched" = 1, "T-bound" = 1, "E-bound" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
+scope = "_leave_out"
+values = { "{}.png" = 1 }
+kind = "file-format"
+reason = "Name of a figure file, from the name in figures.toml."
 
 [[entry]]
 file = "plots.py"
@@ -1705,13 +1762,6 @@ reason = "NO2 method and its label."
 [[entry]]
 file = "plots.py"
 scope = "concentration_maps"
-values = { "T-bound" = 2 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "plots.py"
-scope = "concentration_maps"
 values = { "{}: {} in the objective's form, BC ARM2 {} curve\nModelled increment over the {} km domain. {}" = 1 }
 topic = "no2.toml [methods] labels"
 reason = "NO2 method and its label in a figure."
@@ -1778,13 +1828,6 @@ scope = "no2_budget"
 values = { "results_summary.csv" = 1 }
 kind = "file-format"
 reason = "Name of a result table, the same for every case."
-
-[[entry]]
-file = "plots.py"
-scope = "no2_budget"
-values = { "Boiler alone" = 1, "T-sched" = 1, "T-bound" = 1, "E-bound" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
 
 [[entry]]
 file = "plots.py"
@@ -1879,19 +1922,75 @@ values = { "1.0" = 1, "0.9" = 2, "3.2" = 1, "2.3" = 1, "3.0" = 1, "0.02" = 1, "1
 kind = "layout"
 reason = "Position, offset, margin, line width or marker size in one figure."
 
+[[entry]]
+file = "plots.py"
+scope = "<module>"
+values = { "one" = 1 }
+kind = "file-format"
+reason = "Number in words, for a title or a text."
+
+[[entry]]
+file = "plots.py"
+scope = "_site_outline"
+values = { "none" = 3 }
+kind = "key"
+reason = "Word of Matplotlib for no colour."
+
+[[entry]]
+file = "plots.py"
+scope = "site_plan"
+values = { "none" = 2 }
+kind = "key"
+reason = "Word of Matplotlib for no colour."
+
+[[entry]]
+file = "plots.py"
+scope = "_field_map"
+values = { "none" = 2 }
+kind = "key"
+reason = "Word of Matplotlib for no colour."
+
+[[entry]]
+file = "plots.py"
+scope = "concentration_maps"
+values = { "no2_1h" = 1, "no2_dv_total_conversion" = 1, "no2_dv_arm2" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "plots.py"
+scope = "evidence_comparison"
+values = { "none" = 2 }
+kind = "key"
+reason = "Word of Matplotlib for no colour."
+
+[[entry]]
+file = "plots.py"
+scope = "no2_budget"
+values = { "no2_1h" = 2 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "plots.py"
+scope = "location_map"
+values = { "none" = 6 }
+kind = "key"
+reason = "Word of Matplotlib for no colour."
+
+[[entry]]
+file = "plots.py"
+scope = "calpuff_quantiles"
+values = { "none" = 2 }
+kind = "key"
+reason = "Word of Matplotlib for no colour."
+
 # -------------------- post.py
 
 [[entry]]
 file = "post.py"
 scope = "arm2_floor_from"
 values = { "arm2.floor_search_ug_m3 in config/no2.toml ends before the curve {} falls to {}, the lowest ratio" = 1 }
-kind = "file-format"
-reason = "Message that names the file."
-
-[[entry]]
-file = "post.py"
-scope = "_engine_numbers"
-values = { "generator.unit in config/site.toml lists no generator, and the test bound needs one" = 1 }
 kind = "file-format"
 reason = "Message that names the file."
 
@@ -1953,38 +2052,10 @@ reason = "Hours in a day."
 
 [[entry]]
 file = "post.py"
-scope = "scenario_series"
-values = { "BOILER" = 2, "T-bound" = 1, "T-sched" = 1, "E-bound" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "scenario_series"
-values = { "1" = 1 }
-kind = "index"
-reason = "Counting value."
-
-[[entry]]
-file = "post.py"
 scope = "_design_events"
 values = { "24" = 3 }
 kind = "calendar"
 reason = "Hours in a day."
-
-[[entry]]
-file = "post.py"
-scope = "test_bound_no2"
-values = { "T-bound" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "test_bound_no2"
-values = { "NOx" = 1 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
 
 [[entry]]
 file = "post.py"
@@ -2011,8 +2082,8 @@ reason = "Name of a statistic in the result tables and in objectives_used of sit
 file = "post.py"
 scope = "_standards"
 values = { "NO2" = 2, "PM25" = 3 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
 
 [[entry]]
 file = "post.py"
@@ -2025,8 +2096,8 @@ reason = "Rule name that no2.toml chooses. This is the code that carries it out.
 file = "post.py"
 scope = "_basis"
 values = { "NO2" = 1 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
 
 [[entry]]
 file = "post.py"
@@ -2053,148 +2124,15 @@ reason = "NO2 method and its label."
 file = "post.py"
 scope = "_no2_one_hour"
 values = { "NO2" = 1 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound_events"
-values = { "24" = 1 }
-kind = "calendar"
-reason = "Hours in a day."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound_events"
-values = { "T-bound" = 2 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound_events"
-values = { "NOx, {} daily maximum, engine {} on test, boiler on" = 1, "NOx, highest hour, engine {} on test, boiler on" = 1 }
-topic = "site.toml [scenarios] labels"
-reason = "Quantity of a scenario, named in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound"
-values = { "T-bound" = 2 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound"
-values = { "NOx" = 2 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound"
-values = { "highest 1-hour value (diagnostic)" = 1 }
-topic = "site.toml [[objectives]] statistic"
-reason = "Achievement statistic and its label in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound"
-values = { "as NO2, total conversion" = 1 }
-topic = "no2.toml [methods] labels"
-reason = "NO2 method and its label."
-
-[[entry]]
-file = "post.py"
-scope = "_test_bound"
-values = { "each engine's hour converted on its total NOx, the highest kept, baseline added after" = 1 }
-topic = "site.toml [scenarios] labels"
-reason = "Quantity of a scenario, named in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_schedule"
-values = { "T-sched" = 4 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "_schedule"
-values = { "NOx" = 1, "NO2" = 2 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
-
-[[entry]]
-file = "post.py"
-scope = "_schedule"
-values = { "highest 1-hour value (diagnostic)" = 1 }
-topic = "site.toml [[objectives]] statistic"
-reason = "Achievement statistic and its label in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_schedule"
-values = { "as NO2, total conversion" = 1, "Tier 1, total conversion" = 1 }
-topic = "no2.toml [methods] labels"
-reason = "NO2 method and its label."
-
-[[entry]]
-file = "post.py"
-scope = "_schedule"
-values = { "Tier 2, BC ARM2 {} curve" = 1 }
-topic = "no2.toml [methods] labels"
-reason = "NO2 method and its label in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_emergency"
-values = { "E-bound" = 3 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "_emergency"
-values = { "NOx" = 2 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
-
-[[entry]]
-file = "post.py"
-scope = "_emergency"
-values = { "highest 1-hour value" = 1 }
-topic = "site.toml [[objectives]] statistic"
-reason = "Achievement statistic and its label in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_emergency"
-values = { "as NO2, total conversion" = 1 }
-topic = "no2.toml [methods] labels"
-reason = "NO2 method and its label."
-
-[[entry]]
-file = "post.py"
-scope = "_emergency"
-values = { "NOx, highest hour, {} and the boiler" = 1 }
-topic = "site.toml [scenarios] labels"
-reason = "Quantity of a scenario, named in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_boiler_alone"
-values = { "Boiler alone" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
 
 [[entry]]
 file = "post.py"
 scope = "_particulate"
 values = { "primary combustion PM" = 1 }
-topic = "site.toml [scenarios] labels"
-reason = "Quantity of a scenario, named in the result tables."
+kind = "file-format"
+reason = "Text of a kind of result in the result tables, the same for every case."
 
 [[entry]]
 file = "post.py"
@@ -2207,8 +2145,8 @@ reason = "Hours in a day."
 file = "post.py"
 scope = "_particulate"
 values = { "PM2.5" = 3 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
 
 [[entry]]
 file = "post.py"
@@ -2220,44 +2158,9 @@ reason = "Achievement statistic and its label in the result tables."
 [[entry]]
 file = "post.py"
 scope = "_particulate"
-values = { "pm25_24h_rolling" = 1, "pm25_24h_p98" = 1, "{}_pm25_rolling_24h" = 1 }
+values = { "pm25_24h_rolling" = 1, "pm25_24h_p98" = 1 }
 kind = "key"
 reason = "Name of a statistic in the result tables and in objectives_used of site.toml."
-
-[[entry]]
-file = "post.py"
-scope = "_nox_tables"
-values = { "T-bound" = 1, "T-sched" = 1, "E-bound" = 1, "BOILER" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "_nox_tables"
-values = { "NOx" = 5 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
-
-[[entry]]
-file = "post.py"
-scope = "_pm_tables"
-values = { "T-sched" = 1, "E-bound" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "post.py"
-scope = "_pm_tables"
-values = { "monthly schedule at {}, the load with the highest PM rate, boiler on" = 1 }
-topic = "site.toml [scenarios] labels"
-reason = "Quantity of a scenario, named in the result tables."
-
-[[entry]]
-file = "post.py"
-scope = "_pm_tables"
-values = { "PM2.5" = 3 }
-topic = "site.toml [scenarios] pollutants"
-reason = "Pollutant of a scenario."
 
 [[entry]]
 file = "post.py"
@@ -2265,13 +2168,6 @@ scope = "_field_rows"
 values = { "3" = 1 }
 kind = "file-format"
 reason = "Decimal places of a table, or the length of a printed text."
-
-[[entry]]
-file = "post.py"
-scope = "_write_tables"
-values = { "Boiler alone" = 1, "T-sched" = 1, "T-bound" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
 
 [[entry]]
 file = "post.py"
@@ -2291,6 +2187,250 @@ scope = "_print_summary"
 values = { "46" = 1, "28" = 1 }
 kind = "file-format"
 reason = "Decimal places of a table, or the length of a printed text."
+
+[[entry]]
+file = "post.py"
+scope = "_engine_numbers"
+values = { "generator.unit in config/site.toml lists no generator, and a scenario with engines needs one" = 1 }
+kind = "file-format"
+reason = "Message on a wrong configuration."
+
+[[entry]]
+file = "post.py"
+scope = "scenario_loads"
+values = { "emergency" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "_running_hours"
+values = { "every" = 1, "window" = 1, "schedule" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "_engine_series"
+values = { "one" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "scenario_series"
+values = { "none" = 1, "governing" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "arm2_series"
+values = { "one" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "arm2_series"
+values = { "NOx" = 1 }
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
+
+[[entry]]
+file = "post.py"
+scope = "_standards"
+values = { "no2_1h" = 1, "no2_annual" = 1, "pm25_annual" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "<module>"
+values = { "NOx" = 1 }
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
+
+[[entry]]
+file = "post.py"
+scope = "_note"
+values = { "none" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "_method_row"
+values = { "no2_1h" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "_highest_hour_row"
+values = { "highest 1-hour value" = 1 }
+topic = "site.toml [[objectives]] statistic"
+reason = "Achievement statistic and its label in the result tables."
+
+[[entry]]
+file = "post.py"
+scope = "_highest_hour_row"
+values = { "every" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "_highest_hour_row"
+values = { "NOx" = 1 }
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
+
+[[entry]]
+file = "post.py"
+scope = "_highest_hour_row"
+values = { "as NO2, total conversion" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in the result tables."
+
+[[entry]]
+file = "post.py"
+scope = "_highest_hour_row"
+values = { "nox_1h" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "_no2_one_hour"
+values = { "none" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "_no2_one_hour"
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+[entry.values]
+"no2_dv_total_conversion" = 1
+"no2_dv_arm2" = 1
+"no2_dv_olm" = 1
+"no2_1h" = 1
+"no2_1h_tier_{}" = 1
+"baseline_methods" = 1
+
+[[entry]]
+file = "post.py"
+scope = "_no2_one_hour"
+values = { "1" = 1 }
+kind = "index"
+reason = "Counting from 1."
+
+[[entry]]
+file = "post.py"
+scope = "_no2_annual"
+values = { "NO2" = 1 }
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
+
+[[entry]]
+file = "post.py"
+scope = "_no2_annual"
+values = { "no2_annual" = 1, "no2_annual_tier_{}" = 1, "annual_no2_total_conversion" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "_no2_annual"
+values = { "Tier 1, total conversion" = 1, "Tier 2, BC ARM2 {} curve" = 1 }
+topic = "no2.toml [methods] labels"
+reason = "NO2 method and its label in the result tables."
+
+[[entry]]
+file = "post.py"
+scope = "_no2_annual"
+values = { "1" = 1 }
+kind = "index"
+reason = "Counting from 1."
+
+[[entry]]
+file = "post.py"
+scope = "_running"
+values = { "one" = 1, "none" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "_controlling_hours"
+values = { "design_hours" = 1, "highest_hour" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "_controlling_hours"
+values = { "24" = 1 }
+kind = "calendar"
+reason = "Hours in a day."
+
+[[entry]]
+file = "post.py"
+scope = "_controlling_hours"
+values = { "NOx, {} daily maximum, {}" = 1, "NOx, highest hour, {}" = 1 }
+kind = "file-format"
+reason = "Text of a kind of result in the result tables, the same for every case."
+
+[[entry]]
+file = "post.py"
+scope = "_nox_results"
+values = { "nox_max_1h" = 1, "nox_1h" = 1, "no2_1h" = 1, "no2_annual" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "_particulate"
+values = { "pm25" = 1, "pm25_annual" = 1, "pm25_rolling_24h" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "_particulate"
+values = { "PM2.5" = 1 }
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
+
+[[entry]]
+file = "post.py"
+scope = "_nox_table"
+values = { "NOx" = 2 }
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
+
+[[entry]]
+file = "post.py"
+scope = "_nox_table"
+values = { "one" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "post.py"
+scope = "_tables"
+values = { "pm25" = 2 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "post.py"
+scope = "_tables"
+values = { "PM2.5" = 1 }
+kind = "key"
+reason = "Pollutant of a kind of result, which the scenarios of site.toml choose from."
 
 # -------------------- reference.py
 
@@ -2541,13 +2681,6 @@ reason = "Name of a result table, the same for every case."
 [[entry]]
 file = "report.py"
 scope = "headline"
-values = { "Boiler alone" = 3, "T-sched" = 2, "T-bound" = 2, "E-bound" = 2 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
-
-[[entry]]
-file = "report.py"
-scope = "headline"
 values = { "6" = 1 }
 kind = "index"
 reason = "Position, count or layout of a text."
@@ -2579,13 +2712,6 @@ scope = "direct_checks"
 values = { "check_report.csv" = 1 }
 kind = "file-format"
 reason = "Name of a result table, the same for every case."
-
-[[entry]]
-file = "report.py"
-scope = "baseline_methods"
-values = { "Boiler alone" = 2, "T-sched" = 1, "T-bound" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
 
 [[entry]]
 file = "report.py"
@@ -2687,6 +2813,20 @@ reason = "Position, count or layout of a text."
 
 [[entry]]
 file = "report.py"
+scope = "sensitivity_rows"
+values = { "base" = 1 }
+kind = "key"
+reason = "Name of the base case."
+
+[[entry]]
+file = "report.py"
+scope = "sensitivity_rows"
+values = { "sensitivity.csv" = 1, "{} has no columns for {} of config/sensitivity.toml. Run the sensitivity step again" = 1 }
+kind = "file-format"
+reason = "Name of a result table, the same for every case, and the message that names it."
+
+[[entry]]
+file = "report.py"
 scope = "sensitivity"
 values = { "sensitivity.csv" = 1 }
 kind = "file-format"
@@ -2698,34 +2838,6 @@ scope = "sensitivity.cell"
 values = { "base" = 1 }
 kind = "key"
 reason = "Name of the base case."
-
-[[entry]]
-file = "report.py"
-scope = "sensitivity"
-values = { "Test bound, total conversion" = 1 }
-topic = "no2.toml [methods] labels"
-reason = "NO2 method and its label."
-
-[[entry]]
-file = "report.py"
-scope = "sensitivity"
-values = { "Test bound, ARM2" = 1 }
-topic = "no2.toml [methods] labels"
-reason = "NO2 method and its label in the tables."
-
-[[entry]]
-file = "report.py"
-scope = "sensitivity"
-values = { "Emergency bound, highest hour of NOx" = 1 }
-topic = "report.toml [tables] headings"
-reason = "Pollutant and statistic in a table heading."
-
-[[entry]]
-file = "report.py"
-scope = "sensitivity"
-values = { "Boiler alone" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
 
 [[entry]]
 file = "report.py"
@@ -2757,8 +2869,15 @@ reason = "Mark of a table block in the pages."
 
 [[entry]]
 file = "report.py"
-scope = "render"
+scope = "_filled"
 values = { "4" = 1 }
+kind = "file-format"
+reason = "Group of the search pattern."
+
+[[entry]]
+file = "report.py"
+scope = "_block_is_current"
+values = { "3" = 1 }
 kind = "file-format"
 reason = "Group of the search pattern."
 
@@ -2801,6 +2920,20 @@ reason = "Name of a table, by which the pages and report.toml ask for it."
 "calpuff_numerics" = 1
 "calpuff_prime_runs" = 1
 "calpuff_comparison" = 1
+
+[[entry]]
+file = "report.py"
+scope = "<module>"
+values = { "one" = 1 }
+kind = "file-format"
+reason = "Number in words, for a title or a text."
+
+[[entry]]
+file = "report.py"
+scope = "headline"
+values = { "no2_1h" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
 
 # -------------------- runs.py
 
@@ -3063,6 +3196,20 @@ reason = "Averaging period of an objective."
 
 [[entry]]
 file = "schema.py"
+scope = "_stacks"
+values = { "1" = 1 }
+kind = "index"
+reason = "Smallest number of items of a list, or its counting from 1."
+
+[[entry]]
+file = "schema.py"
+scope = "_outline_comparisons"
+values = { "1" = 1 }
+kind = "index"
+reason = "Smallest number of items of a list, or its counting from 1."
+
+[[entry]]
+file = "schema.py"
 scope = "_outline_comparisons"
 values = { "1e-06" = 1 }
 kind = "unit"
@@ -3078,7 +3225,7 @@ reason = "Corners of a rectangle."
 [[entry]]
 file = "schema.py"
 scope = "_stack_comparisons"
-values = { "1" = 1, "must lie more than 0.05 m inside boundary.corners_m, since AERSCREEN reads the distance with one decimal" = 1 }
+values = { "must lie more than 0.05 m inside boundary.corners_m, since AERSCREEN reads the distance with one decimal" = 1 }
 kind = "file-format"
 reason = "Message or file ending of the configuration files."
 
@@ -3088,6 +3235,13 @@ scope = "_stack_comparisons"
 values = { "0.05" = 1, "6" = 1 }
 kind = "file-format"
 reason = "Largest distance that AERSCREEN reads as 0.0, and the decimals to which the distance is compared."
+
+[[entry]]
+file = "schema.py"
+scope = "_id_comparisons"
+values = { "1" = 1 }
+kind = "index"
+reason = "Smallest number of items of a list, or its counting from 1."
 
 [[entry]]
 file = "schema.py"
@@ -3225,6 +3379,13 @@ reason = "Message or file ending of the configuration files."
 
 [[entry]]
 file = "schema.py"
+scope = "_boiler_comparisons"
+values = { "is required for the boiler of site.toml, and is missing" = 1 }
+kind = "file-format"
+reason = "Message or file ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
 scope = "_cross_comparisons"
 kind = "file-format"
 reason = "Message or file ending of the configuration files."
@@ -3253,14 +3414,187 @@ reason = "Message or file ending of the configuration files."
 [[entry]]
 file = "schema.py"
 scope = "folder_problems"
+values = { "*.toml" = 1, "{}.toml" = 1 }
 kind = "file-format"
-reason = "Message or file ending of the configuration files."
+reason = "Ending of the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "case_problems"
+kind = "file-format"
+reason = "Message, folder or file ending of the configuration files."
 [entry.values]
+"config" = 2
 "*.toml" = 1
 "{}.toml" = 1
+"(?<!\\w)'[^']*'|site\\.toml" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "_map_comparisons"
+values = { "must hold {}.{}{} of site.toml, which is" = 1 }
+kind = "file-format"
+reason = "Message about the configuration files."
+
+[[entry]]
+file = "schema.py"
+scope = "_read_files"
+kind = "file-format"
+reason = "Message about the configuration files."
+[entry.values]
 "{}.toml: the file is required and is missing." = 1
 "{}.toml: the file cannot be opened, {}." = 1
 "{}.toml: the file cannot be read as TOML, {}." = 1
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "all" = 3, "window" = 2 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+[entry.values]
+"nox_1h" = 7
+"no2_1h" = 15
+"no2_annual" = 7
+"pm25" = 6
+"baseline_methods" = 3
+"design_hours" = 2
+"highest_hour" = 2
+"nox_max_1h" = 1
+"no2_dv_total_conversion" = 1
+"no2_dv_arm2" = 1
+"no2_dv_olm" = 1
+"annual_no2_total_conversion" = 1
+"pm25_rolling_24h" = 1
+"no2_1h_tier_1" = 1
+"no2_1h_tier_2" = 1
+"no2_1h_tier_3" = 1
+"no2_annual_tier_1" = 1
+"no2_annual_tier_2" = 1
+"pm25_annual" = 2
+"conditions" = 1
+"results_pm" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "no2_tier1" = 1, "no2_tier2" = 1, "nox_highest_hour" = 1 }
+kind = "key"
+reason = "Statistic that sensitivity.toml chooses."
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+kind = "file-format"
+reason = "Form of an identifier or date, or its description in a message."
+[entry.values]
+"[A-Za-z0-9][A-Za-z0-9-]*( [A-Za-z0-9-]+)*" = 1
+"[0-9]{4}-[0-9]{2}-[0-9]{2}" = 1
+"a date such as 2030-01-31" = 1
+
+[[entry]]
+file = "schema.py"
+scope = "<module>"
+values = { "12" = 1 }
+kind = "file-format"
+reason = "Example of what the code fills into a text, with which its format is tried."
+
+[[entry]]
+file = "schema.py"
+scope = "_objective_comparisons"
+values = { "no2_1h" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "schema.py"
+scope = "field_column"
+values = { "no2_annual" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "schema.py"
+scope = "_period_problems"
+values = { "12" = 1, "31" = 1, "24" = 1, "25" = 1 }
+kind = "calendar"
+reason = "Last day of a year, hours in a day, and the hours left on a day from an hour-ending value."
+
+[[entry]]
+file = "schema.py"
+scope = "_running_problems"
+values = { "none" = 1, "every" = 1, "one" = 1, "schedule" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "schema.py"
+scope = "_result_problems"
+values = { "none" = 1, "every" = 1, "window" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "schema.py"
+scope = "_scenario_comparisons"
+values = { "1" = 2 }
+kind = "index"
+reason = "Counting from 1."
+
+[[entry]]
+file = "schema.py"
+scope = "_scenario_comparisons"
+values = { "annual_no2_total_conversion" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "schema.py"
+scope = "_checks_comparisons"
+values = { "all" = 2, "schedule" = 1, "one" = 1, "window" = 1, "every" = 1, "governing" = 2, "emergency" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "schema.py"
+scope = "case_fields"
+values = { "window" = 2 }
+kind = "key"
+reason = "Name by which the code finds a part of the settings or of an array."
+
+[[entry]]
+file = "schema.py"
+scope = "_scenario_uses"
+values = { "all" = 2, "every" = 1, "window" = 2, "one" = 1 }
+kind = "key"
+reason = "Engines, hours or load that a scenario of site.toml chooses."
+
+[[entry]]
+file = "schema.py"
+scope = "_scenario_uses"
+values = { "no2_dv_total_conversion" = 1, "no2_dv_arm2" = 1 }
+kind = "key"
+reason = "Kind of result, column or note that a scenario of site.toml chooses, or the objective of that result."
+
+[[entry]]
+file = "schema.py"
+scope = "_scenario_uses"
+values = { "1" = 1 }
+kind = "index"
+reason = "Counting from 1."
+
+[[entry]]
+file = "schema.py"
+scope = "_scenario_uses"
+values = { "lists {}, and no scenario of site.toml has {}" = 1 }
+kind = "file-format"
+reason = "Message on a wrong configuration."
 
 # -------------------- sensitivity.py
 
@@ -3274,7 +3608,7 @@ reason = "Pollutant of the compared statistics."
 [[entry]]
 file = "sensitivity.py"
 scope = "metrics"
-values = { "NOx" = 4 }
+values = { "NOx" = 1 }
 topic = "sensitivity.toml [metrics] pollutant"
 reason = "Pollutant of the compared statistics."
 
@@ -3301,10 +3635,10 @@ reason = "Name of a result table, the same for every case."
 
 [[entry]]
 file = "sensitivity.py"
-scope = "build"
-values = { "sensitivity: {} T-bound Tier 1 {} ({}%)  Tier 2 {}  E-bound hour {} ({}%)  boiler {}" = 1 }
-topic = "site.toml [scenarios] id and label"
-reason = "Scenario of this case, by its id or label."
+scope = "metrics"
+values = { "no2_tier2" = 1, "nox_highest_hour" = 1 }
+kind = "key"
+reason = "Statistic that sensitivity.toml chooses."
 
 # -------------------- units.py
 
@@ -3453,9 +3787,16 @@ reason = "Row, column, width or type size of the sheet layout."
 [[entry]]
 file = "workbook.py"
 scope = "_read_me_sheet"
-values = { "Hypothetical site: {} standby diesel generator sets and one natural gas boiler." = 1 }
+values = { "{} standby diesel generator {}" = 1, "Hypothetical site: {} standby diesel generator {}{}." = 1, " and one natural gas boiler" = 1 }
 topic = "site.toml [generator] fuel_name"
 reason = "Name of the fuel of the case."
+
+[[entry]]
+file = "workbook.py"
+scope = "_boiler_constants"
+values = { "basis of the AP-42 factors" = 1 }
+topic = "inventory.toml [workbook] notes"
+reason = "Source or basis of a value, written beside it."
 
 [[entry]]
 file = "workbook.py"
@@ -3474,7 +3815,7 @@ reason = "Cell formula or its note."
 [[entry]]
 file = "workbook.py"
 scope = "_constants_sheet"
-values = { "20 degC, basis of the EPA Method 19 F factors" = 1, "basis of the AP-42 factors" = 1 }
+values = { "20 degC, basis of the EPA Method 19 F factors" = 1 }
 topic = "inventory.toml [workbook] notes"
 reason = "Source or basis of a value, written beside it."
 
@@ -3624,3 +3965,10 @@ scope = "verify"
 values = { "docProps/core.xml" = 1, "docProps/app.xml" = 1 }
 kind = "file-format"
 reason = "Part of an Excel file."
+
+[[entry]]
+file = "workbook.py"
+scope = "<module>"
+values = { "one" = 1 }
+kind = "file-format"
+reason = "Number in words, for a title or a text."

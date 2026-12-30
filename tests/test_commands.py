@@ -21,7 +21,7 @@ GROUPS = [
     "production_cases",
     "hand_calculations",
     "meteorology",
-    "emergency_bound",
+    "fleet_run",
     "screened_engine",
     "engine_in_window",
     "ozone_limiting",
@@ -31,13 +31,15 @@ GROUPS = [
 ]
 
 
+# Every direct run of the case, the one of the fleet first.
+RUNS = [tag for tags in checks.DIRECT_RUNS.values() for tag in tags]
+
+
 @pytest.fixture
 def work(tmp_path, monkeypatch):
     """Result and model folders under a temporary folder."""
     monkeypatch.setattr(config, "WORK", tmp_path / "_work")
     monkeypatch.setattr(config, "MODELS", tmp_path / "models")
-    monkeypatch.setattr(checks, "HAND_CHECKS", tmp_path / "hand_checks.csv")
-    monkeypatch.setattr(checks, "CHECK_REPORT", tmp_path / "check_report.csv")
     monkeypatch.setattr(checks, "REPORT", [])
     monkeypatch.setattr(config, "RESULTS", tmp_path)
     monkeypatch.setattr(aermod, "finished", has_output)
@@ -58,7 +60,7 @@ def has_output(folder):
     return (folder / "aermod.out").exists()
 
 
-def finish_runs(tags=checks.DIRECT_RUNS):
+def finish_runs(tags=RUNS):
     """Leave the output of finished direct runs behind."""
     for tag in tags:
         folder = config.WORK / "aermod" / tag
@@ -98,10 +100,10 @@ def groups(work, monkeypatch):
 
 def test_check_report_saves_every_group_and_rebuilds_the_pages(groups):
     checks.build_report()
-    saved = config.read_csv(checks.CHECK_REPORT)
+    saved = config.read_csv(config.RESULTS / checks.CHECK_REPORT)
     assert [row["check"] for row in saved] == [*GROUPS, checks.REBUILT["check"]]
     assert {row["result"] for row in saved} == {"pass"}
-    assert [row["check"] for row in config.read_csv(checks.HAND_CHECKS)] == ["hand_calculations"]
+    assert [row["check"] for row in config.read_csv(config.RESULTS / checks.HAND_CHECKS)] == ["hand_calculations"]
     assert groups["builds"] == 1
 
 
@@ -110,7 +112,7 @@ def test_check_report_saves_a_failure_and_exits_with_1(groups, capsys):
     with pytest.raises(SystemExit) as stop:
         checks.build_report()
     assert stop.value.code == 1
-    results = {row["check"]: row["result"] for row in config.read_csv(checks.CHECK_REPORT)}
+    results = {row["check"]: row["result"] for row in config.read_csv(config.RESULTS / checks.CHECK_REPORT)}
     assert (results["meteorology"], results["pages"]) == ("FAIL", "reported")
     assert "11 of 12 checks pass, 1 reported only" in capsys.readouterr().out
 
@@ -120,7 +122,7 @@ def test_check_report_fails_when_the_pages_stay_stale(groups):
     with pytest.raises(SystemExit) as stop:
         checks.build_report()
     assert stop.value.code == 1
-    last = config.read_csv(checks.CHECK_REPORT)[-1]
+    last = config.read_csv(config.RESULTS / checks.CHECK_REPORT)[-1]
     assert (last["result"], last["detail"]) == ("FAIL", "not current after a rebuild: README.md")
     assert groups["builds"] == 2  # built again so that the pages show the failure
     assert checks.REBUILT["result"] == "pass"  # the template row is not changed
@@ -233,13 +235,18 @@ def test_other_missing_result_file_is_an_error(work, monkeypatch):
 
 
 @pytest.mark.parametrize("table", ["hand_checks", "check_summary", "direct_checks"])
-def test_missing_saved_results_make_their_page_stale(work, monkeypatch, table):
-    # Without this a missing file stops the checks with a traceback, and check-report cannot write it again.
+def test_table_of_the_checks_whose_file_is_missing(work, monkeypatch, capsys, table):
+    # A traceback here would stop check-report, which writes the file, and the tables step of a new case.
     page = work / "page.md"
-    page.write_text(f"<!-- table:{table} -->\n<!-- /table -->\n")
     monkeypatch.setitem(config.load("report"), "pages", {str(page): [table]})
     monkeypatch.setattr(config, "RESULTS", work / "results")
-    assert report.stale() == [str(page)]
+    for rows, stale in [("", []), ("old\n", [str(page)])]:  # an empty table waits for the file
+        text = f"<!-- table:{table} -->\n{rows}<!-- /table -->\n"
+        page.write_text(text)
+        assert report.stale() == stale
+        report.build()
+        assert page.read_text() == text
+        assert "1 table block(s) current, those of the checks wait for check-report\n" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("step", [checks.validate, checks.build_report])
@@ -284,7 +291,7 @@ def model(work, monkeypatch):
 
 def direct_inputs():
     """What each direct run was given."""
-    return {tag: ast.literal_eval((checks._run_folder(tag) / "aermod.inp").read_text()) for tag in checks.DIRECT_RUNS}
+    return {tag: ast.literal_eval((checks._run_folder(tag) / "aermod.inp").read_text()) for tag in RUNS}
 
 
 def test_check_runs_makes_the_missing_runs_and_keeps_the_others(model):
@@ -298,7 +305,7 @@ def test_check_runs_makes_the_missing_runs_and_keeps_the_others(model):
 def test_check_runs_with_rerun_repeats_every_run(model):
     finish_runs()
     checks.build_runs(rerun=True)
-    assert model == checks.DIRECT_RUNS
+    assert model == RUNS
 
 
 def test_the_direct_runs_get_the_rates_and_hours_of_the_case(model):
@@ -312,16 +319,52 @@ def test_the_direct_runs_get_the_rates_and_hours_of_the_case(model):
     assert inputs["check_e_bound"]["hour_factors"] is None
     # The test window of the case is hour ending 10 to 17, for the engine and not for the boiler.
     window = [0.0] * 9 + [1.0] * 8 + [0.0] * 7
-    for tag in checks.DIRECT_RUNS[1:]:
+    for tag in RUNS[1:]:
         assert inputs[tag]["rates"] == {engines[0]: full, boiler: small}
         assert inputs[tag]["hour_factors"] == {engines[0]: window}
+
+
+def test_the_direct_runs_follow_the_hours_of_their_scenarios(model, monkeypatch):
+    """The fleet in the test window has its factors on every engine, and one engine of it runs in the other three."""
+    fleet = config.scenarios()["T-bound"] | {"engines": "all"}
+    monkeypatch.setitem(config.site()["scenarios"], "run", [fleet])
+    monkeypatch.setitem(config.load("checks")["direct_runs"], "fleet_scenario", "T-bound")
+    checks.build_runs()
+    inputs = direct_inputs()
+    window = [0.0] * 9 + [1.0] * 8 + [0.0] * 7
+    engines = ["G1L100", "G2L100", "G3L100", "G4L100"]
+    assert inputs["check_e_bound"]["hour_factors"] == dict.fromkeys(engines, window)
+    assert inputs["check_t_bound"]["hour_factors"] == {"G1L100": window}
+
+
+def test_direct_runs_without_a_scenario_are_not_made(model, monkeypatch):
+    for key in checks.DIRECT_RUNS:
+        monkeypatch.delitem(config.load("checks")["direct_runs"], key)
+    checks.build_runs()
+    assert model == checks._direct_tags() == []
+    checks.fleet_run({}, None)
+    checks.engine_in_window({}, None)
+    checks.ozone_limiting({}, None)
+    assert [(row["check"], row["result"], row["detail"]) for row in checks.REPORT] == [
+        (runs, "reported", f"not run: direct_runs.{key} in config/checks.toml names no scenario")
+        for runs, key in (("every engine", "fleet_scenario"), ("one engine in the test window", "unit_scenario"))
+    ]
+
+
+def test_the_direct_runs_of_a_case_without_a_boiler_have_the_engines_alone(no_boiler, model):
+    checks.build_runs()
+    inputs, full = direct_inputs(), post.rates()["gen"][100]["NOx"]
+    assert inputs["check_e_bound"]["rates"] == dict.fromkeys(["G1L100", "G2L100", "G3L100", "G4L100"], full)
+    for tag in RUNS[1:]:
+        assert inputs[tag]["rates"] == {"G1L100": full}
+    assert inputs["check_olm"]["olm"]["ratios"] == {"G1L100": 0.083}  # the ratio of the engines, in place of 0.1
 
 
 def test_the_direct_runs_ask_for_the_tables_that_are_compared(model):
     checks.build_runs()
     inputs = direct_inputs()
     asked = {tag: (given["pollutant"], given["averaging"]) for tag, given in inputs.items()}
-    assert asked == {"check_e_bound": ("OTHER", "1 24 PERIOD")} | dict.fromkeys(checks.DIRECT_RUNS[1:], ("NO2", "1"))
+    assert asked == {"check_e_bound": ("OTHER", "1 24 PERIOD")} | dict.fromkeys(RUNS[1:], ("NO2", "1"))
     tables = {tag: [" ".join(line.split()) for line in given["tables"]] for tag, given in inputs.items()}
     assert tables["check_e_bound"] == [
         "RECTABLE 1 FIRST",
@@ -330,7 +373,7 @@ def test_the_direct_runs_ask_for_the_tables_that_are_compared(model):
         "PLOTFILE 24 ALL FIRST plot_24h.plt",
         "PLOTFILE PERIOD ALL plot_period.plt",
     ]
-    for tag in checks.DIRECT_RUNS[1:]:
+    for tag in RUNS[1:]:
         assert tables[tag] == [
             "RECTABLE 1 FIRST",
             "RECTABLE 1 8TH",
@@ -342,7 +385,7 @@ def test_the_direct_runs_ask_for_the_tables_that_are_compared(model):
 def test_the_ozone_runs_get_the_ozone_of_each_hour_and_the_highest_ratio(model):
     checks.build_runs()
     inputs = direct_inputs()
-    assert [tag for tag in checks.DIRECT_RUNS if inputs[tag]["olm"]] == ["check_olm", "check_olm_floor"]
+    assert [tag for tag in RUNS if inputs[tag]["olm"]] == ["check_olm", "check_olm_floor"]
     given = inputs["check_olm_floor"]["olm"]
     assert "no_ozone_floor" not in given
     assert inputs["check_olm"]["olm"] == given | {"no_ozone_floor": True}
@@ -406,9 +449,7 @@ def case(tmp_path, monkeypatch):
         monkeypatch.setattr(config, name, tmp_path / name.lower())
     for name in ["WORK", "RAW", "TOOLS"]:
         monkeypatch.setattr(config, name, tmp_path / f"_{name.lower()}")
-    monkeypatch.setattr(config, "ROOT", tmp_path)
-    monkeypatch.setattr(checks, "HAND_CHECKS", config.RESULTS / "hand_checks.csv")
-    monkeypatch.setattr(checks, "CHECK_REPORT", config.RESULTS / "check_report.csv")
+    monkeypatch.setattr(config, "CASE", tmp_path)
     monkeypatch.setattr(checks, "REPORT", [])
     monkeypatch.setattr(background, "hourly", ozone_hours)
 
@@ -452,7 +493,7 @@ def direct_results():
     checks.REPORT.clear()
     unit = aermod.load_unit("unit")
     clock = post.Clock(unit["dates"], flags=unit["flags"])
-    checks.emergency_bound(unit, clock)
+    checks.fleet_run(unit, clock)
     checks.engine_in_window(unit, clock)
     checks.ozone_limiting(unit, clock)
     return [row["result"] for row in checks.REPORT]
@@ -495,7 +536,7 @@ def test_validate_with_the_real_checks_touches_no_file(case, monkeypatch):
     with pytest.raises(SystemExit) as stop:  # the synthetic model output does not agree with the saved results
         checks.validate()
     assert stop.value.code == 1
-    saved = config.read_csv(checks.CHECK_REPORT)
+    saved = config.read_csv(config.RESULTS / checks.CHECK_REPORT)
     assert [row["check"] for row in checks.REPORT[:-2]] == [row["check"] for row in saved[:-1]]
     failed = [row["check"] for row in checks.REPORT if row["result"] == "FAIL"]
     assert failed == [

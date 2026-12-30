@@ -48,7 +48,8 @@ def three_engines(monkeypatch, clock):
         post.aermod.source_id(2, load): np.full((24, 1), 200.0, dtype=np.float32),
         post.aermod.source_id(3, load): np.full((24, 1), 350.0, dtype=np.float32),
     }
-    monkeypatch.setattr(post, "rates", lambda: {"gen": {load: {"NOx": 1.0}}, "boiler": {"NOx": 1.0}})
+    monkeypatch.setattr(post.inventory, "generator_case", lambda load: {"rates_g_per_s": {"NOx": 1.0}})
+    monkeypatch.setattr(post.inventory, "boiler_case", lambda: {"rates_g_per_s": {"NOx": 1.0}})
     monkeypatch.setitem(config.site()["generator"], "unit", [{"id": "one"}, {"id": "two"}, {"id": "three"}])
     hours = clock(24)
     hours.window = lambda window: np.ones(24, dtype=bool)
@@ -57,19 +58,19 @@ def three_engines(monkeypatch, clock):
 
 def test_test_bound_converts_each_engine_and_keeps_the_highest(monkeypatch, clock):
     unit, hours = three_engines(monkeypatch, clock)
-    no2 = post.test_bound_no2(unit, hours, "coastal")
+    no2 = post.arm2_series("T-bound", unit, hours, "coastal")
     assert no2.dtype == np.float32
     assert no2[:, 0] == pytest.approx([83.089536] * 24, rel=1e-6)
 
 
-def test_test_bound_needs_a_generator(monkeypatch, clock):
+def test_scenario_with_engines_needs_a_generator(monkeypatch, clock):
     unit, hours = three_engines(monkeypatch, clock)
     monkeypatch.setitem(config.site()["generator"], "unit", [])
     with pytest.raises(ConfigError, match="lists no generator"):
-        post.test_bound_no2(unit, hours, "coastal")
+        post.arm2_series("T-bound", unit, hours, "coastal")
     with pytest.raises(ConfigError, match="lists no generator"):
         post.scenario_series("T-bound", "NOx", unit, hours)
-    assert post.scenario_series("BOILER", "NOx", unit, hours).shape == (24, 1)
+    assert post.scenario_series("Boiler alone", "NOx", unit, hours).shape == (24, 1)
 
 
 def test_olm_at_high_and_low_nox():

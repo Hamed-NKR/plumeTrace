@@ -6,5 +6,5 @@ __pycache__/
 *.egg-info/
 *.pyc
 ~$*
-met/aermet/*.sfc
-met/aermet/*.pfl
+**/met/aermet/*.sfc
+**/met/aermet/*.pfl

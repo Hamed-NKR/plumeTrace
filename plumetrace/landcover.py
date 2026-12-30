@@ -23,7 +23,8 @@ anemometer's surveyed position, and the sensitivity runs show what it is worth.
 
 Reads the station and site positions from ``config/site.toml`` and the method,
 radii and guideline tables from ``config/landcover.toml``. Raster windows are
-downloaded once into ``_raw/landcover`` and read from there afterwards. Writes
+downloaded once into ``_raw/landcover``, or a folder of the case's name in it
+for a further case, and read from there afterwards. Writes
 ``met/surface_characteristics.csv``, ``results/landcover_sectors_met_station.csv``
 and ``results/landcover_shares.csv``.
 """
@@ -115,10 +116,11 @@ def _snap(value: float, origin: float, down: bool) -> float:
 def fetch(lat_min: float, lat_max: float, lon_min: float, lon_max: float, name: str = "window"):
     """The land cover window that covers a latitude and longitude box.
 
-    The window is downloaded only when ``_raw/landcover/<name>_<coverage>.tif``
-    does not exist yet; afterwards that file is read. Returns the class array
-    (rows from north to south), and the easting of the west edge and the
-    northing of the north edge of the array, in m (EPSG:3979).
+    The window is downloaded only when ``<name>_<coverage>.tif`` does not exist
+    yet. Afterwards that file is read, and a file that does not cover the box
+    is an error. Returns the class array (rows from north to south), and the
+    easting of the west edge and the northing of the north edge of the array,
+    in m (EPSG:3979).
     """
     # The box corners are projected and the window widened to whole cells, so
     # that the returned cells are those of the national grid.
@@ -131,6 +133,8 @@ def fetch(lat_min: float, lat_max: float, lon_min: float, lon_max: float, name: 
     n_min = _snap(min(c[1] for c in corners), north0, True)
     n_max = _snap(max(c[1] for c in corners), north0, False)
     folder = config.RAW / "landcover"
+    if config.further():                                     # windows of two cases have the same names
+        folder /= config.CASE.name
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{name}_{service['coverage']}.tif"
     if not path.exists():
@@ -148,9 +152,13 @@ def fetch(lat_min: float, lat_max: float, lon_min: float, lon_max: float, name: 
     # a window on another grid would misplace every cell.
     scale = image.tag_v2.get(33550)      # ModelPixelScaleTag
     tie = image.tag_v2.get(33922)        # ModelTiepointTag: raster (i, j, k), then model (x, y, z) of that point
-    if scale is None or tie is None or abs(scale[0] - cell) > 1e-6:
+    if scale is None or tie is None or not all(abs(size - cell) <= 1e-6 for size in scale[:2]):
         raise ValueError(f"the land cover window is not on the {cell:g} m national grid")
-    return classes, float(tie[3]), float(tie[4])
+    west, north = float(tie[3]), float(tie[4])
+    east, south = west + classes.shape[1] * cell, north - classes.shape[0] * cell
+    if max(west - e_min, e_max - east, south - n_min, n_max - north) > 1.0:     # m, since the request gives whole metres
+        raise config.DataError(f"{path} does not cover the area asked for. Delete the file, and the step fetches the window again")
+    return classes, west, north
 
 
 def cell_geometry(classes: np.ndarray, west: float, north: float, lat0: float, lon0: float):

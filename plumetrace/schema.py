@@ -6,6 +6,10 @@ folder and raises ``ConfigError`` with one sentence for each problem, which
 names the file, the key and the reason. Nothing is filled in. A missing key is
 an error, or for an optional key it stays missing.
 
+A further case has ``case.toml`` in the place of ``site.toml``, with the same
+keys and the list ``own_settings`` of the topics that it keeps in its own
+folder. The files that it shares are checked together with its own.
+
 The schema has a version of its own. ``site.toml`` states the version it was
 written for in a top-level ``schema_version``, and any other version is
 refused.
@@ -18,6 +22,7 @@ a value is right for the case.
 from __future__ import annotations
 
 import calendar
+import datetime as dt
 import itertools
 import json
 import math
@@ -79,6 +84,8 @@ class Number:
     """A number with its unit ("-" when it has none) and its limits.
 
     ``low`` and ``high`` are allowed values, ``above`` and ``below`` are not.
+    ``decimals`` is set for a value that a model input holds rounded, so that
+    the model and the package work with the same number.
     A whole number is accepted where a decimal one is expected, but not the
     other way round.
     """
@@ -89,6 +96,7 @@ class Number:
     above: float | None = None
     below: float | None = None
     whole: bool = False
+    decimals: int | None = None
     choices: tuple[int, ...] = ()
     required: bool = True
 
@@ -101,6 +109,9 @@ class Number:
             yield key, f"must be {_one_of(self.choices)}, not {value}"
         elif limit := self._limit_broken(value):
             yield key, f"must be {limit}{self._after_number()}, not {value}"
+        elif self.decimals is not None and round(value, self.decimals) != value:
+            most = "1 decimal" if self.decimals == 1 else f"{self.decimals} decimals"
+            yield key, f"must have at most {most}, as the model input does, not {value}"
 
     def _after_number(self) -> str:
         """The unit as it follows a number. A unit in words goes into brackets."""
@@ -323,22 +334,36 @@ class Named:
             yield from self.item.problems(_under(key, name), item)
 
 
-type Kind = Number | Text | Flag | Row | Axis | Table | Named
+@dataclass(frozen=True)
+class Either:
+    """A text, or a table in its place."""
+
+    text: Text
+    table: Table
+    required: bool = True
+
+    def problems(self, key: str, value: Any) -> Problems:
+        yield from (self.table if isinstance(value, dict) else self.text).problems(key, value)
+
+
+type Kind = Number | Text | Flag | Row | Axis | Table | Named | Either
 
 
 # ---------------------------------------------------------------- repeated kinds
 
 # Lengths and positions. AERMOD is meant for distances up to 50 km.
-POSITION = Number("m", low=-50_000, high=50_000)
+POSITION = Number("m", low=-50_000, high=50_000, decimals=2)
 POINT = Row(POSITION, count=(2, 2))
 # The outline closes by itself, so its first corner is not written again at the end.
 OUTLINE = Row(POINT, count=(3, None), distinct=True)
 DISTANCE = Number("m", above=0, high=50_000)
-HEIGHT = Number("m", above=0, high=500)
-DIAMETER = Number("m", above=0, high=30)
-ELEVATION = Number("m", low=-430, high=8_850)
+HEIGHT = Number("m", above=0, high=500, decimals=2)
+DIAMETER = Number("m", above=0, high=30, decimals=3)
+ELEVATION = Number("m", low=-430, high=8_850, decimals=1)
 LATITUDE = Number("degrees north", low=-90, high=90)
 LONGITUDE = Number("degrees east", low=-180, high=180)
+STATION_LATITUDE = replace(LATITUDE, decimals=3)
+STATION_LONGITUDE = replace(LONGITUDE, decimals=3)
 HALF_DEGREES = Row(Number("degrees", above=0, high=5), count=(2, 2))
 
 # Times.
@@ -356,6 +381,7 @@ SECONDS = Number("s", above=0, high=86_400)
 PERCENT = Number("%", low=0, high=100)
 LOAD = Number("%", above=0, high=100, whole=True)
 RATIO = Number("-", low=0, high=1)
+IN_STACK_RATIO = Number("-", low=0, high=1, decimals=3)
 TOLERANCE = Number("-", above=0, below=1)
 CONCENTRATION = Number("ug/m3", above=0)
 CONCENTRATION_FROM_0 = Number("ug/m3", low=0, high=1_000_000)
@@ -422,6 +448,82 @@ def _span(unit: str, low: float | None = None, high: float | None = None, above:
     return Row(Number(unit, low=low, high=high, above=above), count=(2, 2), rising=True)
 
 
+# The kinds of result of a scenario, each with the one that it belongs to or is worked out from.
+SCENARIO_RESULTS = {
+    "nox_1h": "nox_1h",
+    "no2_1h": "no2_1h",
+    "no2_annual": "no2_annual",
+    "pm25": "pm25",
+    "baseline_methods": "no2_1h",
+    "design_hours": "no2_1h",
+    "highest_hour": "nox_1h",
+    "completeness": "no2_1h",
+}
+# The columns that a scenario can give receptor_fields.csv, with the result that each comes from.
+SCENARIO_FIELDS = {
+    "nox_max_1h": "nox_1h",
+    "no2_dv_total_conversion": "no2_1h",
+    "no2_dv_arm2": "no2_1h",
+    "no2_dv_olm": "no2_1h",
+    "annual_no2_total_conversion": "no2_annual",
+    "pm25_rolling_24h": "pm25",
+}
+# The rows of results_summary.csv that can have a note.
+SCENARIO_NOTES = {
+    "nox_1h": "nox_1h",
+    "no2_1h_tier_1": "no2_1h",
+    "no2_1h_tier_2": "no2_1h",
+    "no2_1h_tier_3": "no2_1h",
+    "no2_annual_tier_1": "no2_annual",
+    "no2_annual_tier_2": "no2_annual",
+    "pm25": "pm25",
+}
+# The numbers that sensitivity.csv can report, with the result of the full run that each repeats.
+SENSITIVITY_STATISTICS = {"no2_tier1": "no2_1h", "no2_tier2": "no2_1h", "nox_highest_hour": "nox_1h"}
+SCENARIO_ID = Text(
+    pattern=r"[A-Za-z0-9][A-Za-z0-9-]*( [A-Za-z0-9-]+)*",
+    form="a name of letters, digits and hyphens, with single blanks inside",
+)
+# A label stands in one cell of a table of the pages.
+CELL = Text(pattern=r"[^|\r\n]+", form="one line without the sign |")
+LABEL = replace(CELL, fields={"engines": "four engines", "boiler": ", boiler on"})
+NOTE = Text(
+    fields={
+        "engines": "four engines",
+        "load": "full load",
+        "test_hours": 12,
+        "boiler": ", boiler on",
+        "boiler_always": ", boiler on in every hour",
+    },
+    required=False,
+)
+ENGINES = Text(choices=("none", "one", "all"))
+HOURS = Text(choices=("every", "window", "schedule"))
+SCENARIO_LOAD = Text(choices=("governing", "emergency"), required=False)
+SCENARIO = Table(
+    {
+        "id": SCENARIO_ID,
+        "label": LABEL,
+        "page_label": replace(LABEL, required=False),
+        "engines": ENGINES,
+        "hours": Either(
+            HOURS,
+            Table(
+                {
+                    "start_date": Text(pattern=r"[0-9]{4}-[0-9]{2}-[0-9]{2}", form="a date such as 2030-01-31"),
+                    "start_hour": HOUR,
+                    "length_h": Number("h", low=1, whole=True),
+                }
+            ),
+        ),
+        "load": SCENARIO_LOAD,
+        "results": Row(Text(choices=tuple(SCENARIO_RESULTS)), distinct=True),
+        "fields": Row(Text(choices=tuple(SCENARIO_FIELDS)), distinct=True, required=False),
+        "notes": Table(dict.fromkeys(SCENARIO_NOTES, NOTE), required=False),
+    }
+)
+
+
 # ---------------------------------------------------------------- the files
 
 SITE = Table(
@@ -440,13 +542,13 @@ SITE = Table(
                 "utc_offset_h": Number("h", low=-12, below=0, whole=True),
             }
         ),
-        "building": Table({"id": SOURCE_ID, "height_m": HEIGHT, "corners_m": OUTLINE}),
+        "building": Row(Table({"id": SOURCE_ID, "height_m": HEIGHT, "corners_m": OUTLINE}), distinct=True),
         "boundary": Table({"corners_m": OUTLINE, "spacing_m": Number("m", low=1, high=50_000)}),
         "receptors": Table(
             {
                 "centre_m": POINT,
                 # The site plan draws the two innermost ones.
-                "grids": Row(Row(DISTANCE, count=(2, 2)), count=(2, None)),
+                "grids": Row(Row(replace(DISTANCE, decimals=2), count=(2, 2)), count=(2, None)),
                 # The AERSCREEN and AERMOD inputs use receptors at ground level.
                 "flagpole_m": Number("m", choices=(0,)),
                 "discrete": Row(
@@ -460,7 +562,7 @@ SITE = Table(
                 "rated_standby_kwe": Number("kW", above=0, high=20_000),
                 "stack_height_m": HEIGHT,
                 "stack_diameter_m": DIAMETER,
-                "no2_in_stack_ratio": RATIO,
+                "no2_in_stack_ratio": IN_STACK_RATIO,
                 "fuel_density_kg_per_l": Number("kg/L", low=0.6, high=1.1),
                 "fuel_sulphur_mg_per_kg": Number("mg/kg", low=0, high=50_000),
                 "loads_percent": Row(LOAD, rising=True),
@@ -475,11 +577,12 @@ SITE = Table(
                 "xy_m": POINT,
                 "stack_height_m": HEIGHT,
                 "stack_diameter_m": DIAMETER,
-                "no2_in_stack_ratio": RATIO,
-                "stack_temperature_k": Number("K", low=273.15, high=2_000),
+                "no2_in_stack_ratio": IN_STACK_RATIO,
+                "stack_temperature_k": Number("K", low=273.15, high=2_000, decimals=2),
                 "excess_o2_percent_dry": Number("%", low=0, below=20.9),
                 "natural_gas_hhv_btu_per_scf": Number("Btu/scf", low=500, high=2_000),
-            }
+            },
+            required=False,
         ),
         "scenarios": Table(
             {
@@ -488,7 +591,9 @@ SITE = Table(
                 "scheduled_hours": Named(HOUR, name=SOURCE_ID),
                 "scheduled_months": MONTHS,
                 "emergency_hours_per_year_assumed": HOURS_IN_YEAR,
-                "boiler_hours_per_year": HOURS_IN_YEAR,
+                "boiler_hours_per_year": replace(HOURS_IN_YEAR, required=False),
+                "row_order": Row(SCENARIO_ID, distinct=True),
+                "run": Row(SCENARIO, distinct=True),
             }
         ),
         "objectives": Row(
@@ -521,21 +626,21 @@ SITE = Table(
                 "surface_usaf_wban": Text(
                     pattern=r"[A-Z0-9]{6}-[0-9]{5}", form="a USAF and WBAN number such as 999999-99999"
                 ),
-                "surface_latitude": LATITUDE,
-                "surface_longitude": LONGITUDE,
+                "surface_latitude": STATION_LATITUDE,
+                "surface_longitude": STATION_LONGITUDE,
                 "surface_elevation_m": ELEVATION,
-                "anemometer_height_m": Number("m", above=0, high=200),
+                "anemometer_height_m": Number("m", above=0, high=200, decimals=1),
                 "upper_air_station": WORDS,
                 "upper_air_igra_id": IGRA_ID,
                 "upper_air_id": WMO_ID,
-                "upper_air_latitude": LATITUDE,
-                "upper_air_longitude": LONGITUDE,
+                "upper_air_latitude": STATION_LATITUDE,
+                "upper_air_longitude": STATION_LONGITUDE,
                 "upper_air_elevation_m": ELEVATION,
                 "upper_air_alternate": WORDS,
                 "upper_air_alternate_igra_id": IGRA_ID,
                 "upper_air_alternate_id": WMO_ID,
-                "upper_air_alternate_latitude": LATITUDE,
-                "upper_air_alternate_longitude": LONGITUDE,
+                "upper_air_alternate_latitude": STATION_LATITUDE,
+                "upper_air_alternate_longitude": STATION_LONGITUDE,
                 "upper_air_alternate_elevation_m": ELEVATION,
             }
         ),
@@ -552,9 +657,10 @@ SITE = Table(
         "screening": Table(
             {
                 "unit": SOURCE_ID,
-                "min_temperature_k": Number("K", low=180, high=335),
-                "max_temperature_k": Number("K", low=180, high=335),
-                "min_wind_speed_m_per_s": Number("m/s", above=0, high=20),
+                "building": SOURCE_ID,
+                "min_temperature_k": Number("K", low=180, high=335, decimals=2),
+                "max_temperature_k": Number("K", low=180, high=335, decimals=2),
+                "min_wind_speed_m_per_s": Number("m/s", above=0, high=20, decimals=1),
             }
         ),
     }
@@ -591,7 +697,7 @@ BASELINE = Table(
     {
         "parameters": Table(
             {
-                "fetched": replace(POLLUTANTS, needs=("O3",)),
+                "fetched": Row(Text(choices=("NO2", "PM25", "O3")), needs=("O3",), distinct=True),
                 "statistics": Row(Text(choices=("NO2", "PM25")), needs=("NO2", "PM25"), distinct=True),
             }
         ),
@@ -691,11 +797,18 @@ CHECKS = Table(
                 "bsfc_range_g_per_kwh": _span("g/kWh", above=0),
                 "bsfc_typical_g_per_kwh": _span("g/kWh", above=0),
                 "excess_air_range": _span("-", low=1),
-                "boiler_velocity_range_m_per_s": _span("m/s", above=0),
+                "boiler_velocity_range_m_per_s": replace(_span("m/s", above=0), required=False),
             }
         ),
         "meteorology": Table({"screening_temperature_tol_k": Number("K", above=0, high=10)}),
-        "direct_runs": Table({"unit": SOURCE_ID, "rel_tol": TOLERANCE}),
+        "direct_runs": Table(
+            {
+                "fleet_scenario": replace(SCENARIO_ID, required=False),
+                "unit_scenario": replace(SCENARIO_ID, required=False),
+                "unit": replace(SOURCE_ID, required=False),
+                "rel_tol": TOLERANCE,
+            }
+        ),
         "calpuff": Table({"mass_balance_rel_tol": TOLERANCE}),
         "pages": Table({"sensitivity_rel_tol": TOLERANCE, "sensitivity_abs_tol_ug_m3": CONCENTRATION}),
         # The inputs of the worked cases. The keys are those of the files that hold the same settings of the case.
@@ -710,6 +823,18 @@ CHECKS = Table(
                         "scheduled_weekday": WEEKDAY,
                         "scheduled_hours": Table(dict.fromkeys(("W1", "W2", "W3", "W4"), HOUR)),
                         "scheduled_months": MONTHS,
+                        "run": Row(
+                            Table(
+                                {
+                                    "id": SCENARIO_ID,
+                                    "engines": ENGINES,
+                                    "hours": HOURS,
+                                    "load": replace(SCENARIO_LOAD, required=True),
+                                }
+                            ),
+                            count=(3, 3),
+                            distinct=True,
+                        ),
                     }
                 ),
                 # The loads with a rate below.
@@ -831,6 +956,7 @@ _STYLE = Table(
     }
 )
 _CONCENTRATION_MAP: dict[str, Kind] = {
+    "scenario": replace(SCENARIO_ID, required=False),
     "file": FILE_STEM,
     "figure_size_in": FIGURE_SIZE,
     "levels_ug_m3": LEVELS,
@@ -849,7 +975,7 @@ FIGURES = Table(
                 "window_half_m": Row(DISTANCE, count=(2, 2)),
                 "xlim_m": _span("m"),
                 "ylim_m": _span("m"),
-                "building_label_offset_m": POSITION,
+                "building_label_offset_m": DISTANCE,
                 "scale_bar_m": DISTANCE,
             }
         ),
@@ -970,7 +1096,7 @@ INVENTORY = Table(
             {
                 "generator_source": WORDS,
                 "generator_pollutants": replace(POLLUTANTS, needs=("NOx", "CO", "PM")),
-                "boiler_pollutants": replace(POLLUTANTS, needs=("NOx", "CO", "PM", "SO2")),
+                "boiler_pollutants": replace(POLLUTANTS, needs=("NOx", "CO", "PM", "SO2"), required=False),
             }
         ),
         "annual": Table({"load_percent": LOAD}),
@@ -1184,6 +1310,16 @@ def _case(fields: dict[str, float | str] | None = None, **settings: Kind) -> Tab
 SENSITIVITY = Table(
     {
         "receptors": Table({"near_grids": Number("grids", low=1, whole=True)}),
+        "columns": Row(
+            Table(
+                {
+                    "scenario": SCENARIO_ID,
+                    "statistic": Text(choices=tuple(SENSITIVITY_STATISTICS)),
+                    "name": WORDS,
+                    "heading": CELL,
+                }
+            )
+        ),
         "cases": Table(
             {
                 # The tables find the base case by its name.
@@ -1258,14 +1394,21 @@ SCHEMA: dict[str, Table] = {
 # A key path runs through lists, "*" stands for every entry of a table, and a table at the end gives its keys.
 REFERENCES = (
     ("site", "screening.unit", "site", "generator.unit.id"),
+    ("site", "screening.building", "site", "building.id"),
     ("site", "scenarios.scheduled_hours", "site", "generator.unit.id"),
     ("site", "generator.unit.id", "site", "scenarios.scheduled_hours"),
+    ("site", "scenarios.row_order", "site", "scenarios.run.id"),
+    ("site", "scenarios.run.id", "site", "scenarios.row_order"),
     ("site", "objectives_used.*", "site", "objectives.id"),
     ("aermod", "loads.refined_percent", "site", "generator.loads_percent"),
     ("aermod", "loads.governing_percent.*", "aermod", "loads.refined_percent"),
     ("aermod", "loads.emergency_percent.*", "aermod", "loads.refined_percent"),
     ("baseline", "parameters.statistics", "baseline", "parameters.fetched"),
     ("checks", "direct_runs.unit", "site", "generator.unit.id"),
+    ("checks", "direct_runs.fleet_scenario", "site", "scenarios.run.id"),
+    ("checks", "direct_runs.unit_scenario", "site", "scenarios.run.id"),
+    ("figures", "map_near.scenario", "site", "scenarios.run.id"),
+    ("figures", "map_domain.scenario", "site", "scenarios.run.id"),
     ("figures", "evidence_comparison.pollutant", "inventory", "comparison.pollutant"),
     ("inventory", "annual.load_percent", "site", "generator.loads_percent"),
     ("inventory", "comparison.pollutant", "inventory", "register.generator_pollutants"),
@@ -1275,6 +1418,7 @@ REFERENCES = (
     ("landcover", "class_to_type.*", "landcover", "tables.bowen.dry"),
     ("landcover", "class_to_type.*", "landcover", "tables.bowen.average"),
     ("landcover", "class_to_type.*", "landcover", "tables.bowen.wet"),
+    ("sensitivity", "columns.scenario", "site", "scenarios.run.id"),
     ("sensitivity", "cases.test_load.load_percent", "site", "generator.loads_percent"),
     ("sensitivity", "cases.roughness_table.land_use", "landcover", "tables.roughness"),
 )
@@ -1283,14 +1427,22 @@ REFERENCES = (
 # ---------------------------------------------------------------- validation
 
 
-def file_problems(name: str, data: dict) -> list[str]:
+# The site of a further case. The pages belong to the case, so it always has a report.toml of its own. The
+# programs and the station records are in folders that all cases share, so downloads.toml is never an own file.
+TOPICS = tuple(name for name in SCHEMA if name != "site")
+OWN_TOPICS = tuple(name for name in TOPICS if name != "downloads")
+CASE_SITE = Table(SITE.keys | {"own_settings": Row(Text(choices=OWN_TOPICS), needs=("report",), distinct=True)})
+
+
+def file_problems(name: str, data: dict, tables: dict[str, Table] | None = None) -> list[str]:
     """The problems of one parsed file, ``name`` without its ending, one sentence each."""
-    if name not in SCHEMA:
+    tables = SCHEMA if tables is None else tables
+    if name not in tables:
         return [f"{name}.toml: the schema has no such file."]
     version = data.get("schema_version") if name == "site" else SCHEMA_VERSION
     if type(version) is int and 1 <= version <= 1_000 and version != SCHEMA_VERSION:
         return [f"site.toml: schema_version is {version}, and this code reads version {SCHEMA_VERSION}."]
-    return [f"{name}.toml: {key} {reason}." for key, reason in SCHEMA[name].problems("", data)]
+    return [f"{name}.toml: {key} {reason}." for key, reason in tables[name].problems("", data)]
 
 
 def _values_at(data: Any, path: list[str], key: str = "") -> list[tuple[str, Any]]:
@@ -1315,6 +1467,17 @@ def reference_problems(files: dict[str, dict]) -> list[str]:
                         f"{file}.toml: {key} names {_shown(value)}, which is not in {names} of {other}.toml."
                     )
     return problems
+
+
+def has_boiler(site: dict) -> bool:
+    """Whether the site has a boiler beside its generators."""
+    return "boiler" in site
+
+
+def _stacks(site: dict) -> list[tuple[str, dict]]:
+    """Every stack of the site with its key."""
+    generators = [(f"generator.unit (item {i})", unit) for i, unit in enumerate(site["generator"]["unit"], start=1)]
+    return [*generators, ("boiler", site["boiler"])] if has_boiler(site) else generators
 
 
 # What the results compare with each objective in use, as pollutant and averaging period.
@@ -1342,16 +1505,18 @@ def _objective_comparisons(site: dict) -> Problems:
 
 
 def _outline_comparisons(site: dict) -> Problems:
-    for table in ("building", "boundary"):
-        corners = site[table]["corners_m"]
+    buildings = [(f"building (item {i})", building) for i, building in enumerate(site["building"], start=1)]
+    for key, outline in [*buildings, ("boundary", site["boundary"])]:
+        corners = outline["corners_m"]
+        screened = outline.get("id") == site["screening"]["building"]
         sides = list(itertools.pairwise([*corners, corners[0]]))
         if math.isclose(sum(a[0] * b[1] - b[0] * a[1] for a, b in sides), 0, abs_tol=1e-6):
-            yield f"{table}.corners_m", f"must enclose an area, not {_shown(corners)}"
+            yield f"{key}.corners_m", f"must enclose an area, not {_shown(corners)}"
         elif any(_meet(a, b) for a, b in itertools.combinations(_sides(corners), 2)):
-            yield f"{table}.corners_m", f"must go around the outline in order, not {_shown(corners)}"
-        elif table == "building" and not (len(sides) == 4 and all((a[0] == b[0]) != (a[1] == b[1]) for a, b in sides)):
+            yield f"{key}.corners_m", f"must go around the outline in order, not {_shown(corners)}"
+        elif screened and not (len(sides) == 4 and all((a[0] == b[0]) != (a[1] == b[1]) for a, b in sides)):
             yield (
-                f"{table}.corners_m",
+                f"{key}.corners_m",
                 f"must be a rectangle along the axes, as AERSCREEN takes it, not {_shown(corners)}",
             )
 
@@ -1406,17 +1571,27 @@ def _distance_to_outline(point: list[float], corners: list[list[float]]) -> floa
 
 def _stack_comparisons(site: dict) -> Problems:
     """The distance to ambient air is taken from inside the property line."""
-    corners, units_given = site["boundary"]["corners_m"], site["generator"]["unit"]
-    stacks = [(f"generator.unit (item {i}).xy_m", unit) for i, unit in enumerate(units_given, start=1)]
-    for key, stack in [*stacks, ("boiler.xy_m", site["boiler"])]:
+    corners = site["boundary"]["corners_m"]
+    for key, stack in _stacks(site):
         if not _inside(stack["xy_m"], corners):
-            yield key, f"must lie inside boundary.corners_m, not at {_shown(stack['xy_m'])}"
+            yield f"{key}.xy_m", f"must lie inside boundary.corners_m, not at {_shown(stack['xy_m'])}"
         # Rounded first, so that the last digits of the calculation do not decide at the edge.
         elif (
             stack["id"] == site["screening"]["unit"] and round(_distance_to_outline(stack["xy_m"], corners), 6) <= 0.05
         ):
             reason = "must lie more than 0.05 m inside boundary.corners_m, since AERSCREEN reads the distance with one decimal"
-            yield key, f"{reason}, not at {_shown(stack['xy_m'])}"
+            yield f"{key}.xy_m", f"{reason}, not at {_shown(stack['xy_m'])}"
+
+
+def _id_comparisons(site: dict) -> Problems:
+    """BPIPPRM is given the buildings and the stacks by their ids."""
+    if has_boiler(site) and site["boiler"]["id"] in [unit["id"] for unit in site["generator"]["unit"]]:
+        yield "boiler.id", f"must differ from every generator.unit.id, not {_shown(site['boiler']['id'])}"
+    stacks = {stack["id"]: key for key, stack in _stacks(site)}
+    for i, building in enumerate(site["building"], start=1):
+        if building["id"] in stacks:
+            reason = f"must differ from {stacks[building['id']]}.id, not {_shown(building['id'])}"
+            yield f"building (item {i}).id", reason
 
 
 def _schedule_comparisons(scenarios: dict) -> Problems:
@@ -1429,8 +1604,96 @@ def _schedule_comparisons(scenarios: dict) -> Problems:
             yield f"scenarios.scheduled_hours.{unit}", f"must be an hour of its own, and {hour} comes twice"
 
 
+def column_prefix(scenario: str) -> str:
+    """The start of the column names of one scenario, which is the first word of its id, such as "nightrun" for "Night-run in winter"."""
+    return scenario.split()[0].replace("-", "").lower()
+
+
+def field_column(scenario: str, name: str) -> str:
+    """The column of ``receptor_fields.csv`` for a field of one scenario. The annual mean keeps its name as it is."""
+    return name if SCENARIO_FIELDS[name] == "no2_annual" else f"{column_prefix(scenario)}_{name}"
+
+
+def _period_problems(period: dict, years: list[int]) -> Problems:
+    """A dated period has to lie in the hours that are modelled."""
+    try:
+        start = dt.date.fromisoformat(period["start_date"])
+    except ValueError:
+        yield "hours.start_date", f"must be a day of the calendar, not {_shown(period['start_date'])}"
+        return
+    left = (dt.date(years[-1], 12, 31) - start).days * 24 + 25 - period["start_hour"]
+    if start.year not in years:
+        yield "hours.start_date", f"must lie in meteorology.years, not on {_shown(period['start_date'])}"
+    elif period["length_h"] > left:
+        reason = f"must be at most {left} h, from its start to the end of meteorology.years, not {period['length_h']}"
+        yield "hours.length_h", reason
+
+
+def _running_problems(scenario: dict, site: dict) -> Problems:
+    """The engines of one scenario with its hours and its load."""
+    engines, hours = scenario["engines"], scenario["hours"]
+    if engines == "none":
+        if not has_boiler(site):
+            yield "engines", "must not be 'none', since the site has no boiler"
+        if hours != "every":
+            yield "hours", f"must be 'every' when engines is 'none', since the boiler is always on, not {_shown(hours)}"
+        if "load" in scenario:
+            yield "load", "must be left out when engines is 'none'"
+    elif "load" not in scenario:
+        yield "load", "is required for a scenario with engines, and is missing"
+    if engines == "one" and hours == "schedule":
+        yield "hours", "must not be 'schedule' when engines is 'one', since the schedule says which engine runs"
+    if isinstance(hours, dict):
+        yield from _period_problems(hours, site["meteorology"]["years"])
+
+
+def _result_problems(scenario: dict) -> Problems:
+    """The results of one scenario, and the columns and notes that go with them."""
+    results, notes = scenario["results"], scenario.get("notes", {})
+    for key, names, needs in (
+        ("results", results, SCENARIO_RESULTS),
+        ("fields", scenario.get("fields", []), SCENARIO_FIELDS),
+        ("notes", notes, SCENARIO_NOTES),
+    ):
+        for name in names:
+            if needs[name] not in results:
+                yield key, f"must not hold {_shown(name)} without {_shown(needs[name])} among the results"
+    if "completeness" in results and scenario["hours"] not in ("every", "window"):
+        # The rows give a month the weather of another year, and these hours would change with it.
+        yield "results", "must not hold 'completeness' unless hours is 'every' or 'window'"
+    if scenario["engines"] == "none":
+        for name, note in notes.items():
+            if "load" in [part for _, part, _, _ in string.Formatter().parse(note)]:
+                yield f"notes.{name}", "uses the field {load}, and a scenario without engines has no load"
+
+
+def _scenario_comparisons(site: dict) -> Problems:
+    scenarios = site["scenarios"]["run"]
+    first: dict[str, str] = {}
+    for i, scenario in enumerate(scenarios, start=1):
+        for key, reason in (*_running_problems(scenario, site), *_result_problems(scenario)):
+            yield f"scenarios.run (item {i}).{key}", reason
+        # Without a boiler {boiler} is empty, so that a label needs words of its own.
+        for key in ("label", "page_label"):
+            if not scenario.get(key, "-").format(engines="-", boiler="").strip():
+                yield f"scenarios.run (item {i}).{key}", "must have words beside {boiler}"
+        same = first.setdefault(column_prefix(scenario["id"]), scenario["id"])
+        if same != scenario["id"]:
+            reason = f"must not start with the word of {_shown(same)}, since it names the columns of the scenario"
+            yield f"scenarios.run (item {i}).id", f"{reason}, not {_shown(scenario['id'])}"
+    # The table of the first and the column of the second do not say which scenario they are for.
+    for key, name in (("results", "completeness"), ("fields", "annual_no2_total_conversion")):
+        holders = [i for i, scenario in enumerate(scenarios, start=1) if name in scenario.get(key, [])]
+        if len(holders) > 1:
+            yield (
+                f"scenarios.run (item {holders[1]}).{key}",
+                f"must not hold {_shown(name)}, which item {holders[0]} has",
+            )
+
+
 def _site_comparisons(site: dict) -> Problems:
     yield from _objective_comparisons(site)
+    yield from _scenario_comparisons(site)
     outlines = list(_outline_comparisons(site))
     yield from outlines
     if not outlines:
@@ -1461,8 +1724,7 @@ def _site_comparisons(site: dict) -> Problems:
             "boundary.spacing_m",
             f"must be less than twice the shortest side, {shortest:g} m, not {site['boundary']['spacing_m']}",
         )
-    if site["boiler"]["id"] in [unit["id"] for unit in site["generator"]["unit"]]:
-        yield "boiler.id", f"must differ from every generator.unit.id, not {_shown(site['boiler']['id'])}"
+    yield from _id_comparisons(site)
 
 
 def _inventory_comparisons(inventory: dict) -> Problems:
@@ -1493,6 +1755,15 @@ def _no2_comparisons(no2: dict) -> Problems:
 
 
 def _checks_comparisons(checks: dict) -> Problems:
+    given = [
+        (scenario["engines"], scenario["hours"], scenario["load"])
+        for scenario in checks["worked_cases"]["scenarios"]["run"]
+    ]
+    for wanted in (("all", "schedule", "governing"), ("one", "window", "governing"), ("all", "every", "emergency")):
+        if wanted not in given:
+            engines, hours, load = map(repr, wanted)
+            reason = f"must have a scenario with engines = {engines}, hours = {hours} and load = {load}, which a worked case runs"
+            yield "worked_cases.scenarios.run", reason
     arm2 = checks["worked_cases"]["arm2"]
     for reason in _search_problems(arm2, tuple(arm2["coefficients"])):
         yield "worked_cases.arm2.floor_search_ug_m3", reason
@@ -1577,6 +1848,25 @@ def _window_comparisons(landcover: dict, site: dict) -> Problems:
         held = min(north * units.M_PER_DEG_LAT, east * units.M_PER_DEG_LON_EQ * math.cos(math.radians(latitude)))
         if held < reach:
             yield f"{name}.window_deg", f"must reach {reach:g} m from the centre, and it reaches {math.floor(held)} m"
+
+
+def _map_comparisons(settings: dict, site: dict) -> Problems:
+    """The site and both stations have to lie in the land cover window of the location map and within its limits."""
+    marks = (("site", ""), ("meteorology", "surface_"), ("baseline", ""))
+    centre_lat, centre_lon = settings["centre_deg"]
+    km_east = units.M_PER_DEG_LON_EQ / units.M_PER_KM * math.cos(math.radians(centre_lat))  # km per degree
+    for axis, window, limits, centre, km in (
+        ("latitude", "window_lat_deg", "ylim_km", centre_lat, units.M_PER_DEG_LAT / units.M_PER_KM),
+        ("longitude", "window_lon_deg", "xlim_km", centre_lon, km_east),
+    ):
+        for table, prefix in marks:
+            value = site[table][f"{prefix}{axis}"]
+            reason = f"must hold {table}.{prefix}{axis} of site.toml, which is"
+            if not settings[window][0] <= value <= settings[window][1]:
+                yield f"location_map.{window}", f"{reason} {value:g}"
+            offset = (value - centre) * km
+            if not settings[limits][0] <= offset <= settings[limits][1]:
+                yield f"location_map.{limits}", f"{reason} {offset:.4g} km from centre_deg"
 
 
 def _figure_comparisons(figures: dict) -> Problems:
@@ -1704,7 +1994,9 @@ def _aermod_comparisons(aermod: dict) -> Problems:
 def _source_id_comparisons(aermod: dict, site: dict) -> Problems:
     loads, form = site["generator"]["loads_percent"], aermod["sources"]["id_format"]
     numbers = range(1, len(site["generator"]["unit"]) + 1)
-    names = [form.format(number=number, load=load) for number in numbers for load in loads] + [site["boiler"]["id"]]
+    names = [form.format(number=number, load=load) for number in numbers for load in loads]
+    if has_boiler(site):
+        names.append(site["boiler"]["id"])
     for name in dict.fromkeys(names):
         if names.count(name) > 1:
             yield "sources.id_format", f"must give each source an id of its own, and {_shown(name)} comes twice"
@@ -1712,6 +2004,71 @@ def _source_id_comparisons(aermod: dict, site: dict) -> Problems:
         elif any(SOURCE_ID.problems("", name)):
             yield "sources.id_format", f"must give {SOURCE_ID.form}, not {_shown(name)}"
             return
+
+
+def _boiler_comparisons(files: dict[str, dict]) -> Iterator[tuple[str, str, str]]:
+    """The file, the key and the reason for each setting that only a boiler uses.
+
+    A case without a boiler can share the inventory and the checks file with one that has a boiler, so these two may
+    hold their key all the same.
+    """
+    boiler = has_boiler(files["site"])
+    for file, table, name in (
+        ("site", "scenarios", "boiler_hours_per_year"),
+        ("inventory", "register", "boiler_pollutants"),
+        ("checks", "hand_calculations", "boiler_velocity_range_m_per_s"),
+    ):
+        if file not in files:
+            continue
+        given = name in files[file][table]
+        if boiler and not given:
+            yield file, f"{table}.{name}", "is required for the boiler of site.toml, and is missing"
+        elif given and not boiler and file == "site":
+            yield file, f"{table}.{name}", "must be left out, since the site has no boiler"
+
+
+# The tables of the pages that only some results of a scenario fill.
+PAGE_RESULTS = {
+    "completeness": ("completeness",),
+    "baseline_methods": ("baseline_methods",),
+    "conditions": ("design_hours", "highest_hour"),
+    "results_pm": ("pm25",),
+}
+
+
+def _scenario_uses(files: dict[str, dict]) -> Iterator[tuple[str, str, str]]:
+    """The file, the key and the reason where a file names a scenario that does not give what it is named for."""
+    scenarios = {scenario["id"]: scenario for scenario in files["site"]["scenarios"]["run"]}
+    direct = files["checks"]["direct_runs"] if "checks" in files else {}
+    for key, engines, hours, wanted in (
+        ("fleet_scenario", ("all",), ("every", "window"), "all engines in every hour or in the window"),
+        ("unit_scenario", ("one", "all"), ("window",), "engines in the window"),
+    ):
+        named = scenarios.get(direct.get(key))
+        if named and (named["engines"] not in engines or named["hours"] not in hours):
+            yield "checks", f"direct_runs.{key}", f"must name a scenario with {wanted}, not {_shown(named['id'])}"
+    if "unit_scenario" in direct and "unit" not in direct:
+        yield "checks", "direct_runs.unit", "is required with unit_scenario, and is missing"
+    maps = (("map_near", "no2_dv_total_conversion"), ("map_domain", "no2_dv_arm2")) if "figures" in files else ()
+    for figure, name in maps:
+        named = scenarios.get(files["figures"][figure].get("scenario"))
+        if named and name not in named.get("fields", []):
+            reason = f"must name a scenario with {name!r} among its fields, not {_shown(named['id'])}"
+            yield "figures", f"{figure}.scenario", reason
+    columns = files["sensitivity"]["columns"] if "sensitivity" in files else []
+    given = [(column["scenario"], column["statistic"]) for column in columns]
+    for i, (scenario, statistic) in enumerate(given, start=1):
+        needed = SENSITIVITY_STATISTICS[statistic]
+        if scenario in scenarios and needed not in scenarios[scenario]["results"]:
+            yield "sensitivity", f"columns (item {i})", f"needs {needed!r} among the results of {_shown(scenario)}"
+        if (scenario, statistic) in given[: i - 1]:
+            yield "sensitivity", f"columns (item {i})", f"must not repeat {statistic!r} of {_shown(scenario)}"
+    results = {name for scenario in scenarios.values() for name in scenario["results"]}
+    for page, tables in files["report"]["pages"].items() if "report" in files else ():
+        for name in tables:
+            if name in PAGE_RESULTS and results.isdisjoint(PAGE_RESULTS[name]):
+                wanted = _one_of(PAGE_RESULTS[name])
+                yield "report", _under("pages", page), f"lists {name!r}, and no scenario of site.toml has {wanted}"
 
 
 def _cross_comparisons(files: dict[str, dict]) -> Iterator[tuple[str, str, str]]:
@@ -1737,19 +2094,25 @@ def _cross_comparisons(files: dict[str, dict]) -> Iterator[tuple[str, str, str]]
             if colour == surface:
                 reason = f"must differ from style.colours.surface in figures.toml, not {_shown(colour)}"
                 yield "landcover", _under("land_use.colours", land_use), reason
+    if "site" not in files:
+        return
+    yield from _boiler_comparisons(files)
+    yield from _scenario_uses(files)
     if "report" in files and "inventory" in files:
+        register = files["inventory"]["register"]
         # The fuel gives SO2 for every source.
-        known = {"SO2"}.union(
-            *(files["inventory"]["register"][f"{name}_pollutants"] for name in ("generator", "boiler"))
-        )
+        known = {"SO2", *register["generator_pollutants"]}
+        if has_boiler(files["site"]):
+            known.update(register.get("boiler_pollutants", []))
         for name in files["report"]["annual"]["pollutants"]:
             if name not in known:
                 yield "report", "annual.pollutants", f"names {_shown(name)}, which the inventory does not have"
-    if "site" not in files:
-        return
     if "landcover" in files:
         for key, reason in _window_comparisons(files["landcover"], files["site"]):
             yield "landcover", key, reason
+    if "figures" in files:
+        for key, reason in _map_comparisons(files["figures"]["location_map"], files["site"]):
+            yield "figures", key, reason
     if "sensitivity" in files and "aermod" in files:
         for key, reason in _sensitivity_comparisons(files["sensitivity"], files["aermod"], files["site"]):
             yield "sensitivity", key, reason
@@ -1786,7 +2149,7 @@ def _cross_comparisons(files: dict[str, dict]) -> Iterator[tuple[str, str, str]]
     if "figures" in files:
         (x, y), corners = files["site"]["receptors"]["centre_m"], files["site"]["boundary"]["corners_m"]
         needed = max(max(abs(a - x), abs(b - y)) for a, b in corners)
-        if files["figures"]["map_near"]["half_width_m"] < needed:
+        if "scenario" in files["figures"]["map_near"] and files["figures"]["map_near"]["half_width_m"] < needed:
             reason = f"must reach every corner of the property line, {needed:g} m from the receptor centre in site.toml"
             yield "figures", "map_near.half_width_m", f"{reason}, not {files['figures']['map_near']['half_width_m']}"
     if "sensitivity" in files:
@@ -1804,10 +2167,36 @@ def comparison_problems(files: dict[str, dict]) -> list[str]:
 def folder_problems(folder: Path | None = None) -> list[str]:
     """The problems of a configuration folder. An empty list means that it is valid."""
     folder = Path(folder) if folder else config.CONFIG_DIR
+    names = dict.fromkeys([*SCHEMA, *sorted(path.stem for path in folder.glob("*.toml"))])
+    problems, files = _read_files({name: folder / f"{name}.toml" for name in names}, SCHEMA)
+    return problems + reference_problems(files) + comparison_problems(files)
+
+
+def case_problems(case: Path) -> list[str]:
+    """The problems of a further case, with the files that it shares. An empty list means that it is valid."""
+    tables = SCHEMA | {"site": CASE_SITE}
+    problems, files = _read_files({"site": case / config.CASE_FILE}, tables)
+    stray: list[str] = []
+    if not problems:  # the list of own topics can be used
+        own = files["site"]["own_settings"]
+        paths = {name: (case / "config" if name in own else config.CONFIG_DIR) / f"{name}.toml" for name in TOPICS}
+        problems, others = _read_files(paths, tables)
+        files |= others
+        problems += reference_problems(files) + comparison_problems(files)
+        stray = [path.name for path in sorted((case / "config").glob("*.toml")) if path.stem not in own]
+    # The site of a further case has another file name. A value of the user stands in quotes and is left as it is.
+    pattern = re.compile(r"(?<!\w)'[^']*'|site\.toml")
+    problems = [pattern.sub(lambda m: m[0] if m[0][0] == "'" else config.CASE_FILE, problem) for problem in problems]
+    return problems + [
+        f"{name}: the file is in config/ of the case, and own_settings does not list it." for name in stray
+    ]
+
+
+def _read_files(paths: dict[str, Path], tables: dict[str, Table]) -> tuple[list[str], dict[str, dict]]:
+    """The problems of single files, and the content of the files that have none."""
     problems: list[str] = []
     files: dict[str, dict] = {}
-    for name in dict.fromkeys([*SCHEMA, *sorted(path.stem for path in folder.glob("*.toml"))]):
-        path = folder / f"{name}.toml"
+    for name, path in paths.items():
         if not path.exists():
             problems.append(f"{name}.toml: the file is required and is missing.")
             continue
@@ -1821,15 +2210,16 @@ def folder_problems(folder: Path | None = None) -> list[str]:
         except (ValueError, RecursionError) as error:
             problems.append(f"{name}.toml: the file cannot be read as TOML, {error}.")
             continue
-        found = file_problems(name, data)
+        found = file_problems(name, data, tables)
         problems += found
         if not found:
             files[name] = data
-    return problems + reference_problems(files) + comparison_problems(files)
+    return problems, files
 
 
 def validate(folder: Path | None = None) -> None:
-    """Raise ``ConfigError`` when a configuration folder does not match the schema."""
-    problems = folder_problems(folder)
+    """Raise ``ConfigError`` when a configuration folder, or without one the selected case, does not match the schema."""
+    of_a_case = folder is None and config.further()
+    problems = case_problems(config.CASE) if of_a_case else folder_problems(folder)
     if problems:
         raise ConfigError("\n".join(problems))

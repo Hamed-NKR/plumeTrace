@@ -1,6 +1,7 @@
 """The results step on a small synthetic plant: two years of 59 days, three receptors and the sources of the case."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -476,6 +477,66 @@ def test_words_follow_the_number_of_generators(plant, monkeypatch):
     assert returned["events"][-1]["quantity"] == "NOx, highest hour, three engines and the boiler"
 
 
+def test_one_generator_is_named_in_the_singular(plant, monkeypatch):
+    monkeypatch.setitem(config.site()["generator"], "unit", config.site()["generator"]["unit"][:1])
+    returned = post.build()
+    notes = [row["note"] for row in returned["summary"] if row["scenario"] == "E-bound"]
+    assert notes[0] == "one engine at full load in every hour, a continuous-operation bound"
+    assert sum(note.startswith("one engine in every hour at ") for note in notes) == 3
+    assert returned["events"][-1]["quantity"] == "NOx, highest hour, one engine and the boiler"
+
+
+class WithoutBoiler(ByHand):
+    """The same sums for a case that has the engines alone."""
+
+    def boiler(self, pollutant):
+        return np.zeros((len(HOURS), 3))
+
+
+def test_case_without_a_boiler_has_the_engines_alone(plant, no_boiler):
+    del plant["chi"]["BOIL"]
+    returned = post.build()
+    summary, fields = returned["summary"], expected_fields(WithoutBoiler(plant))
+    del fields[14:17]  # the three rows of the boiler alone
+    assert [row["scenario"] for row in summary] == [
+        *["T-bound"] * 4,
+        *["T-sched"] * 6,
+        *["E-bound"] * 4,
+        *["T-sched"] * 3,
+        *["E-bound"] * 3,
+    ]
+    for row, field in zip(summary, fields, strict=True):
+        if not row["method"].startswith("Tier 3"):  # these rows take the in-stack ratio of the engines, tested below
+            assert row["increment_ug_m3"] == pytest.approx(field.max(), abs=0.006, rel=1e-4), row
+    hand = WithoutBoiler(plant)
+    limited = hand.design(hand.ozone_limited(hand.emergency([100], "NOx"), 0.083)).max()
+    (row,) = [row for row in summary if (row["scenario"], row["method"][:6]) == ("E-bound", "Tier 3")]
+    assert row["method"].endswith("in-stack ratio 0.083")
+    assert row["increment_ug_m3"] == pytest.approx(limited, abs=0.006, rel=1e-4)
+
+
+def test_texts_of_a_case_without_a_boiler_do_not_name_one(plant, no_boiler):
+    del plant["chi"]["BOIL"]
+    returned = post.build()
+    written = "".join(path.read_text(encoding="utf-8") for path in config.RESULTS.glob("*.csv"))
+    assert "boiler" not in written.lower()
+    notes = {row["note"] for row in returned["summary"] if row["scenario"] == "T-sched"}
+    assert {"monthly schedule, 12 hours per engine and year", "monthly schedule"} <= notes
+    assert returned["events"][-1]["quantity"] == "NOx, highest hour, four engines"
+    assert returned["events"][-2]["quantity"].endswith(" on test")
+
+
+def test_boiler_alone_needs_a_boiler(plant, monkeypatch):
+    monkeypatch.delitem(config.site(), "boiler")
+    with pytest.raises(KeyError, match="boiler"):
+        post.scenario_series("Boiler alone", "NOx", plant, post.Clock(plant["dates"], flags=plant["flags"]))
+
+
+def test_unknown_scenario_is_an_error(plant):
+    with pytest.raises(KeyError, match="T-other"):
+        post.scenario_series("T-other", "NOx", plant, post.Clock(plant["dates"], flags=plant["flags"]))
+
+
 def test_tier_2_uses_the_curve_of_the_case_in_every_scenario(plant, monkeypatch):
     monkeypatch.setitem(config.site()["baseline"], "station_category_for_arm2", "coastal")
     rows = [row for row in post.build()["summary"] if row["method"] == "Tier 2, BC ARM2 coastal curve"]
@@ -498,15 +559,15 @@ def test_tier_2_of_the_test_bound_takes_the_engine_by_engine_conversion(plant, m
     # The conversion itself is tested apart. A fixed series shows that the summary takes it with the urban curve.
     asked = []
 
-    def converted(unit, clock, category):
-        asked.append(category)
+    def converted(name, unit, clock, category):
+        asked.append((name, category))
         return np.full((len(HOURS), 3), 7.0, dtype=np.float32)
 
-    monkeypatch.setattr(post, "test_bound_no2", converted)
+    monkeypatch.setattr(post, "arm2_series", converted)
     summary = post.build()["summary"]
     assert (summary[2]["scenario"], summary[2]["method"]) == ("T-bound", "Tier 2, BC ARM2 urban curve")
     assert summary[2]["increment_ug_m3"] == 7.0
-    assert asked == ["urban"]
+    assert asked == [("T-bound", "urban")]
 
 
 def test_boiler_keeps_its_own_in_stack_ratio(plant, monkeypatch):
@@ -540,6 +601,7 @@ class ShortClock:
         self.hour = np.tile(np.arange(1, 25), 3)
         self.valid = np.ones(72, dtype=bool)
         self.n = 72
+        self.window = lambda hours: np.isin(self.hour, hours)
         self.sfc = pd.DataFrame({"year": self.year, "month": self.month, "day": self.day, "hour": self.hour})
         for name in ("wind_speed", "wind_direction", "monin_obukhov", "zic", "zim", "temperature"):
             self.sfc[name] = np.arange(72, dtype=float)
@@ -565,7 +627,6 @@ def basis():
         ozone=np.full(72, 10.0),
         category="urban",
         isr=np.float32(0.1),
-        boiler_isr=np.float32(0.2),
     )
 
 
@@ -575,6 +636,12 @@ def hourly(**values):
     for name, pair in values.items():
         series[int(name[1:])] = pair
     return series
+
+
+def scenario(*results, **given):
+    """A scenario "S" of every engine in every hour at the governing load, with the given results."""
+    settings = {"id": "S", "engines": "all", "hours": "every", "load": "governing", "results": list(results)}
+    return settings | given
 
 
 def keys(rows, *names):
@@ -624,10 +691,10 @@ def test_consequence_takes_its_months_and_test_hours_as_arguments():
 
 
 def test_tables_are_joined_in_order():
-    tables = post._Tables([{"a": 1}], [], [{"m": 1}], {"first": np.zeros(1)})
+    tables = post._Tables([{"a": 1}], [], [{"m": 1}], {"first": np.zeros(1)}, [{"c": 1}])
     tables.add(post._Tables([{"a": 2}], [{"e": 1}], [{"m": 2}], {"second": np.ones(1)}))
     assert (tables.summary, tables.events, tables.methods) == ([{"a": 1}, {"a": 2}], [{"e": 1}], [{"m": 1}, {"m": 2}])
-    assert list(tables.fields) == ["first", "second"]
+    assert (list(tables.fields), tables.completeness) == (["first", "second"], [{"c": 1}])
     assert post._Tables().summary == []  # a new part starts empty
 
 
@@ -655,7 +722,7 @@ def test_basis_gives_each_model_hour_its_baseline_and_ozone():
     assert made.no2_by_hour[[0, 23, 24], 0].tolist() == [40.0, 63.0, 40.0]
     assert made.ozone[[0, 23, 48, 71]].tolist() == [OZONE[0, 0], OZONE[0, 23], OZONE[11, 0], OZONE[11, 23]]
     assert (made.category, made.centre) == ("urban", [30.0, 28.0])
-    assert (made.isr, made.boiler_isr) == (np.float32(0.1), np.float32(0.1))
+    assert made.isr == np.float32(0.1)
 
 
 def test_summary_row_stands_at_the_highest_receptor(basis):
@@ -682,20 +749,22 @@ def test_baseline_by_the_hour_goes_in_before_the_statistic(basis):
 
 def test_one_hour_no2_by_three_tiers(basis):
     nox = hourly(h12=(100, 0), h60=(100, 0))
-    part, fields = post._no2_one_hour(basis, "S", nox, lambda: 0.5 * nox, np.float32(0.2), ("a", "b", "c"))
-    assert keys(part.summary, "method", "increment_ug_m3", "objective", "note") == [
-        ("Tier 1, total conversion", 100.0, "HOUR", "a"),
-        ("Tier 2, BC ARM2 urban curve", 50.0, "HOUR", "b"),
-        ("Tier 3, ozone-limiting method, in-stack ratio 0.200", 38.8, "HOUR", "c"),  # 20 and 10 ppb of ozone
+    notes = {"no2_1h_tier_1": "a", "no2_1h_tier_2": "b {load}"}
+    part = post._no2_one_hour(basis, scenario("no2_1h", "baseline_methods", notes=notes), nox, lambda: 0.5 * nox)
+    assert keys(part.summary, "scenario", "method", "increment_ug_m3", "objective", "note") == [
+        ("S", "Tier 1, total conversion", 100.0, "HOUR", "a"),
+        ("S", "Tier 2, BC ARM2 urban curve", 50.0, "HOUR", "b full load"),
+        ("S", "Tier 3, ozone-limiting method, in-stack ratio 0.100", 28.8, "HOUR", ""),  # 10 and 10 ppb of ozone
     ]
     assert part.summary[0]["statistic"] == "2-year mean of annual 98th percentile daily 1-hour maximum"
     assert keys(part.methods, "no2_method", "total_fixed_baseline_ug_m3", "total_hour_of_day_baseline_ug_m3") == [
         ("Tier 1", 140.0, 130.0),
         ("Tier 2", 90.0, 80.0),
-        ("Tier 3", 78.8, 68.8),
+        ("Tier 3", 68.8, 58.8),
     ]
-    assert [field[0] for field in fields] == pytest.approx([100.0, 50.0, 38.8])
-    without, _ = post._no2_one_hour(basis, "S", nox, lambda: nox, np.float32(0.2), ("", "", ""), both_baselines=False)
+    assert list(part.fields) == ["no2_dv_total_conversion", "no2_dv_arm2", "no2_dv_olm"]
+    assert [field[0] for field in part.fields.values()] == pytest.approx([100.0, 50.0, 28.8])
+    without = post._no2_one_hour(basis, scenario("no2_1h"), nox, lambda: nox)
     assert (len(without.summary), without.methods) == (3, [])
 
 
@@ -725,20 +794,54 @@ def test_engine_on_test_is_the_one_that_gives_the_most():
     assert post._engine_on_test(responses, 0, 0) == 1  # the first when all are equal
 
 
-def test_test_bound_events_are_one_a_year_and_the_highest_hour(basis):
-    responses = [hourly(h12=(9, 0), h30=(0, 8)), hourly(h60=(4, 0))]
-    events = post._test_bound_events(basis, hourly(h12=(9, 0), h30=(0, 12), h60=(4, 0)), responses, 0, 1)
-    assert keys(events, "quantity", "receptor", "year", "value_ug_m3", "hour_ending") == [
+ONE_ENGINE = {"engines": "one", "hours": "window"}
+
+
+def test_controlling_hours_are_one_a_year_and_the_highest_hour(basis):
+    responses = [hourly(h12=(9, 0), h34=(0, 8)), hourly(h60=(4, 0))]
+    nox = hourly(h12=(9, 0), h34=(0, 12), h60=(4, 0))
+    events = post._controlling_hours(basis, scenario("design_hours", "highest_hour", **ONE_ENGINE), nox, responses)
+    want = [
         ("NOx, highest daily maximum, engine 1 on test, boiler on", 0, 2021, 9.0, 13),
         ("NOx, highest daily maximum, engine 2 on test, boiler on", 0, 2022, 4.0, 13),
-        ("NOx, highest hour, engine 1 on test, boiler on", 1, 2021, 12.0, 7),
+        ("NOx, highest hour, engine 1 on test, boiler on", 1, 2021, 12.0, 11),
     ]
+    assert keys(events, "quantity", "receptor", "year", "value_ug_m3", "hour_ending") == want
     assert all(list(event) == EVENT_COLUMNS for event in events)
+    for results, rows in ((["design_hours"], want[:2]), (["highest_hour"], want[2:]), (["nox_1h"], [])):
+        events = post._controlling_hours(basis, scenario(*results, **ONE_ENGINE), nox, responses)
+        assert keys(events, "quantity", "receptor", "year", "value_ug_m3", "hour_ending") == rows
 
 
-def test_test_bound_takes_the_converted_no2_that_it_is_given(basis):
+@pytest.mark.parametrize(("engines", "words"), [("all", "four engines and the boiler"), ("none", "the boiler")])
+def test_controlling_hour_says_what_runs(basis, engines, words):
+    events = post._controlling_hours(basis, scenario("highest_hour", engines=engines), hourly(h12=(9, 0)), [])
+    assert keys(events, "quantity") == [(f"NOx, highest hour, {words}",)]
+
+
+def test_words_name_what_runs_in_that_hour(plant, monkeypatch):
+    clock = post.Clock(plant["dates"], flags=plant["flags"])
+
+    def words(time, **given):
+        return post._running(scenario("highest_hour", **given), clock, [], HOURS.get_loc(pd.Timestamp(time)), 0)
+
+    # GEN1 is tested in the hour ending 10 on the first Wednesday of the month, 6 January 2021.
+    assert words("2021-01-06 09:00", hours="schedule") == "engine 1 and the boiler"
+    assert words("2021-01-06 08:00", hours="schedule") == "the boiler"
+    assert words("2021-01-06 08:00", hours="window", engines="one") == "the boiler"
+    period = {"start_date": "2021-01-10", "start_hour": 10, "length_h": 3}
+    found = [words(f"2021-01-10 {hour:02d}:00", hours=period) for hour in (8, 9, 11, 12)]
+    assert found == ["the boiler", *["four engines and the boiler"] * 2, "the boiler"]
+    monkeypatch.setitem(config.site()["generator"], "unit", config.site()["generator"]["unit"][:1])
+    assert words("2021-01-10 09:00", hours=period) == "one engine and the boiler"
+    monkeypatch.setattr(post.inventory, "has_boiler", lambda: False)
+    assert [words(f"2021-01-10 {hour:02d}:00", hours=period) for hour in (8, 9)] == ["no engine", "one engine"]
+
+
+def test_bound_of_any_engine_takes_the_converted_no2_that_it_is_given(basis):
     nox = hourly(h12=(100, 0), h60=(60, 0), h30=(0, 120))
-    part = post._test_bound(basis, nox, lambda: hourly(h12=(0, 30)), [nox, 0 * nox])
+    bound = config.scenarios()["T-bound"]
+    part = post._nox_results(basis, bound, nox, lambda: hourly(h12=(0, 30)), [nox, 0 * nox])
     assert keys(part.summary, "scenario", "pollutant", "increment_ug_m3", "receptor")[:3] == [
         ("T-bound", "NOx", 120.0, 1),
         ("T-bound", "NO2", 80.0, 0),
@@ -753,35 +856,43 @@ def test_test_bound_takes_the_converted_no2_that_it_is_given(basis):
     assert [event["receptor"] for event in part.events] == [0, 0, 1]
 
 
-def test_equal_highest_hours_give_the_first_receptor(basis):
+@pytest.mark.parametrize("name", ["T-bound", "E-bound"])
+def test_equal_highest_hours_give_the_first_receptor(basis, name):
     # The second receptor reaches 120 one hour before the first one does.
     nox = hourly(h29=(0, 120), h30=(120, 0))
-    for part in (post._test_bound(basis, nox, lambda: nox, [nox]), post._emergency(basis, nox, "one engine")):
-        assert keys(part.events[-1:], "receptor", "value_ug_m3", "hour_ending") == [(0, 120.0, 7)]
+    part = post._nox_results(basis, config.scenarios()[name], nox, lambda: nox, [nox])
+    assert keys(part.events[-1:], "receptor", "value_ug_m3", "hour_ending") == [(0, 120.0, 7)]
 
 
-def test_schedule_adds_the_annual_means(basis):
-    nox = hourly(h12=(96, 0), h60=(96, 0))
-    part = post._schedule(basis, nox, 5)
+def by_curve(nox, category="urban"):
+    return lambda: post.no2_arm2(nox, category)
+
+
+def test_schedule_adds_the_annual_means(basis, monkeypatch):
+    monkeypatch.setitem(config.site()["scenarios"], "scheduled_months", [1, 2, 3, 4, 5])
+    nox, schedule = hourly(h12=(96, 0), h60=(96, 0)), config.scenarios()["T-sched"]
+    part = post._nox_results(basis, schedule, nox, by_curve(nox), [])
     assert part.summary[0]["note"] == "monthly schedule, 5 hours per engine and year, boiler on"
-    total, by_curve = part.summary[4:]
+    total, curve = part.summary[4:]
     # 96 in one hour is a mean of 2 over the 48 hours of 2021 and of 4 over the 24 hours of 2022.
     assert keys([total], "statistic", "increment_ug_m3", "objective") == [
         ("annual mean, highest year (2022)", 4.0, "YEAR")
     ]
-    assert by_curve["increment_ug_m3"] == 3.14  # the urban curve gives 75.270 ug/m3 of NO2 at 96 of NOx
+    assert curve["increment_ug_m3"] == 3.14  # the urban curve gives 75.270 ug/m3 of NO2 at 96 of NOx
     assert list(part.fields) == FIELD_COLUMNS[7:10]
     assert part.fields["annual_no2_total_conversion"].tolist() == [4.0, 0.0]
     assert (len(part.methods), part.events) == (3, [])
-    coastal = post._schedule(replace(basis, category="coastal"), nox, 5)
+    coastal = post._nox_results(replace(basis, category="coastal"), schedule, nox, by_curve(nox, "coastal"), [])
+    assert coastal.summary[-1]["method"] == "Tier 2, BC ARM2 coastal curve"
     assert coastal.summary[-1]["increment_ug_m3"] == 3.12  # and the coastal curve 74.806
 
 
 def test_emergency_has_one_event_and_no_second_baseline_method(basis):
-    part = post._emergency(basis, hourly(h12=(100, 0), h30=(0, 140)), "nine engines")
-    assert part.summary[0]["note"] == "nine engines at full load in every hour, a continuous-operation bound"
+    nox = hourly(h12=(100, 0), h30=(0, 140))
+    part = post._nox_results(basis, config.scenarios()["E-bound"], nox, by_curve(nox), [])
+    assert part.summary[0]["note"] == "four engines at full load in every hour, a continuous-operation bound"
     assert keys(part.events, "quantity", "receptor", "value_ug_m3", "hour_ending") == [
-        ("NOx, highest hour, nine engines and the boiler", 1, 140.0, 7)
+        ("NOx, highest hour, four engines and the boiler", 1, 140.0, 7)
     ]
     assert (len(part.summary), part.methods) == (4, [])
     assert {name: values.tolist() for name, values in part.fields.items()} == {
@@ -790,35 +901,146 @@ def test_emergency_has_one_event_and_no_second_baseline_method(basis):
     }
 
 
-def test_boiler_alone_uses_its_in_stack_ratio(basis):
-    part = post._boiler_alone(basis, hourly(h12=(100, 0), h60=(100, 0)))
+def test_boiler_alone_uses_its_in_stack_ratio(basis, monkeypatch):
+    monkeypatch.setitem(config.site()["boiler"], "no2_in_stack_ratio", 0.2)
+    nox = hourly(h12=(100, 0), h60=(100, 0))
+    part = post._nox_results(basis, config.scenarios()["Boiler alone"], nox, by_curve(nox), [])
     assert keys(part.summary, "scenario", "increment_ug_m3", "note")[2] == ("Boiler alone", 38.8, "for scale")
     assert (len(part.summary), len(part.methods), part.fields) == (3, 3, {})
 
 
-def test_emergency_and_boiler_use_the_curve_of_the_case(basis):
-    # At 96 ug/m3 of NOx the coastal curve gives 74.806 ug/m3 and the urban one 75.270. At high NOx both give the lowest ratio.
-    coastal, nox = replace(basis, category="coastal"), hourly(h12=(96, 0), h60=(96, 0))
-    for part in (post._emergency(coastal, nox, "one engine"), post._boiler_alone(coastal, nox)):
-        row = next(row for row in part.summary if row["method"] == "Tier 2, BC ARM2 coastal curve")
-        assert row["increment_ug_m3"] == pytest.approx(74.806, abs=0.06)
+@pytest.mark.parametrize(
+    ("hours", "statistic"),
+    [("every", "highest 1-hour value"), ("window", "highest 1-hour value (diagnostic)")],
+)
+def test_highest_hour_is_a_diagnostic_when_the_hours_are_limited(basis, hours, statistic):
+    row = post._highest_hour_row(basis, scenario("nox_1h", hours=hours), np.array([1.0, 3.0]))
+    assert (row["scenario"], row["statistic"], row["increment_ug_m3"], row["note"]) == ("S", statistic, 3.0, "")
+
+
+@pytest.mark.parametrize("fields", [{}, {"fields": ["no2_dv_arm2", "pm25_rolling_24h"]}])
+def test_scenario_saves_the_fields_that_it_lists(basis, fields):
+    nox = hourly(h12=(100, 0), h60=(100, 0))
+    part = post._nox_results(basis, scenario("nox_1h", "no2_1h", id="Night run", **fields), nox, lambda: 0.5 * nox, [])
+    assert {name: values.tolist() for name, values in part.fields.items()} == (
+        {"night_no2_dv_arm2": [50.0, 0.0]} if fields else {}
+    )
+
+
+# ---------------------------------------------------------------- the hours and engines of a scenario
+
+
+def series_of(monkeypatch, plant, pollutant="NOx", options=None, **given):
+    """The hourly series of one scenario that the case does not have."""
+    monkeypatch.setitem(config.site()["scenarios"], "run", [scenario("nox_1h", **given)])
+    clock = post.Clock(plant["dates"], flags=plant["flags"])
+    return post.scenario_series("S", pollutant, plant, clock, **(options or {}))
+
+
+def test_all_engines_in_the_window_are_added(plant, monkeypatch):
+    hand = ByHand(plant)
+    window = ((HOURS.hour >= 9) & (HOURS.hour < 17))[:, None]  # hours ending 10 to 17
+    want = hand.boiler("NOx") + sum(hand.engine(number, 100, "NOx") for number in hand.numbers) * window
+    assert series_of(monkeypatch, plant, hours="window") == pytest.approx(want, rel=1e-5)
+
+
+PERIOD = {"start_date": "2021-02-27", "start_hour": 23, "length_h": 28}
+
+
+def test_dated_period_runs_from_its_first_hour_for_its_length(plant, monkeypatch):
+    hand = ByHand(plant)
+    # From 27 February 22:00 for 28 hours, so to 02:00 on what is the next day of the record, 1 January 2022.
+    want = hand.boiler("NOx")
+    rows = slice(HOURS.get_loc(pd.Timestamp(2021, 2, 27, 22)), HOURS.get_loc(pd.Timestamp(2022, 1, 1, 2)))
+    assert rows.stop - rows.start == 28
+    want[rows] += sum(hand.engine(number, 100, "NOx")[rows] for number in hand.numbers)
+    assert series_of(monkeypatch, plant, hours=PERIOD) == pytest.approx(want, rel=1e-5)
+
+
+@pytest.mark.parametrize(
+    ("date", "hour", "length", "first", "last"),
+    [
+        ("2027-12-31", 24, 2, "2027-12-31 23:00", "2028-01-01 00:00"),
+        ("2028-02-28", 24, 26, "2028-02-28 23:00", "2028-03-01 00:00"),
+        ("2028-02-29", 1, 24, "2028-02-29 00:00", "2028-02-29 23:00"),
+    ],
+)
+def test_period_over_the_end_of_a_year_and_a_leap_day(date, hour, length, first, last):
+    times = pd.date_range("2027-12-30 00:00", "2028-03-02 23:00", freq="h")
+    clock = SimpleNamespace(
+        **{name: getattr(times, name).to_numpy() for name in ("year", "month", "day")}, hour=times.hour.to_numpy() + 1
+    )
+    found = times[post.Clock.period(clock, date, hour, length)]
+    assert (len(found), found[0], found[-1]) == (length, pd.Timestamp(first), pd.Timestamp(last))
+
+
+def test_period_that_starts_outside_the_model_hours_is_an_error(plant):
+    clock = post.Clock(plant["dates"], flags=plant["flags"])
+    assert clock.period("2021-01-01", 1, 24) == slice(0, 24)
+    with pytest.raises(ValueError, match="not enough values"):
+        clock.period("2023-01-01", 1, 24)
+
+
+def test_any_one_engine_in_every_hour_takes_the_highest(plant, monkeypatch):
+    hand = ByHand(plant)
+    want = hand.boiler("NOx") + np.max([hand.engine(number, 100, "NOx") for number in hand.numbers], axis=0)
+    assert series_of(monkeypatch, plant, engines="one") == pytest.approx(want, rel=1e-5)
+
+
+def test_any_one_engine_takes_the_higher_of_two_loads(plant, monkeypatch):
+    hand = ByHand(plant)
+    each = [hand.engine(number, load, "PM") for number in hand.numbers for load in (100, 50)]
+    found = series_of(monkeypatch, plant, "PM2.5", engines="one", load="emergency")
+    assert found == pytest.approx(hand.boiler("PM") + np.max(each, axis=0), rel=1e-5)
+
+
+def test_one_engine_of_a_fleet_runs_alone_when_it_is_asked_for(plant, monkeypatch):
+    hand = ByHand(plant)
+    found = series_of(monkeypatch, plant, options={"engine": 3, "with_boiler": False})
+    assert found == pytest.approx(hand.engine(3, 100, "NOx"), rel=1e-5)
+
+
+def test_changed_load_and_window_go_into_the_scenarios_that_use_them(plant, monkeypatch):
+    # The hours ending 1 to 3 in place of the test window, and half load in place of the governing one.
+    hand, options = ByHand(plant), {"load": 50, "window": [1, 2, 3]}
+    fleet = {load: sum(hand.engine(number, load, "NOx") for number in hand.numbers) for load in (100, 50)}
+    night = (HOURS.hour < 3)[:, None]
+    for given, want in (
+        ({"hours": "window"}, fleet[50] * night),
+        ({"hours": "window", "load": "emergency"}, fleet[100] * night),
+        ({"hours": "every"}, fleet[50]),
+    ):
+        found = series_of(monkeypatch, plant, options=options, **given)
+        assert found == pytest.approx(hand.boiler("NOx") + want, rel=1e-5), given
+
+
+def test_arm2_converts_the_sum_of_engines_that_all_run(basis, plant, monkeypatch):
+    monkeypatch.setitem(config.site()["scenarios"], "run", [scenario("no2_1h")])
+    clock = post.Clock(plant["dates"], flags=plant["flags"])
+    want = post.no2_arm2(ByHand(plant).emergency([100], "NOx"), "coastal")
+    assert post.arm2_series("S", plant, clock, "coastal") == pytest.approx(want, rel=1e-4)
 
 
 def test_particulate_averages_over_the_day_and_the_year(basis):
     # 24 in each hour from 13 to 36 fills one rolling window and half of each of two days.
     pm = np.zeros((72, 2), dtype=np.float32)
     pm[12:36, 1] = 24.0
-    part = post._particulate(basis, "E-bound", pm, "why")
+    named = scenario("pm25", id="E-bound", fields=["pm25_rolling_24h"], notes={"pm25": "why, at {load}"})
+    part = post._particulate(basis, named, pm)
     assert keys(part.summary, "statistic", "increment_ug_m3", "objective", "receptor", "note") == [
-        ("highest rolling 24-hour average", 24.0, "ROLLING", 1, "why"),
-        ("annual 98th percentile of the daily average, highest year", 12.0, "DAILY", 1, "why"),
-        ("annual mean, highest year (2021)", 12.0, "PM_YEAR", 1, "why"),
+        ("highest rolling 24-hour average", 24.0, "ROLLING", 1, "why, at half load"),
+        ("annual 98th percentile of the daily average, highest year", 12.0, "DAILY", 1, "why, at half load"),
+        ("annual mean, highest year (2021)", 12.0, "PM_YEAR", 1, "why, at half load"),
     ]
     assert {name: values.tolist() for name, values in part.fields.items()} == {"ebound_pm25_rolling_24h": [0.0, 24.0]}
 
 
-def test_fleet_in_words():
-    assert post._fleet_words({"generator": {"unit": [{}] * 2}}) == "two engines"
+def test_fleet_in_words(monkeypatch):
+    words = []
+    for count in (1, 2, 13):
+        monkeypatch.setitem(config.site()["generator"], "unit", [{}] * count)
+        words.append(post._fleet_words())
+    assert words == ["one engine", "two engines", "13 engines"]
 
 
 def synthetic_basis(unit):
@@ -827,19 +1049,41 @@ def synthetic_basis(unit):
     return post._basis(config.site(), clock, RECEPTORS, {"NO2": NO2_BASELINE, "PM25": PM_BASELINE}, OZONE)
 
 
-def test_nox_and_pm_tables_hold_their_scenarios(plant):
+def test_tables_hold_the_scenarios_in_order(plant):
     made = synthetic_basis(plant)
     present = set(config.RESULTS.iterdir())
-    tables, consequence = post._nox_tables(made, plant, config.site(), [(2021, 2), (2022, 1)])
+    tables = post._tables(made, plant, [(2021, 2), (2022, 1)])
     order = ["T-bound"] * 4 + ["T-sched"] * 6 + ["E-bound"] * 4 + ["Boiler alone"] * 3
-    assert [row["scenario"] for row in tables.summary] == order
+    assert [row["scenario"] for row in tables.summary] == order + ["T-sched"] * 3 + ["E-bound"] * 3
     assert [event["scenario"] for event in tables.events] == ["T-bound"] * 3 + ["E-bound"]
-    assert list(tables.fields) == FIELD_COLUMNS[3:12]
-    assert sum(row["quantity"].startswith("statistic with") for row in consequence) == 2
-    particulate = post._pm_tables(made, plant, config.site())
-    assert [row["scenario"] for row in particulate.summary] == ["T-sched"] * 3 + ["E-bound"] * 3
-    assert list(particulate.fields) == FIELD_COLUMNS[12:]
+    assert list(tables.fields) == FIELD_COLUMNS[3:]
+    assert sum(row["quantity"].startswith("statistic with") for row in tables.completeness) == 2
     assert set(config.RESULTS.iterdir()) == present  # the calculations write nothing
+
+
+def test_case_with_one_scenario_writes_only_the_tables_that_it_fills(plant, monkeypatch):
+    outage = scenario(
+        "nox_1h", "pm25", id="Outage", hours={"start_date": "2021-01-10", "start_hour": 1, "length_h": 72}
+    )
+    monkeypatch.setitem(config.site()["scenarios"], "run", [outage])
+    monkeypatch.setitem(config.site()["scenarios"], "row_order", ["Outage"])
+    left = [config.RESULTS / name for name in ("completeness_consequence.csv", "receptor_fields.csv")]
+    for path in left:
+        path.write_text("a table of an earlier configuration")
+    summary = post.build()["summary"]
+    assert [row["statistic"][:25] for row in summary] == [
+        "highest 1-hour value (dia",
+        "highest rolling 24-hour a",
+        "annual 98th percentile of",
+        "annual mean, highest year",
+    ]
+    hand = ByHand(plant)
+    fleet = sum(hand.engine(number, 100, "NOx") for number in hand.numbers)[9 * 24 : 12 * 24]
+    outside = np.delete(hand.boiler("NOx"), slice(9 * 24, 12 * 24), axis=0).max()
+    peak = max((fleet + hand.boiler("NOx")[9 * 24 : 12 * 24]).max(), outside)
+    assert summary[0]["increment_ug_m3"] == pytest.approx(peak, abs=0.006, rel=1e-4)
+    assert not any(path.exists() for path in left)
+    assert not (config.RESULTS / "no2_baseline_methods.csv").exists()
 
 
 def test_field_rows_round_to_three_decimals():
@@ -857,8 +1101,8 @@ def test_tables_are_written_with_the_methods_in_order(tmp_path, monkeypatch):
         for scenario in ("T-bound", "T-sched", "Boiler alone")
         for tier in ("Tier 2", "Tier 1")
     ]
-    tables = post._Tables([{"s": 1}], [{"e": 2}], methods, {"f": np.array([3.0])})
-    post._write_tables(tables, [{"c": 4}], RECEPTORS[:1])
+    tables = post._Tables([{"s": 1}], [{"e": 2}], methods, {"f": np.array([3.0])}, [{"c": 4}])
+    post._write_tables(tables, RECEPTORS[:1])
     texts = {path.stem: path.read_text(encoding="utf-8") for path in tmp_path.iterdir()}
     assert texts == {
         "results_summary": "s\n1\n",

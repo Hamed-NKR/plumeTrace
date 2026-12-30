@@ -51,9 +51,11 @@ def building_geometry(xy: list[float]) -> dict:
     """The single-building description AERSCREEN asks for, from the site plan.
 
     Lengths in m, angles in degrees from true north. The stack direction and
-    distance are measured from the building centre to the stack at ``xy``.
+    distance are measured from the building centre to the stack at ``xy``. The
+    building is the one that ``screening.building`` names.
     """
-    bld = config.site()["building"]
+    site = config.site()
+    bld = next(b for b in site["building"] if b["id"] == site["screening"]["building"])
     xs = [c[0] for c in bld["corners_m"]]
     ys = [c[1] for c in bld["corners_m"]]
     width, depth = max(xs) - min(xs), max(ys) - min(ys)

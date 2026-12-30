@@ -7,7 +7,9 @@ response times its emission rate in that hour:
 
 The schedule is applied hour by hour before any statistic is formed, the NO2
 conversion is applied once to the summed NOx of the hour, and each statistic
-is formed at every receptor before the highest receptor is taken.
+is formed at every receptor before the highest receptor is taken. Which
+scenarios there are, what runs in each and what is calculated for it stand in
+``[[scenarios.run]]`` of ``config/site.toml``.
 
 Conventions, stated once (the rules are in ``config/statistics.toml``):
 * Daily maximum: highest hour of each calendar day, local standard time.
@@ -29,15 +31,13 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import reduce
+from functools import partial, reduce
 
 import numpy as np
 
 from . import aermod, config, inventory, met, units
-from .report import count_word, load_text, rank_words
-from .schema import ConfigError
-
-TIER_3_NOTE = "the highest in-stack ratio of the sources, ozone by month and hour from the baseline station, baseline added after"
+from .report import boiler_on, count_word, engines_text, load_text, rank_words
+from .schema import ConfigError, field_column
 
 
 def governing_load() -> dict[str, int]:
@@ -46,7 +46,7 @@ def governing_load() -> dict[str, int]:
 
 
 def emergency_loads() -> dict[str, list[int]]:
-    """Loads (%) of the emergency bound, by modelled pollutant."""
+    """Loads (%) of the fleet in an emergency, by modelled pollutant."""
     return config.load("aermod")["loads"]["emergency_percent"]
 
 
@@ -174,6 +174,12 @@ class Clock:
         """One hour on the first given weekday (Monday is 0) of every month."""
         return (self.weekday == weekday) & (self.day <= 7) & (self.hour == hour)
 
+    def period(self, start_date: str, start_hour: int, length_h: int) -> slice:
+        """The model hours of a dated period, from a date such as "2022-01-10" and its first hour-ending value."""
+        day = dt.date.fromisoformat(start_date)
+        (first,) = np.nonzero((self.year == day.year) & (self.month == day.month) & (self.day == day.day) & (self.hour == start_hour))[0]
+        return slice(int(first), int(first) + length_h)
+
 
 def scheduled_test_hours(clock: Clock, unit_id: str) -> np.ndarray:
     """The scheduled test hours of one generator: its hour on the first test weekday of each listed month."""
@@ -252,71 +258,94 @@ def daily_means(series: np.ndarray, clock: Clock) -> np.ndarray:
 # --------------------------------------------------------------------- scenarios
 
 def rates() -> dict:
-    """Emission rates in g/s used by the scenarios: generator rates by refined load, and the boiler's."""
-    boiler = inventory.boiler_case()
-    return {"gen": {load: inventory.generator_case(load)["rates_g_per_s"] for load in aermod.refined_loads()},
-            "boiler": boiler["rates_g_per_s"]}
+    """Emission rates in g/s used by the scenarios: generator rates by refined load, and those of the boiler if the case has one."""
+    found = {"gen": {load: inventory.generator_case(load)["rates_g_per_s"] for load in aermod.refined_loads()}}
+    if inventory.has_boiler():
+        found["boiler"] = inventory.boiler_case()["rates_g_per_s"]
+    return found
 
 
 def _engine_numbers() -> range:
-    """The numbers of the generators, from 1. The test bound is the highest of them, so there has to be one."""
+    """The numbers of the generators, from 1. A scenario with engines needs at least one."""
     count = len(config.site()["generator"]["unit"])
     if not count:
-        raise ConfigError("generator.unit in config/site.toml lists no generator, and the test bound needs one")
+        raise ConfigError("generator.unit in config/site.toml lists no generator, and a scenario with engines needs one")
     return range(1, count + 1)
 
 
-def scenario_series(name: str, pollutant: str, unit: dict, clock: Clock, engine: int | None = None,
-                    with_boiler: bool = True) -> np.ndarray:
-    """Hourly concentration of one scenario at every receptor, in ug/m3.
+def scenario_loads(scenario: dict, pollutant: str) -> list[int]:
+    """Loads (%) of the engines of one scenario, by the key of ``[loads]`` in ``config/aermod.toml`` that it names."""
+    return emergency_loads()[pollutant] if scenario["load"] == "emergency" else [governing_load()[pollutant]]
 
-    T-bound  one engine at its governing load in every hour of the test window. With ``engine``
-             1 to 4 it is that engine. Without it, each hour and receptor takes the engine that
-             gives the most there, which is the bound when any engine may be the one on test.
-    T-sched  each engine for its one scheduled hour on the first given weekday of each scheduled month
-    E-bound  four engines at one load in every hour. NOx at full load. PM takes the higher of
-             full load and half load in each hour and at each receptor, since the half-load
-             PM rate is the higher one.
-    BOILER   the boiler alone, in every hour
 
-    ``pollutant`` is "NOx" or "PM2.5". The loads of each scenario are in
-    ``config/aermod.toml``.
+def _running_hours(scenario: dict, clock: Clock, number: int, window: list[int] | None) -> slice | np.ndarray:
+    """The model hours in which the engine of one number runs or may be the one that runs, as an index of the hours.
+
+    ``window`` takes the place of the test window of the case.
     """
-    site = config.site()
-    sc = site["scenarios"]
-    q = rates()
-    load = governing_load()[pollutant]               # load of an engine on test, from the screening
+    hours, case = scenario["hours"], config.site()
+    if hours == "every":
+        return slice(None)
+    if hours == "window":
+        return np.nonzero(clock.window(window or case["scenarios"]["test_window_hours"]))[0]
+    if hours == "schedule":
+        return np.nonzero(scheduled_test_hours(clock, case["generator"]["unit"][number - 1]["id"]))[0]
+    return clock.period(**hours)
+
+
+def _engine_series(scenario: dict, responses: dict[int, np.ndarray], hours: dict[int, slice | np.ndarray], rate: np.float32) -> np.ndarray:
+    """Hourly concentration of the engines of one scenario at one load, in ug/m3.
+
+    ``responses`` holds the unit response of each engine and ``hours`` its
+    hours, both by its number. Engines that all run are added. With any one
+    engine, each hour and receptor takes the engine that gives the most there,
+    which is the bound when any of them may be the one that runs.
+    """
+    combine = np.maximum if scenario["engines"] == "one" else np.add
+    series = np.zeros(next(iter(responses.values())).shape, dtype=np.float32)
+    for number, chi in responses.items():
+        rows = hours[number]
+        series[rows] = combine(series[rows], rate * chi[rows])
+    return series
+
+
+def scenario_series(name: str, pollutant: str, unit: dict, clock: Clock, engine: int | None = None, with_boiler: bool = True,
+                    load: int | None = None, window: list[int] | None = None) -> np.ndarray:
+    """Hourly concentration of one scenario of ``config/site.toml`` at every receptor, in ug/m3.
+
+    The boiler runs in every hour of each scenario, unless ``with_boiler`` is
+    False or the case has none, and it is all there is when no engine runs.
+    With several loads, each hour and receptor takes the load that gives the
+    most. ``pollutant`` is "NOx" or "PM2.5". With ``engine`` only the engine of
+    that number runs. ``load`` (%) takes the place of the governing load and
+    ``window`` that of the test window.
+    """
+    scenario, chi = config.scenarios()[name], unit["chi"]
     key = config.load("aermod")["pollutants"]["rate_from"][pollutant]                # inventory pollutant that gives the rate
-    boiler_id = site["boiler"]["id"]
-    numbers = range(1, len(site["generator"]["unit"]) + 1)
-    chi = unit["chi"]
-    n_hours, n_rec = chi[boiler_id].shape
-    total = np.zeros((n_hours, n_rec), dtype=np.float32)
-    if with_boiler or name == "BOILER":
-        total += np.float32(q["boiler"][key]) * chi[boiler_id]
-    if name == "T-bound":
-        # Highest unit response of the engines in each hour and at each receptor, inside the window.
-        mask = clock.window(sc["test_window_hours"]).astype(np.float32)
-        worst = None
-        for number in ([engine] if engine else _engine_numbers()):
-            part = chi[aermod.source_id(number, load)]
-            worst = np.array(part) if worst is None else np.maximum(worst, part)
-        total += np.float32(q["gen"][load][key]) * worst * mask[:, None]
-    elif name == "T-sched":
-        for number, unit_cfg in enumerate(site["generator"]["unit"], start=1):
-            rows = np.nonzero(scheduled_test_hours(clock, unit_cfg["id"]))[0]
-            total[rows] += np.float32(q["gen"][load][key]) * chi[aermod.source_id(number, load)][rows]
-    elif name == "E-bound":
-        # The whole fleet at each emergency load; with more than one load the higher sum is kept.
-        fleet = {}
-        for case in emergency_loads()[pollutant]:
-            fleet[case] = np.zeros((n_hours, n_rec), dtype=np.float32)
-            for number in numbers:
-                fleet[case] += np.float32(q["gen"][case][key]) * chi[aermod.source_id(number, case)]
-        total += np.maximum.reduce(list(fleet.values()))
-    elif name != "BOILER":
-        raise ValueError(name)
+    total = np.zeros(next(iter(chi.values())).shape, dtype=np.float32)      # hours by receptors, the same for every source
+    alone = scenario["engines"] == "none"
+    if alone or (with_boiler and inventory.has_boiler()):
+        total += np.float32(inventory.boiler_case()["rates_g_per_s"][key]) * chi[config.site()["boiler"]["id"]]
+    if alone:
+        return total
+    numbers = [engine] if engine else _engine_numbers()
+    hours = {number: _running_hours(scenario, clock, number, window) for number in numbers}
+    fleet = []
+    for percent in [load] if load and scenario["load"] == "governing" else scenario_loads(scenario, pollutant):
+        responses = {number: chi[aermod.source_id(number, percent)] for number in numbers}
+        fleet.append(_engine_series(scenario, responses, hours, np.float32(inventory.generator_case(percent)["rates_g_per_s"][key])))
+    total += reduce(np.maximum, fleet)
     return total
+
+
+def arm2_series(name: str, unit: dict, clock: Clock, category: str, **changes) -> np.ndarray:
+    """Hourly NO2 of one scenario by ARM2, in ug/m3. The options are those of ``scenario_series`` other than ``engine``.
+
+    With any one engine, the hour of each engine is converted and the highest
+    is kept, since the curve falls in places and the highest NOx may give less.
+    """
+    engines = _engine_numbers() if config.scenarios()[name]["engines"] == "one" else [None]
+    return reduce(np.maximum, (no2_arm2(scenario_series(name, "NOx", unit, clock, engine=engine, **changes), category) for engine in engines))
 
 
 # ----------------------------------------------------------------------- results
@@ -353,12 +382,6 @@ def _design_events(series: np.ndarray, clock: Clock, receptor: int) -> list[dict
     return events
 
 
-def test_bound_no2(unit: dict, clock: Clock, category: str, **kwargs) -> np.ndarray:
-    """Hourly NO2 of the test bound by ARM2: each engine's hour is converted, then the highest is kept."""
-    return reduce(np.maximum, (no2_arm2(scenario_series("T-bound", "NOx", unit, clock, engine=engine, **kwargs), category)
-                               for engine in _engine_numbers()))
-
-
 def _short_months() -> list[tuple[int, int]]:
     """Year and month of the saved meteorology whose recovery is below the rule of ``config/meteorology.toml``."""
     rule = config.load("meteorology")["completeness"]
@@ -367,7 +390,7 @@ def _short_months() -> list[tuple[int, int]]:
 
 
 def completeness_consequence(series: np.ndarray, clock: Clock, short: list[tuple[int, int]], scheduled: np.ndarray) -> list[dict]:
-    """What the months below the recovery rule could change in the 1-hour statistic of the test bound.
+    """What the months below the recovery rule could change in the 1-hour statistic of a scenario.
 
     Each such month is replaced in turn by the same month of another modelled
     year, and the statistic is formed again. The replacement uses another
@@ -440,23 +463,24 @@ class _Basis:
     ozone: np.ndarray                   # ppb, for each model hour
     category: str                       # curve of ARM2
     isr: np.float32                     # in-stack ratio of the combined plumes
-    boiler_isr: np.float32              # in-stack ratio of the boiler alone
 
 
 @dataclass
 class _Tables:
-    """Rows of the summary, the controlling events and the baseline methods, and the receptor fields by name."""
+    """Rows of the summary, the controlling events and the baseline methods, the receptor fields by name, and the rows on the short months."""
 
     summary: list[dict] = field(default_factory=list)
     events: list[dict] = field(default_factory=list)
     methods: list[dict] = field(default_factory=list)
     fields: dict[str, np.ndarray] = field(default_factory=dict)
+    completeness: list[dict] = field(default_factory=list)
 
     def add(self, other: _Tables) -> None:
         """Put the rows and fields of another part behind those that are here."""
         self.summary += other.summary
         self.events += other.events
         self.methods += other.methods
+        self.completeness += other.completeness
         self.fields |= other.fields
 
 
@@ -476,12 +500,25 @@ def _basis(site: dict, clock: Clock, receptors: list[dict], base: dict, ozone_ta
     The guidance sets one in-stack ratio for combined plumes, the highest of
     the sources.
     """
-    ratios = site["generator"]["no2_in_stack_ratio"], site["boiler"]["no2_in_stack_ratio"]
     combine = {"max": max}[config.load("no2")["olm"]["combined_isr"]]
     return _Basis(clock=clock, receptors=receptors, centre=site["receptors"]["centre_m"], standards=_standards(site, base),
                   no2_by_hour=np.asarray(base["NO2"]["hour_of_day_p98"], dtype=np.float32)[clock.hour - 1][:, None],
                   ozone=ozone_table[clock.month - 1, clock.hour - 1], category=site["baseline"]["station_category_for_arm2"],
-                  isr=np.float32(combine(ratios)), boiler_isr=np.float32(site["boiler"]["no2_in_stack_ratio"]))
+                  isr=np.float32(combine(inventory.in_stack_ratios())))
+
+
+def _fleet_words() -> str:
+    """The number of generators in words, such as "four engines"."""
+    return engines_text(len(config.site()["generator"]["unit"]))
+
+
+def _note(scenario: dict, row: str, pollutant: str = "NOx") -> str:
+    """The note of one scenario for one kind of row, with its fields filled in. It is empty when the scenario gives none."""
+    words = {"engines": _fleet_words(), "boiler": boiler_on(), "test_hours": len(config.site()["scenarios"]["scheduled_months"]),
+             "boiler_always": f"{boiler_on()} in every hour" if inventory.has_boiler() else ""}
+    if scenario["engines"] != "none":
+        words["load"] = load_text(*scenario_loads(scenario, pollutant))
+    return scenario.get("notes", {}).get(row, "").format(**words)
 
 
 def _summary_row(basis: _Basis, scenario: str, pollutant: str, statistic: str, method: str, values: np.ndarray,
@@ -522,29 +559,36 @@ def _method_row(basis: _Basis, scenario: str, tier: str, hourly: np.ndarray, inc
             "hour_of_day_pct_of_objective": round(units.PERCENT * refined / standard.value, 1)}
 
 
-def _no2_one_hour(basis: _Basis, scenario: str, nox: np.ndarray, arm2: Callable[[], np.ndarray], isr: np.float32,
-                  notes: tuple[str, str, str], both_baselines: bool = True) -> tuple[_Tables, list[np.ndarray]]:
-    """The 1-hour NO2 statistic of one scenario by the three tiers, and its value at every receptor for each tier.
+def _highest_hour_row(basis: _Basis, scenario: dict, highest: np.ndarray) -> dict:
+    """The summary row of the highest hour of NOx. It is a diagnostic, except for hours without a limit, where it is the bound itself."""
+    statistic = "highest 1-hour value" + ("" if scenario["hours"] == "every" else " (diagnostic)")
+    return _summary_row(basis, scenario["id"], "NOx", statistic, "as NO2, total conversion", highest, note=_note(scenario, "nox_1h"))
+
+
+def _no2_one_hour(basis: _Basis, scenario: dict, nox: np.ndarray, arm2: Callable[[], np.ndarray]) -> _Tables:
+    """The 1-hour NO2 statistic of one scenario by the three tiers, with its value at every receptor for each tier.
 
     ``arm2`` makes the hourly NO2 of Tier 2. A converted series is released
-    after its statistic, unless the caller keeps it. With ``both_baselines``
-    False the rows of the two baseline methods are left out.
+    after its statistic. The boiler alone keeps its own in-stack ratio in
+    Tier 3, and every other scenario has that of the combined plumes.
     """
+    isr = np.float32(config.site()["boiler"]["no2_in_stack_ratio"]) if scenario["engines"] == "none" else basis.isr
     statistic = f"{len(basis.clock.years)}-year mean of annual 98th percentile daily 1-hour maximum"
-    tiers: list[tuple[str, str, Callable[[], np.ndarray]]] = [
-        ("Tier 1", "Tier 1, total conversion", lambda: nox),
-        ("Tier 2", f"Tier 2, BC ARM2 {basis.category} curve", arm2),
-        ("Tier 3", f"Tier 3, ozone-limiting method, in-stack ratio {float(isr):.3f}", lambda: no2_olm(nox, isr * nox, basis.ozone))]
-    part, fields = _Tables(), []
-    for (tier, method, convert), note in zip(tiers, notes, strict=True):
+    tiers: list[tuple[str, str, str, Callable[[], np.ndarray]]] = [
+        ("Tier 1", "Tier 1, total conversion", "no2_dv_total_conversion", lambda: nox),
+        ("Tier 2", f"Tier 2, BC ARM2 {basis.category} curve", "no2_dv_arm2", arm2),
+        ("Tier 3", f"Tier 3, ozone-limiting method, in-stack ratio {float(isr):.3f}", "no2_dv_olm",
+         lambda: no2_olm(nox, isr * nox, basis.ozone))]
+    part = _Tables()
+    for number, (tier, method, column, convert) in enumerate(tiers, start=1):
         hourly = convert()
         values = design_value_98(hourly, basis.clock)[0]
-        part.summary.append(_summary_row(basis, scenario, "NO2", statistic, method, values, "no2_1h", note))
-        if both_baselines:
-            part.methods.append(_method_row(basis, scenario, tier, hourly, float(values.max())))
-        fields.append(values)
+        part.summary.append(_summary_row(basis, scenario["id"], "NO2", statistic, method, values, "no2_1h", _note(scenario, f"no2_1h_tier_{number}")))
+        if "baseline_methods" in scenario["results"]:
+            part.methods.append(_method_row(basis, scenario["id"], tier, hourly, float(values.max())))
+        part.fields[column] = values
         del hourly
-    return part, fields
+    return part
 
 
 def _highest_year(means: dict) -> int:
@@ -558,6 +602,14 @@ def _annual_row(basis: _Basis, scenario: str, pollutant: str, method: str, means
     return _summary_row(basis, scenario, pollutant, f"annual mean, highest year ({year})", method, means[year], use, note)
 
 
+def _no2_annual(basis: _Basis, scenario: dict, nox: np.ndarray, arm2: Callable[[], np.ndarray]) -> _Tables:
+    """The annual mean of NO2 of one scenario by total conversion and by ARM2, with the first one at every receptor."""
+    total, by_curve = annual_means(nox, basis.clock), annual_means(arm2(), basis.clock)
+    rows = [_annual_row(basis, scenario["id"], "NO2", method, means, "no2_annual", _note(scenario, f"no2_annual_tier_{number}"))
+            for number, (method, means) in enumerate([("Tier 1, total conversion", total), (f"Tier 2, BC ARM2 {basis.category} curve", by_curve)], start=1)]
+    return _Tables(summary=rows, fields={"annual_no2_total_conversion": total[_highest_year(total)]})
+
+
 def _hour_event(basis: _Basis, scenario: str, quantity: str, nox: np.ndarray, hour: int, receptor: int) -> dict:
     """One hour at one receptor as a row of the controlling conditions."""
     return {"scenario": scenario, "quantity": quantity, **_where(basis.receptors, receptor, basis.centre),
@@ -569,144 +621,134 @@ def _engine_on_test(responses: list[np.ndarray], hour: int, receptor: int) -> in
     return 1 + int(np.argmax([chi[hour, receptor] for chi in responses]))
 
 
-def _test_bound_events(basis: _Basis, nox: np.ndarray, responses: list[np.ndarray], receptor: int, top: int) -> list[dict]:
-    """The hours behind the test-bound statistic at its highest receptor, and the highest hour at ``top``, where the 1-hour maximum lies."""
+def _runs_in(rows: slice | np.ndarray, hour: int, n_hours: int) -> bool:
+    """Whether an hour is among those of an index of the model hours."""
+    return hour in (range(*rows.indices(n_hours)) if isinstance(rows, slice) else rows)
+
+
+def _running(scenario: dict, clock: Clock, responses: list[np.ndarray], hour: int, receptor: int) -> str:
+    """What runs in one hour of a scenario, in words. Of any one engine it is the one that gives the most at the receptor."""
+    numbers = [] if scenario["engines"] == "none" else [
+        number for number in _engine_numbers() if _runs_in(_running_hours(scenario, clock, number, None), hour, clock.n)]
+    if not numbers:
+        return "the boiler" if inventory.has_boiler() else "no engine"
+    if scenario["engines"] == "one":
+        return f"engine {_engine_on_test(responses, hour, receptor)} on test{boiler_on()}"
+    engines = f"engine {numbers[0]}" if len(numbers) == 1 < len(_engine_numbers()) else engines_text(len(numbers))
+    return f"{engines} and the boiler" if inventory.has_boiler() else engines
+
+
+def _controlling_hours(basis: _Basis, scenario: dict, nox: np.ndarray, responses: list[np.ndarray]) -> list[dict]:
+    """The hours behind the results of one scenario, as rows of the controlling conditions.
+
+    They are the hour of each year behind the 1-hour statistic by total
+    conversion, at its highest receptor, and the highest hour of NOx, at the
+    receptor where it lies. ``responses`` holds the unit response of each
+    engine at its load.
+    """
     events = []
-    for e in _design_events(nox, basis.clock, receptor):
-        engine = _engine_on_test(responses, e.pop("hour_index"), receptor)
-        rank = p98_rank(int((basis.clock.year[::24] == e["year"]).sum()))
-        events.append({"scenario": "T-bound", "quantity": f"NOx, {rank_words(rank)} daily maximum, engine {engine} on test, boiler on",
-                       **_where(basis.receptors, receptor, basis.centre), **e})
-    hour = int(nox[:, top].argmax())
-    quantity = f"NOx, highest hour, engine {_engine_on_test(responses, hour, top)} on test, boiler on"
-    return [*events, _hour_event(basis, "T-bound", quantity, nox, hour, top)]
+    if "design_hours" in scenario["results"]:
+        receptor = int(np.argmax(design_value_98(nox, basis.clock)[0]))
+        for e in _design_events(nox, basis.clock, receptor):
+            running = _running(scenario, basis.clock, responses, e.pop("hour_index"), receptor)
+            rank = p98_rank(int((basis.clock.year[::24] == e["year"]).sum()))
+            events.append({"scenario": scenario["id"], "quantity": f"NOx, {rank_words(rank)} daily maximum, {running}",
+                           **_where(basis.receptors, receptor, basis.centre), **e})
+    if "highest_hour" in scenario["results"]:
+        top = int(np.argmax(nox.max(axis=0)))
+        hour = int(nox[:, top].argmax())
+        events.append(_hour_event(basis, scenario["id"], f"NOx, highest hour, {_running(scenario, basis.clock, responses, hour, top)}", nox, hour, top))
+    return events
 
 
-def _test_bound(basis: _Basis, nox: np.ndarray, arm2: Callable[[], np.ndarray], responses: list[np.ndarray]) -> _Tables:
-    """Maintenance testing as a bound: any engine, any window hour, any day.
+def _saved_fields(scenario: dict, fields: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Those of the given values at every receptor that the scenario saves, by their column."""
+    return {field_column(scenario["id"], name): fields[name] for name in scenario.get("fields", []) if name in fields}
 
-    The engines are combined hour by hour before any statistic is formed.
-    Taking each engine's statistic first and then the highest would miss test
-    days shared among different engines. ``responses`` holds the unit response
-    of each engine at its load on test.
+
+def _nox_results(basis: _Basis, scenario: dict, nox: np.ndarray, arm2: Callable[[], np.ndarray], responses: list[np.ndarray]) -> _Tables:
+    """The NOx and NO2 results that one scenario lists, from its hourly NOx.
+
+    Any one engine is chosen hour by hour before a statistic is formed.
+    Taking the statistic of each engine first and then the highest would miss
+    test days shared among different engines.
     """
     highest = nox.max(axis=0)
-    part = _Tables(summary=[_summary_row(
-        basis, "T-bound", "NOx", "highest 1-hour value (diagnostic)", "as NO2, total conversion", highest,
-        note=f"one engine at {load_text(governing_load()['NOx'])} in any window hour, boiler on; "
-             "each hour takes the engine that gives the most at the receptor")])
-    notes = ("any engine may be the one on test", "each engine's hour converted on its total NOx, the highest kept, baseline added after", TIER_3_NOTE)
-    no2, (tier_1, tier_2, tier_3) = _no2_one_hour(basis, "T-bound", nox, arm2, basis.isr, notes)
-    part.add(no2)
-    part.fields = {"tbound_nox_max_1h": highest, "tbound_no2_dv_total_conversion": tier_1, "tbound_no2_dv_arm2": tier_2,
-                   "tbound_no2_dv_olm": tier_3}
-    part.events = _test_bound_events(basis, nox, responses, int(np.argmax(tier_1)), int(np.argmax(highest)))
+    part = _Tables(fields={"nox_max_1h": highest}, events=_controlling_hours(basis, scenario, nox, responses))
+    if "nox_1h" in scenario["results"]:
+        part.summary.append(_highest_hour_row(basis, scenario, highest))
+    if "no2_1h" in scenario["results"]:
+        part.add(_no2_one_hour(basis, scenario, nox, arm2))
+    if "no2_annual" in scenario["results"]:
+        part.add(_no2_annual(basis, scenario, nox, arm2))
+    part.fields = _saved_fields(scenario, part.fields)
     return part
 
 
-def _schedule(basis: _Basis, nox: np.ndarray, test_hours: int) -> _Tables:
-    """Maintenance testing on the stated monthly schedule, with ``test_hours`` hours for each engine in a year."""
-    part = _Tables(summary=[_summary_row(
-        basis, "T-sched", "NOx", "highest 1-hour value (diagnostic)", "as NO2, total conversion", nox.max(axis=0),
-        note=f"monthly schedule, {test_hours} hours per engine and year, boiler on")])
-    converted = no2_arm2(nox, basis.category)
-    no2, (tier_1, tier_2, _) = _no2_one_hour(basis, "T-sched", nox, lambda: converted, basis.isr, ("", "", TIER_3_NOTE))
-    part.add(no2)
-    total, by_curve = annual_means(nox, basis.clock), annual_means(converted, basis.clock)
-    part.summary += [
-        _annual_row(basis, "T-sched", "NO2", "Tier 1, total conversion", total, "no2_annual", "monthly schedule, boiler on in every hour"),
-        _annual_row(basis, "T-sched", "NO2", f"Tier 2, BC ARM2 {basis.category} curve", by_curve, "no2_annual",
-                    "conversion applied to each hour before averaging")]
-    part.fields = {"tsched_no2_dv_total_conversion": tier_1, "tsched_no2_dv_arm2": tier_2,
-                   "annual_no2_total_conversion": total[_highest_year(total)]}
-    return part
-
-
-def _emergency(basis: _Basis, nox: np.ndarray, engines: str) -> _Tables:
-    """Emergency operation as a continuous bound. ``engines`` is the size of the fleet in words."""
-    highest = nox.max(axis=0)
-    row = _summary_row(basis, "E-bound", "NOx", "highest 1-hour value", "as NO2, total conversion", highest,
-                       note=f"{engines} at {load_text(*emergency_loads()['NOx'])} in every hour, a continuous-operation bound")
-    top = row["receptor"]
-    event = _hour_event(basis, "E-bound", f"NOx, highest hour, {engines} and the boiler", nox, int(nox[:, top].argmax()), top)
-    part = _Tables(summary=[row], events=[event])
-    notes = ("bound only: an emergency does not run in every hour", "bound only", "bound only")
-    no2, (tier_1, _, _) = _no2_one_hour(basis, "E-bound", nox, lambda: no2_arm2(nox, basis.category), basis.isr, notes, both_baselines=False)
-    part.add(no2)
-    part.fields = {"ebound_nox_max_1h": highest, "ebound_no2_dv_total_conversion": tier_1}
-    return part
-
-
-def _boiler_alone(basis: _Basis, nox: np.ndarray) -> _Tables:
-    """The boiler alone, for scale, with its own in-stack ratio in Tier 3."""
-    notes = ("for scale", "for scale", "for scale")
-    return _no2_one_hour(basis, "Boiler alone", nox, lambda: no2_arm2(nox, basis.category), basis.boiler_isr, notes)[0]
-
-
-def _particulate(basis: _Basis, scenario: str, pm: np.ndarray, note: str) -> _Tables:
+def _particulate(basis: _Basis, scenario: dict, pm: np.ndarray) -> _Tables:
     """PM2.5 of one scenario: rolling and calendar-day 24-hour averages and the annual mean."""
-    clock, method = basis.clock, "primary combustion PM"
+    clock, name, method, note = basis.clock, scenario["id"], "primary combustion PM", _note(scenario, "pm25", "PM2.5")
     rolling, daily, day_year = rolling_24h_max(pm, clock), daily_means(pm, clock), clock.year[::24]
     p98 = np.max([nth_highest(daily[day_year == y], p98_rank(int((day_year == y).sum()))) for y in clock.years], axis=0)
     return _Tables(
-        summary=[_summary_row(basis, scenario, "PM2.5", "highest rolling 24-hour average", method, rolling, "pm25_24h_rolling", note),
-                 _summary_row(basis, scenario, "PM2.5", "annual 98th percentile of the daily average, highest year", method, p98, "pm25_24h_p98", note),
-                 _annual_row(basis, scenario, "PM2.5", method, annual_means(pm, clock), "pm25_annual", note)],
-        fields={f"{scenario.lower().replace('-', '')}_pm25_rolling_24h": rolling})
+        summary=[_summary_row(basis, name, "PM2.5", "highest rolling 24-hour average", method, rolling, "pm25_24h_rolling", note),
+                 _summary_row(basis, name, "PM2.5", "annual 98th percentile of the daily average, highest year", method, p98, "pm25_24h_p98", note),
+                 _annual_row(basis, name, "PM2.5", method, annual_means(pm, clock), "pm25_annual", note)],
+        fields=_saved_fields(scenario, {"pm25_rolling_24h": rolling}))
 
 
-def _nox_tables(basis: _Basis, unit: dict, site: dict, short: list[tuple[int, int]]) -> tuple[_Tables, list[dict]]:
-    """The NOx and NO2 results of every scenario, and the rows on the months below the recovery rule.
+def _nox_table(basis: _Basis, scenario: dict, unit: dict, short: list[tuple[int, int]]) -> _Tables:
+    """The NOx and NO2 results of one scenario from the unit responses, with the rows on the ``short`` months if it lists them."""
+    clock, name = basis.clock, scenario["id"]
+    nox = scenario_series(name, "NOx", unit, clock)
+    arm2, responses = partial(no2_arm2, nox, basis.category), []
+    if scenario["engines"] == "one":
+        (load,) = scenario_loads(scenario, "NOx")
+        arm2 = partial(arm2_series, name, unit, clock, basis.category)
+        responses = [unit["chi"][aermod.source_id(number, load)] for number in _engine_numbers()]
+    part = _nox_results(basis, scenario, nox, arm2, responses)
+    if "completeness" in scenario["results"]:
+        part.completeness = completeness_consequence(nox, clock, short, _all_test_hours(clock))
+    return part
 
-    Each hourly array is deleted as soon as its statistics are formed, to keep
-    the memory in use to a few arrays of hours by receptors.
+
+def _tables(basis: _Basis, unit: dict, short: list[tuple[int, int]]) -> _Tables:
+    """The results of every scenario, the ones on NOx and NO2 before the ones on PM2.5.
+
+    One scenario is worked out after the other, so that the memory in use
+    stays at a few arrays of hours by receptors.
     """
-    clock = basis.clock
-    nox = scenario_series("T-bound", "NOx", unit, clock)
-    responses = [unit["chi"][aermod.source_id(number, governing_load()["NOx"])] for number in _engine_numbers()]
-    tables = _test_bound(basis, nox, lambda: test_bound_no2(unit, clock, basis.category), responses)
-    consequence = completeness_consequence(nox, clock, short, _all_test_hours(clock))
-    del nox
-    nox = scenario_series("T-sched", "NOx", unit, clock)
-    tables.add(_schedule(basis, nox, len(site["scenarios"]["scheduled_months"])))      # one test hour in each listed month
-    del nox
-    nox = scenario_series("E-bound", "NOx", unit, clock)
-    tables.add(_emergency(basis, nox, _fleet_words(site)))
-    del nox
-    tables.add(_boiler_alone(basis, scenario_series("BOILER", "NOx", unit, clock)))
-    return tables, consequence
-
-
-def _fleet_words(site: dict) -> str:
-    """The number of generators in words, such as "four engines"."""
-    return f"{count_word(len(site['generator']['unit']))} engines"
-
-
-def _pm_tables(basis: _Basis, unit: dict, site: dict) -> _Tables:
-    """The PM2.5 results of the monthly schedule and of the emergency bound."""
     tables = _Tables()
-    for scenario, note in [
-            ("T-sched", f"monthly schedule at {load_text(governing_load()['PM2.5'])}, the load with the highest PM rate, boiler on"),
-            ("E-bound", f"{_fleet_words(site)} in every hour at {load_text(*emergency_loads()['PM2.5'])}, whichever gives more, "
-                        "a continuous-operation bound")]:
-        tables.add(_particulate(basis, scenario, scenario_series(scenario, "PM2.5", unit, basis.clock), note))
+    for scenario in config.scenarios().values():
+        if set(scenario["results"]) != {"pm25"}:
+            tables.add(_nox_table(basis, scenario, unit, short))
+    for name, scenario in config.scenarios().items():
+        if "pm25" in scenario["results"]:
+            tables.add(_particulate(basis, scenario, scenario_series(name, "PM2.5", unit, basis.clock)))
     return tables
 
 
 def _field_rows(receptors: list[dict], fields: dict[str, np.ndarray]) -> list[dict]:
-    """The rows of ``receptor_fields.csv``: each receptor with its value of every field."""
-    return [{"x_m": float(r["x_m"]), "y_m": float(r["y_m"]), "kind": r["kind"],
+    """The rows of ``receptor_fields.csv``: each receptor with its value of every field. Without a field there is no row."""
+    return [] if not fields else [{"x_m": float(r["x_m"]), "y_m": float(r["y_m"]), "kind": r["kind"],
              **{name: round(float(values[i]), 3) for name, values in fields.items()}} for i, r in enumerate(receptors)]
 
 
-def _write_tables(tables: _Tables, consequence: list[dict], receptors: list[dict]) -> None:
-    """Write the five result tables. The baseline-method table runs from the smallest case to the bound."""
-    order = ["Boiler alone", "T-sched", "T-bound"]
+def _write_tables(tables: _Tables, receptors: list[dict]) -> None:
+    """Write the result tables. The baseline-method table has the scenarios in the order of ``row_order``.
+
+    A table for which no scenario has a row is not written, and one of an
+    earlier configuration is removed, so that no page can show it.
+    """
+    order = config.site()["scenarios"]["row_order"]
     methods = sorted(tables.methods, key=lambda m: (order.index(m["scenario"]), m["no2_method"]))
-    for name, rows in [("completeness_consequence.csv", consequence), ("results_summary.csv", tables.summary),
+    for name, rows in [("completeness_consequence.csv", tables.completeness), ("results_summary.csv", tables.summary),
                        ("controlling_conditions.csv", tables.events), ("no2_baseline_methods.csv", methods),
                        ("receptor_fields.csv", _field_rows(receptors, tables.fields))]:
-        config.write_csv(config.RESULTS / name, rows)
+        if rows:
+            config.write_csv(config.RESULTS / name, rows)
+        else:
+            (config.RESULTS / name).unlink(missing_ok=True)
 
 
 def _print_summary(summary: list[dict]) -> None:
@@ -722,13 +764,11 @@ def build() -> dict:
     Returns the summary rows and the controlling events.
     """
     from . import background
-    site = config.site()
     unit = aermod.load_unit("unit")
     clock = Clock(unit["dates"], flags=unit["flags"])
     base = background.build()
-    basis = _basis(site, clock, unit["receptors"], base, background.ozone_by_month_and_hour())
-    tables, consequence = _nox_tables(basis, unit, site, _short_months())
-    tables.add(_pm_tables(basis, unit, site))
-    _write_tables(tables, consequence, unit["receptors"])
+    basis = _basis(config.site(), clock, unit["receptors"], base, background.ozone_by_month_and_hour())
+    tables = _tables(basis, unit, _short_months())
+    _write_tables(tables, unit["receptors"])
     _print_summary(tables.summary)
     return {"summary": tables.summary, "events": tables.events}

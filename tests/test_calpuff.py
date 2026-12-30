@@ -637,6 +637,16 @@ def test_response_of_each_source_is_taken_at_its_own_rate():
     assert (hours.tolist(), hours.dtype) == ([[7.0, 8.0]], np.float32)
 
 
+def test_rate_of_an_engine_is_that_of_its_load_and_the_boiler_has_its_own(monkeypatch):
+    monkeypatch.setitem(config.site()["generator"], "unit", [{"id": "E1"}, {"id": "E2"}])
+    monkeypatch.setattr(calpuff.inventory, "generator_case", lambda load: {"rates_g_per_s": {"NOx": load / 10}})
+    monkeypatch.setattr(calpuff.inventory, "boiler_case", lambda: {"rates_g_per_s": {"NOx": 0.5}})
+    sources = [{"id": "A", "unit": "E1", "load": 100}, {"id": "B", "unit": "E2", "load": 50}]
+    assert calpuff.emission_rates(sources) == {"A": 10.0, "B": 5.0}
+    sources.append({"id": "C", "unit": "BOIL", "load": 100})
+    assert calpuff.emission_rates(sources) == {"A": 10.0, "B": 5.0, "C": 0.5}
+
+
 def test_runs_are_joined_on_the_hours_of_the_clock():
     jobs = [
         calpuff.Job("isc_a", "isc", slice(0, 2), (2031, 1, 1)),

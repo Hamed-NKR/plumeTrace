@@ -31,7 +31,8 @@ from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, localcontext
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from .config import ROOT, read_csv, write_csv
+from . import config
+from .config import read_csv, write_csv
 
 SETTINGS = "settings.toml"
 MANIFEST = "manifest.csv"
@@ -228,7 +229,7 @@ def _count(differences: list[Difference]) -> str:
 
 
 def _locations(root: Path | None, reference: Path | None) -> tuple[Path, Path]:
-    root = Path(root) if root else ROOT
+    root = Path(root) if root else config.CASE
     return root, Path(reference) if reference else root / "reference"
 
 

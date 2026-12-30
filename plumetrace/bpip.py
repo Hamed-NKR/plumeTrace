@@ -1,11 +1,11 @@
 """Building downwash inputs from BPIPPRM.
 
-The program projects the building onto each of 36 wind directions and writes,
+The program projects the buildings onto each of 36 wind directions and writes,
 for every stack, the height, width, length and offsets that the PRIME downwash
 algorithm needs. The input is written from the case definition, so the building
 corners and stack positions cannot drift apart from the site plan.
 
-Reads the building, the stacks and the base elevation from
+Reads the buildings, the stacks and the base elevation from
 ``config/site.toml``. Runs in ``_work/bpip/<tag>`` and keeps the input, output
 and summary of the base case in ``models/bpip``. A finished run with the same
 input, program and code is used again (see ``runs``).
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 
-from . import config, runs
+from . import config, inventory, runs
 
 LOG = logging.getLogger(__name__)
 CODE = runs.code_version(__file__)
@@ -40,19 +40,20 @@ def stacks() -> list[dict]:
     site = config.site()
     out = [{"id": u["id"], "xy": u["xy_m"], "height": site["generator"]["stack_height_m"]}
            for u in site["generator"]["unit"]]
-    b = site["boiler"]
-    out.append({"id": b["id"], "xy": b["xy_m"], "height": b["stack_height_m"]})
+    if inventory.has_boiler():
+        b = site["boiler"]
+        out.append({"id": b["id"], "xy": b["xy_m"], "height": b["stack_height_m"]})
     return out
 
 
 def write_input(path, stack_heights: dict[str, float] | None = None) -> None:
     """Write the BPIPPRM input file. ``stack_heights`` overrides release heights (m) by stack id.
 
-    Building and stacks stand on the site's base elevation, so BPIPPRM sees no
+    Buildings and stacks stand on the site's base elevation, so BPIPPRM sees no
     difference in base elevation between them.
     """
     site = config.site()
-    buildings = [site["building"]]                 # the case has one building, of one tier
+    buildings = site["building"]                   # each of one tier
     base = site["site"]["base_elevation_m"]
     all_stacks = stacks()
     title = f"{site['project']['name']}: {_count(len(buildings), 'building')}, {_count(len(all_stacks), 'stack')}"

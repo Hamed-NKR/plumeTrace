@@ -7,7 +7,7 @@
 
 [register]
 # Source key and pollutant lists in the evidence register. The boiler is keyed
-# by its id in site.toml.
+# by its id in site.toml, and a case without one does not read its list.
 generator_source = "GEN"                                 # register rows of the generator data sheet
 generator_pollutants = ["NOx", "CO", "PM", "HC"]         # brake-specific factors, g/bhp-h; also the row order of the outputs
 boiler_pollutants = ["NOx", "CO", "PM", "SO2", "VOC"]    # AP-42 section 1.4 factors, lb per million scf; also the row order

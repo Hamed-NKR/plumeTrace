@@ -583,7 +583,7 @@ def _check_run(work, start: tuple[int, int, int], n_hours: int, n_receptors: int
 
 def run(tag: str, mbdw: int, hours: slice, start: tuple[int, int, int], downwash: dict,
         cells: int | None = None, cell_km: float | None = None) -> np.ndarray:
-    """One CALPUFF run of the full-load engines and the boiler, with their NOx rates.
+    """One CALPUFF run of the full-load engines and the boiler, if there is one, with their NOx rates.
 
     Returns hourly concentrations in ug/m3 for the hours of the run, one
     column per near receptor. If the program stops at its known numerical
@@ -644,8 +644,8 @@ def _store_hours(work, start: tuple[int, int, int], n_hours: int, n_receptors: i
 
 def emission_rates(sources: list[dict]) -> dict:
     """NOx in g/s for each source: each engine at the load of its source, the boiler at full firing."""
-    boiler_id = config.site()["boiler"]["id"]
-    return {s["id"]: (inventory.boiler_case() if s["id"] == boiler_id else inventory.generator_case(s["load"]))["rates_g_per_s"]["NOx"]
+    engines = {unit["id"] for unit in config.site()["generator"]["unit"]}
+    return {s["id"]: (inventory.generator_case(s["load"]) if s["unit"] in engines else inventory.boiler_case())["rates_g_per_s"]["NOx"]
             for s in sources}
 
 

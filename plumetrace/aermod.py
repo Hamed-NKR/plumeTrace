@@ -135,9 +135,9 @@ def unit_sources(stack_height: float | None = None, loads: list[int] | tuple[int
     """Every source and load case of the refined model, with release parameters.
 
     Generator cases come first, load by load (``refined_loads`` unless
-    ``loads`` is given) and unit by unit, then the boiler. ``stack_height``
-    in metres replaces the generator stack height of every case. Temperatures
-    are in K, exit velocities in m/s, diameters in m.
+    ``loads`` is given) and unit by unit, then the boiler if the case has one.
+    ``stack_height`` in metres replaces the generator stack height of every
+    case. Temperatures are in K, exit velocities in m/s, diameters in m.
     """
     site = config.site()
     out = []
@@ -148,12 +148,13 @@ def unit_sources(stack_height: float | None = None, loads: list[int] | tuple[int
                         "xy": unit["xy_m"], "height": stack_height or case["height_m"],
                         "temperature": case["temperature_k"], "velocity": case["velocity_m_per_s"],
                         "diameter": case["diameter_m"]})
-    b = inventory.boiler_case()
-    boiler_id = site["boiler"]["id"]
-    # The boiler has one firing case. Its "load" of 100 marks full firing.
-    out.append({"id": boiler_id, "stack": boiler_id, "unit": boiler_id, "load": 100, "xy": site["boiler"]["xy_m"],
-                "height": b["height_m"], "temperature": b["temperature_k"], "velocity": b["velocity_m_per_s"],
-                "diameter": b["diameter_m"]})
+    if inventory.has_boiler():
+        b = inventory.boiler_case()
+        boiler_id = site["boiler"]["id"]
+        # The boiler has one firing case. Its "load" of 100 marks full firing.
+        out.append({"id": boiler_id, "stack": boiler_id, "unit": boiler_id, "load": 100, "xy": site["boiler"]["xy_m"],
+                    "height": b["height_m"], "temperature": b["temperature_k"], "velocity": b["velocity_m_per_s"],
+                    "diameter": b["diameter_m"]})
     return out
 
 
@@ -168,7 +169,7 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
     """Write one AERMOD input file, with CRLF line ends.
 
     ``rates`` gives the emission rate of each source id in g/s. ``downwash``
-    is the BPIPPRM output, or None to model the stacks without the building.
+    is the BPIPPRM output, or None to model the stacks without the buildings.
     ``groups`` maps source group names to their members ("ALL" for every
     source). ``pollutant`` and ``averaging`` default to those of the unit run
     and ``met_tag`` to the base AERMET run. ``hour_factors`` gives 24 hour-of-day factors per source id
@@ -214,7 +215,7 @@ def write_input(path, title: str, sources: list[dict], rates: dict[str, float], 
         lines.append(f"   SRCPARAM  {s['id']:<8} {rates[s['id']]:.6f} {s['height']:.2f} {s['temperature']:.2f} "
                      f"{s['velocity']:.3f} {s['diameter']:.3f}")
     for s in sources:
-        if downwash is not None:                      # None models the stacks without the building
+        if downwash is not None:                      # None models the stacks without the buildings
             lines += bpip.aermod_lines(downwash, s["stack"], s["id"])
     for sid, factors in (hour_factors or {}).items():
         for start in range(0, 24, 6):                 # six factors per line, hours 1-6, 7-12, 13-18, 19-24
@@ -469,8 +470,8 @@ def unit_run(tag: str = "unit", met_tag: str | None = None, stack_height: float 
     work = config.WORK / "aermod" / tag
     met_tag = met.base_tag() if met_tag is None else met_tag
 
-    # A stack height other than the base one needs its own BPIPPRM run. The boiler keeps its height.
-    heights = {s["id"]: stack_height for s in bpip.stacks() if s["id"] != site["boiler"]["id"]} if stack_height else None
+    # A stack height other than the base one needs its own BPIPPRM run. A boiler keeps its height.
+    heights = {u["id"]: stack_height for u in site["generator"]["unit"]} if stack_height else None
     downwash = bpip.run(tag if stack_height else "base", heights) if building else None
     sources = sources or unit_sources(stack_height)
     rows = receptor_rows or receptors()
@@ -485,7 +486,7 @@ def unit_run(tag: str = "unit", met_tag: str | None = None, stack_height: float 
         if not r.reuse():
             _execute(r)
             _check_listing(r.folder)
-            LOG.info("aermod: %s: %d sources, %d receptors: AERMOD finished successfully", tag, len(sources), len(rows))
+            LOG.info("aermod: %s: %d %s, %d receptors: AERMOD finished successfully", tag, len(sources), "source" if len(sources) == 1 else "sources", len(rows))
             _store_responses(r.folder, sources, len(rows), rate)
 
     # The base run keeps its input file and summary under models/ and its receptors under results/.

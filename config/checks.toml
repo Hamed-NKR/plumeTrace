@@ -12,7 +12,10 @@ boiler_velocity_range_m_per_s = [5.0, 25.0]   # m/s, normal exit velocity of a s
 screening_temperature_tol_k = 0.1             # K, largest difference between the screening temperature range and the record; the surface file holds 0.1 K
 
 [direct_runs]
-unit = "GEN1"                                 # generator of the T-bound and ozone-limiting direct runs, an id of [[generator.unit]]
+# AERMOD runs with real rates and hourly factors. Without a scenario the runs that need it are left out.
+fleet_scenario = "E-bound"                    # run of every engine, an id of [[scenarios.run]] in site.toml with "all" engines in "every" hour or in the "window"
+unit_scenario = "T-bound"                     # total conversion and ozone-limiting runs of one engine, an id of [[scenarios.run]] with engines in the "window"
+unit = "GEN1"                                 # that engine, an id of [[generator.unit]]
 rel_tol = 2e-4                                # largest relative difference, AERMOD's own table against the sum of the unit responses; allows for the digits of the plot files
 
 [calpuff]
@@ -39,6 +42,24 @@ test_window_hours = [10, 11, 12, 13, 14, 15, 16, 17]
 scheduled_weekday = 2                         # Monday is 0
 scheduled_hours = { W1 = 10, W2 = 11, W3 = 13, W4 = 14 }
 scheduled_months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+[[worked_cases.scenarios.run]]                # one of each kind that a worked case is made for, found by its engines and hours
+id = "schedule"
+engines = "all"
+hours = "schedule"
+load = "governing"
+
+[[worked_cases.scenarios.run]]
+id = "test bound"
+engines = "one"
+hours = "window"
+load = "governing"
+
+[[worked_cases.scenarios.run]]
+id = "emergency bound"
+engines = "all"
+hours = "every"
+load = "emergency"
 
 [worked_cases.loads]                          # same keys as [loads] in aermod.toml, %
 refined_percent = [100, 50]

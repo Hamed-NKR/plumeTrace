@@ -94,12 +94,14 @@ Expected = dict[tuple[str, str], float]      # the value that each checked cell 
 def _read_me_sheet(wb, engines: int) -> None:
     """What the file is and how to read it."""
     ws = _sheet(wb, "Read me", [110])
+    sets = f"{_count(engines)} standby diesel generator {'set' if engines == 1 else 'sets'}"
+    boiler = inventory.has_boiler()
     lines = [
         title(),
-        f"Hypothetical site: {_count(engines)} standby diesel generator sets and one natural gas boiler.",
+        f"Hypothetical site: {sets}{' and one natural gas boiler' if boiler else ''}.",
         "Blue cells are inputs, copied from the evidence register (sheet Evidence) or the case definition (sheet Constants).",
         "Black cells are formulas. Each derived number can be traced to its inputs in the sheet.",
-        "Sheets: Constants, Generator (by load), Boiler, Annual, Evidence, Documents.",
+        f"Sheets: Constants, Generator (by load), {'Boiler, ' if boiler else ''}Annual, Evidence, Documents.",
         "Rates in g/s feed the dispersion model. Annual totals in t/y use the hours stated beside them.",
         "The generator rates are nominal data-sheet values at one load. They are not guaranteed values.",
         "Modelled results built on this inventory describe a hypothetical site and are not a compliance demonstration.",
@@ -108,10 +110,22 @@ def _read_me_sheet(wb, engines: int) -> None:
         ws.cell(i, 1, text).font = BOLD if i == 1 else PLAIN
 
 
-def _constants_sheet(wb, gen: dict, boil: dict) -> dict[str, str]:
+def _boiler_constants(boil: dict) -> list[tuple[str, float, str, str]]:
+    """The case values of the boiler, as name, value, unit and note."""
+    return [
+        ("BOILER_MW", boil["heat_input_mw_hhv"], "MW", "heat input, higher heating value"),
+        ("GAS_HHV", boil["natural_gas_hhv_btu_per_scf"], "Btu/scf", "basis of the AP-42 factors"),
+        ("BOILER_O2", boil["excess_o2_percent_dry"], "% dry", "flue gas oxygen, case definition"),
+        ("BOILER_T", boil["stack_temperature_k"], "K", "stack temperature, case definition"),
+        ("BOILER_STACK_D", boil["stack_diameter_m"], "m", "case definition"),
+    ]
+
+
+def _constants_sheet(wb, site: dict) -> dict[str, str]:
     """Conversions from units.py and case values from site.toml. Returns the cell of each constant by its name, for the formulas."""
     ws = _sheet(wb, "Constants", [44, 16, 16, 70])
     _header(ws, 1, ["Constant", "Value", "Unit", "Note"])
+    gen = site["generator"]
     constants = [
         ("LB_TO_G", units.LB_TO_G, "g/lb", "exact"),
         ("BHP_TO_KW", units.BHP_TO_KW, "kW/bhp", "mechanical horsepower"),
@@ -126,12 +140,9 @@ def _constants_sheet(wb, gen: dict, boil: dict) -> dict[str, str]:
         ("FUEL_SULPHUR", gen["fuel_sulphur_mg_per_kg"], "mg/kg", "ultra-low sulphur diesel, case definition"),
         ("GEN_STACK_D", gen["stack_diameter_m"], "m", "case definition"),
         ("N_GENERATORS", float(len(gen["unit"])), "", "case definition"),
-        ("BOILER_MW", boil["heat_input_mw_hhv"], "MW", "heat input, higher heating value"),
-        ("GAS_HHV", boil["natural_gas_hhv_btu_per_scf"], "Btu/scf", "basis of the AP-42 factors"),
-        ("BOILER_O2", boil["excess_o2_percent_dry"], "% dry", "flue gas oxygen, case definition"),
-        ("BOILER_T", boil["stack_temperature_k"], "K", "stack temperature, case definition"),
-        ("BOILER_STACK_D", boil["stack_diameter_m"], "m", "case definition"),
     ]
+    if inventory.has_boiler():
+        constants += _boiler_constants(site["boiler"])
     ref = {}                                            # constant name -> absolute cell reference
     for i, (name, value, unit, note) in enumerate(constants, start=2):
         ws.cell(i, 1, name).font = PLAIN
@@ -264,19 +275,21 @@ def _tonnes(annual: list[dict], source: str, pollutant: str, activity: str | Non
                 if a["source"].startswith(source) and a["pollutant"] == pollutant and activity in (None, a["activity"]))
 
 
-def _annual_sheet(wb, engine_rates: dict[str, str], boiler_rates: dict[str, str], n_engines: str, boiler_hours: float) -> Expected:
+def _annual_sheet(wb, engine_rates: dict[str, str], boiler_rates: dict[str, str], n_engines: str) -> Expected:
     """Annual totals: rate x s/h x hours x units / g per tonne. Hours are inputs, shown in blue.
 
-    ``engine_rates`` and ``boiler_rates`` name the cell of each rate, and
-    ``n_engines`` the cell of the number of engines.
+    ``engine_rates`` and ``boiler_rates`` name the cell of each rate, the
+    second with none in a case without a boiler, and ``n_engines`` the cell of
+    the number of engines.
     """
     ws = _sheet(wb, "Annual", [34, 44, 12, 14, 14, 12, 14])
     _header(ws, 1, ["Source", "Activity", "Pollutant", "Rate (g/s)", "Hours per unit", "Units", "t per year"])
-    annual = inventory.annual_emissions()
-    lines: list[tuple] = [("generators", activity, p, f"={cell}", hours, f"={n_engines}")
+    site, annual = config.site(), inventory.annual_emissions()
+    engines = "generator" if len(site["generator"]["unit"]) == 1 else "generators"
+    lines: list[tuple] = [(engines, activity, p, f"={cell}", hours, f"={n_engines}")
                           for p, cell in engine_rates.items() for activity, hours in inventory.generator_activities()]
-    totals = [_tonnes(annual, "generators", p, activity) for _, activity, p, *_ in lines]
-    lines += [("boiler", "full firing, bound", p, f"={cell}", boiler_hours, 1) for p, cell in boiler_rates.items()]
+    totals = [_tonnes(annual, engines, p, activity) for _, activity, p, *_ in lines]
+    lines += [("boiler", "full firing, bound", p, f"={cell}", float(site["scenarios"]["boiler_hours_per_year"]), 1) for p, cell in boiler_rates.items()]
     totals += [_tonnes(annual, "boiler", p) for p in boiler_rates]
     to_t = _lit(units.G_PER_TONNE)
     for r, line in enumerate(lines, start=2):
@@ -314,15 +327,15 @@ def build_file() -> dict:
     inventory module's own numbers for those cells, in the cell's unit.
     """
     site = config.site()
-    gen, boil = site["generator"], site["boiler"]
+    gen = site["generator"]
     reg = inventory.register()
     wb = Workbook()
     wb.remove(wb.active)
     _read_me_sheet(wb, len(gen["unit"]))
-    ref = _constants_sheet(wb, gen, boil)
+    ref = _constants_sheet(wb, site)
     engine_rates, engine_cells = _generator_sheet(wb, reg, ref, gen["loads_percent"])
-    boiler_rates, boiler_cells = _boiler_sheet(wb, reg, ref, boil["id"])
-    annual_cells = _annual_sheet(wb, engine_rates, boiler_rates, ref["N_GENERATORS"], float(site["scenarios"]["boiler_hours_per_year"]))
+    boiler_rates, boiler_cells = _boiler_sheet(wb, reg, ref, site["boiler"]["id"]) if inventory.has_boiler() else ({}, {})
+    annual_cells = _annual_sheet(wb, engine_rates, boiler_rates, ref["N_GENERATORS"])
     _record_sheets(wb)
     _set_properties(wb)
     path().parent.mkdir(parents=True, exist_ok=True)

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 
-from . import config, units
+from . import config, schema, units
 from .schema import ConfigError
 
 SINGLE_POINT = 100   # register load key of the boiler rows, which have one operating point
@@ -39,6 +39,11 @@ def generator_source() -> str:
 def generator_pollutants() -> list[str]:
     """Pollutants with a factor on the generator data sheet, in the row order of the outputs."""
     return list(config.load("inventory")["register"]["generator_pollutants"])
+
+
+def has_boiler() -> bool:
+    """Whether the case has a boiler. Every step asks here, and the schema holds the files to the same answer."""
+    return schema.has_boiler(config.site())
 
 
 def boiler_pollutants() -> list[str]:
@@ -271,6 +276,19 @@ def generator_activities() -> list[tuple[str, float]]:
             (f"emergency operation at {load} (assumed hours)", float(sc["emergency_hours_per_year_assumed"]))]
 
 
+def generator_label() -> str:
+    """The generators as one source of the annual totals, with their number."""
+    count = len(config.site()["generator"]["unit"])
+    return "generator (1 unit)" if count == 1 else f"generators ({count} units)"
+
+
+def in_stack_ratios() -> list[float]:
+    """The in-stack ratio of NO2 to NOx of the generators, then that of the boiler."""
+    site = config.site()
+    ratios = [site["generator"]["no2_in_stack_ratio"]]
+    return [*ratios, site["boiler"]["no2_in_stack_ratio"]] if has_boiler() else ratios
+
+
 def annual_emissions() -> list[dict]:
     """Tonnes per year by source and pollutant, with the hours behind each row."""
     site = config.site()
@@ -283,15 +301,15 @@ def annual_emissions() -> list[dict]:
     for pollutant in generator_pollutants() + ["SO2"]:
         rate = case["rates_g_per_s"][pollutant]
         for label, hours in generator_activities():
-            rows.append({"source": f"generators ({n_units} units)", "activity": label,
+            rows.append({"source": generator_label(), "activity": label,
                          "hours_per_unit_per_year": hours, "pollutant": pollutant,
                          "t_per_year": units.tonnes_per_year(rate, hours) * n_units})
 
     # Boiler at its single operating point for the hours in the case.
-    boiler = boiler_case()
-    for pollutant, rate in boiler["rates_g_per_s"].items():
-        rows.append({"source": "boiler", "activity": "full firing, bound", "hours_per_unit_per_year": float(sc["boiler_hours_per_year"]),
-                     "pollutant": pollutant, "t_per_year": units.tonnes_per_year(rate, sc["boiler_hours_per_year"])})
+    if has_boiler():
+        for pollutant, rate in boiler_case()["rates_g_per_s"].items():
+            rows.append({"source": "boiler", "activity": "full firing, bound", "hours_per_unit_per_year": float(sc["boiler_hours_per_year"]),
+                         "pollutant": pollutant, "t_per_year": units.tonnes_per_year(rate, sc["boiler_hours_per_year"])})
     for row in rows:
         row["t_per_year"] = round(row["t_per_year"], 5)
     return rows
@@ -302,7 +320,6 @@ def rate_rows() -> tuple[list[dict], list[dict]]:
     site = config.site()
     to_kg_h = units.KG_PER_H_PER_G_PER_S
     gen_label = f"{generator_source()} (each unit)"
-    boiler_id = site["boiler"]["id"]
     rates, stacks = [], []
     for load in site["generator"]["loads_percent"]:
         case = generator_case(load)
@@ -312,7 +329,9 @@ def rate_rows() -> tuple[list[dict], list[dict]]:
         stacks.append({"source": gen_label, "case": f"{load}% load", "height_m": case["height_m"],
                        "diameter_m": case["diameter_m"], "temperature_k": round(case["temperature_k"], 2),
                        "velocity_m_per_s": round(case["velocity_m_per_s"], 3), "flow_m3_per_s": round(case["flow_m3_per_s"], 4)})
-    boiler = boiler_case()
+    if not has_boiler():
+        return rates, stacks
+    boiler, boiler_id = boiler_case(), site["boiler"]["id"]
     for pollutant, value in boiler["rates_g_per_s"].items():
         rates.append({"source": boiler_id, "case": "full firing", "pollutant": pollutant,
                       "g_per_s": round(value, 6), "kg_per_h": round(value * to_kg_h, 5)})

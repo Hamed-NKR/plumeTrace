@@ -58,8 +58,8 @@ ALLOWLIST = Path(__file__).with_name("hardcoded_allowlist.toml")
 # The worked cases of the checks are fixtures with their own inputs and answers.
 EXEMPT = {"checks.py", "checks"}
 # In the schema these arguments state what a key may hold, not what it holds.
-SCHEMA_LIMITS = {"low", "high", "above", "below", "count", "choices"}
-SCHEMA_KINDS = {"Number", "Text", "Row", "_span", "_seasonal"}
+SCHEMA_LIMITS = {"low", "high", "above", "below", "decimals", "count", "choices"}
+SCHEMA_KINDS = {"Number", "Text", "Row", "replace", "_span", "_seasonal"}
 SMALL = {0, 1, 2, -1}
 CONFIG_FILES = {path.stem for path in CONFIG_DIR.glob("*.toml")}
 # Grounds for a literal to stay in the code.

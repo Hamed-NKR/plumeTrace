@@ -153,8 +153,13 @@ def with_value(data, key, value):
     """``data`` with one value replaced, by the names on the way to it."""
     *path, last = key.split("/")
     for name in path:
-        data = data[name]
+        data = data[int(name) if isinstance(data, list) else name]
     data[last] = value
+
+
+def named(key):
+    """The key as a sentence names it, with the items of a list counted from 1."""
+    return re.sub(r"/(\d)(?=/)", lambda place: f" (item {int(place[1]) + 1})", key).replace("/", ".")
 
 
 @pytest.fixture
@@ -198,6 +203,7 @@ def test_file_without_a_version_is_refused(files):
         ("aermod", "sources/id_format", "Unit {number} load {load}", "gives 'Unit 9 load 100', which must be an id"),
         ("aermod", "sources/id_format", "G{number:s}L{load}", "has a format that does not suit"),
         ("baseline", "parameters/fetched", ["NO2", "PM25"], "must contain 'O3'"),
+        ("baseline", "parameters/fetched", ["O3", "no2"], "(item 2) must be one of 'NO2', 'PM25', 'O3', not 'no2'"),
         ("calpuff", "comparison/carryover_hours", 13, "must be at most 12 h"),
         ("calpuff", "control/LCOMPRS", "T", "must be 'F'"),
         ("calpuff", "control/NSPEC", 2, "must be 1, not 2"),
@@ -205,7 +211,23 @@ def test_file_without_a_version_is_refused(files):
         ("figures", "location_map/centre_deg", [-120.0, 50.0], "(item 1) must be at least -90 (degrees north)"),
         ("sensitivity", "cases/stack_gep/name", "{base_height} m", "uses the field {base_height}"),
         ("sensitivity", "cases/stack_raised/name", "{height:d} m", "has a format that does not suit"),
-        ("site", "building/corners_m", [[0, 0], [9, 0], [9, 9], [0.0, 0.0]], "must not repeat [0.0, 0.0]"),
+        ("site", "building/0/corners_m", [[0, 0], [9, 0], [9, 9], [0.0, 0.0]], "must not repeat [0.0, 0.0]"),
+        (
+            "site",
+            "building/0/corners_m",
+            [[0, 0], [9, 0], [9, 9.004]],
+            "(item 3) (item 2) must have at most 2 decimals",
+        ),
+        ("site", "building/0/height_m", 10.005, "must have at most 2 decimals, as the model input does, not 10.005"),
+        ("site", "generator/no2_in_stack_ratio", 0.0834, "must have at most 3 decimals"),
+        ("site", "generator/stack_diameter_m", 0.5604, "must have at most 3 decimals"),
+        ("site", "boiler/stack_temperature_k", 423.154, "must have at most 2 decimals"),
+        ("site", "site/base_elevation_m", 3.04, "must have at most 1 decimal,"),
+        ("site", "receptors/grids", [[200, 20.004], [500, 50]], "(item 1) (item 2) must have at most 2 decimals"),
+        ("site", "meteorology/surface_latitude", 49.1954, "must have at most 3 decimals"),
+        ("site", "meteorology/anemometer_height_m", 10.04, "must have at most 1 decimal,"),
+        ("site", "screening/min_wind_speed_m_per_s", 0.04, "must have at most 1 decimal,"),
+        ("figures", "site_plan/building_label_offset_m", -1, "must be above 0 m, not -1"),
         ("site", "boiler/id", "BOILER_01", "must be an id of 1 to 8 letters"),
         ("site", "site/terrain", "elevated", "must be 'flat', not 'elevated'"),
         ("site", "site/utc_offset_h", -3.5, "must be a whole number, not a number"),
@@ -283,7 +305,7 @@ def test_file_without_a_version_is_refused(files):
 def test_setting_that_the_code_cannot_use(files, file, key, value, problem):
     with_value(files[file], key, value)
     (found,) = schema.file_problems(file, files[file])
-    assert found.startswith(f"{file}.toml: {key.replace('/', '.')}")
+    assert found.startswith(f"{file}.toml: {named(key)}")
     assert problem in found
 
 
@@ -341,24 +363,52 @@ def small():
     """The settings that are compared with each other, for a small invented case."""
     return {
         "site": {
-            "meteorology": {"years": [2030, 2031], "surface_latitude": 60.0, "upper_air_alternate": "Hill"},
-            "screening": {"min_temperature_k": 250, "max_temperature_k": 300, "unit": "H"},
-            "baseline": {"station_category_for_arm2": "urban"},
+            "meteorology": {
+                "years": [2030, 2031],
+                "surface_latitude": 60.0,
+                "surface_longitude": 10.0,
+                "upper_air_alternate": "Hill",
+            },
+            "screening": {"min_temperature_k": 250, "max_temperature_k": 300, "unit": "H", "building": "HALL"},
+            "baseline": {"station_category_for_arm2": "urban", "latitude": 30.0, "longitude": 5.0},
             "receptors": {"grids": [[100, 10], [500, 50]], "centre_m": [10, 10]},
             "boundary": {"corners_m": [[0, 0], [40, 0], [40, 30]], "spacing_m": 10},
-            "building": {"corners_m": [[0, 0], [9, 0], [9, 5], [0, 5]]},
+            "building": [{"id": "HALL", "corners_m": [[0, 0], [9, 0], [9, 5], [0, 5]]}],
             "boiler": {"id": "B", "xy_m": [20, 5]},
             "generator": {
                 "unit": [{"id": name, "xy_m": [x, 5]} for name, x in (("G", 20), ("H", 25), ("J", 30), ("K", 35))],
                 "loads_percent": [50, 100],
                 "stack_height_m": 9.0,
             },
-            "site": {"latitude": 0.0},
+            "site": {"latitude": 0.0, "longitude": 0.0},
             "scenarios": {
                 "test_window_hours": [9, 10, 11, 12],
                 "scheduled_weekday": 2,
                 "scheduled_months": list(range(1, 13)),
                 "scheduled_hours": {"G": 9, "H": 10, "J": 11, "K": 12},
+                "boiler_hours_per_year": 8000,
+                "run": [
+                    {
+                        "id": "Test run",
+                        "label": "tests",
+                        "engines": "one",
+                        "hours": "window",
+                        "load": "governing",
+                        "results": ["nox_1h", "no2_1h", "baseline_methods"],
+                        "fields": ["no2_dv_total_conversion", "no2_dv_arm2"],
+                        "notes": {"nox_1h": "at {load}"},
+                    },
+                    {
+                        "id": "Fleet",
+                        "label": "{engines}",
+                        "engines": "all",
+                        "hours": "every",
+                        "load": "emergency",
+                        "results": ["nox_1h", "no2_annual", "completeness", "no2_1h"],
+                        "fields": ["annual_no2_total_conversion"],
+                    },
+                    {"id": "Boiler", "label": "b", "engines": "none", "hours": "every", "results": ["no2_1h"]},
+                ],
             },
             "objectives": [
                 {"id": "HOUR", "pollutant": "NO2", "period": "1-hour", "value_ppb": 40},
@@ -406,7 +456,15 @@ def small():
                 "no2_ylim_ug_m3": 50,
                 "line_label_at_ug_m3": [20, 30],
             },
-            "map_near": {"file": "near", "half_width_m": 50},
+            "map_near": {"file": "near", "half_width_m": 50, "scenario": "Test run"},
+            "map_domain": {"file": "domain", "half_width_m": 500, "scenario": "Test run"},
+            "location_map": {
+                "centre_deg": [0.0, 0.0],
+                "window_lat_deg": [0.0, 60.0],
+                "window_lon_deg": [-1.0, 11.0],
+                "xlim_km": [-100, 1200],
+                "ylim_km": [-100, 6700],
+            },
         },
         # A degree of longitude is 111.32 km at the site and half of that at the station, at 60 degrees north.
         "landcover": {
@@ -419,8 +477,12 @@ def small():
             "around_station": {"window_deg": [0.1, 0.1], "roughness_radius_m": 1000, "box_half_width_m": 5500},
             "around_site": {"window_deg": [0.03, 0.03], "radius_m": 3000},
         },
-        "report": {"annual": {"pollutants": ["NOx", "SO2"]}},
+        "report": {"annual": {"pollutants": ["NOx", "SO2"]}, "pages": {"a.md": ["baseline_methods", "annual"]}},
         "sensitivity": {
+            "columns": [
+                {"scenario": "Test run", "statistic": "no2_tier1", "name": "a", "heading": "A"},
+                {"scenario": "Fleet", "statistic": "nox_highest_hour", "name": "b", "heading": "B"},
+            ],
             "receptors": {"near_grids": 2},
             "cases": {
                 "base": {"name": "base", "description": "as it is"},
@@ -463,13 +525,22 @@ def small():
             "olm": {"equilibrium_ratio": 0.9},
         },
         "checks": {
+            "hand_calculations": {"boiler_velocity_range_m_per_s": [5, 25]},
+            "direct_runs": {"fleet_scenario": "Fleet", "unit_scenario": "Test run", "unit": "G", "rel_tol": 0.001},
             "worked_cases": {
+                "scenarios": {
+                    "run": [
+                        {"id": "a", "engines": "all", "hours": "schedule", "load": "governing"},
+                        {"id": "b", "engines": "one", "hours": "window", "load": "governing"},
+                        {"id": "c", "engines": "all", "hours": "every", "load": "emergency"},
+                    ]
+                },
                 "arm2": {
                     "ratio_bounds": [0.2, 0.9],
                     "floor_search_ug_m3": [0, 1000, 1],
                     "coefficients": {"urban": [1, -0.001, 0, 0, 0, 0, 0]},
-                }
-            }
+                },
+            },
         },
     }
 
@@ -499,7 +570,7 @@ def small():
         ),
         (
             "site",
-            "building/corners_m",
+            "building/0/corners_m",
             [[0, 0], [9, 0], [9, 5]],
             "must be a rectangle along the axes, as AERSCREEN takes it, not [[0, 0], [9, 0], [9, 5]].",
         ),
@@ -622,6 +693,37 @@ def small():
         ),
         (
             "figures",
+            "location_map/window_lat_deg",
+            [0.0, 59.0],
+            "must hold meteorology.surface_latitude of site.toml, which is 60.",
+        ),
+        (
+            "figures",
+            "location_map/window_lon_deg",
+            [1.0, 11.0],
+            "must hold site.longitude of site.toml, which is 0.",
+        ),
+        # From the equator, 60 degrees of latitude are 6668 km, and 5 of longitude 556.6 km.
+        (
+            "figures",
+            "location_map/ylim_km",
+            [-100, 6600],
+            "must hold meteorology.surface_latitude of site.toml, which is 6668 km from centre_deg.",
+        ),
+        (
+            "figures",
+            "location_map/xlim_km",
+            [-100, 1000],
+            "must hold meteorology.surface_longitude of site.toml, which is 1113 km from centre_deg.",
+        ),
+        (
+            "figures",
+            "location_map/xlim_km",
+            [1, 1200],
+            "must hold site.longitude of site.toml, which is 0 km from centre_deg.",
+        ),
+        (
+            "figures",
             "map_near/half_width_m",
             25,
             "must reach every corner of the property line, 30 m from the receptor centre in site.toml, not 25.",
@@ -665,6 +767,8 @@ def small():
         ("site", "boiler/xy_m", [20, 15], "must lie inside boundary.corners_m, not at [20, 15]."),
         ("site", "boiler/xy_m", [40, 30], "must lie inside boundary.corners_m, not at [40, 30]."),
         ("site", "boiler/id", "G", "must differ from every generator.unit.id, not 'G'."),
+        ("site", "building/0/id", "J", "must differ from generator.unit (item 3).id, not 'J'."),
+        ("site", "building/0/id", "B", "must differ from boiler.id, not 'B'."),
         (
             "calpuff",
             "runs/prime_year_index",
@@ -684,7 +788,12 @@ def small():
             [2099, 2100],
             "must lie in one century, since AERMOD writes two digits, not [2099, 2100].",
         ),
-        ("site", "building/corners_m", [[0, 0], [5, 5], [9, 9]], "must enclose an area, not [[0, 0], [5, 5], [9, 9]]."),
+        (
+            "site",
+            "building/0/corners_m",
+            [[0, 0], [5, 5], [9, 9]],
+            "must enclose an area, not [[0, 0], [5, 5], [9, 9]].",
+        ),
         (
             "site",
             "objectives_used/no2_1h",
@@ -710,7 +819,22 @@ def small():
 def test_number_whose_range_depends_on_another_one(small, file, key, value, sentence):
     assert schema.comparison_problems(small) == []
     with_value(small[file], key, value)
-    assert schema.comparison_problems(small) == [f"{file}.toml: {key.replace('/', '.')} {sentence}"]
+    assert schema.comparison_problems(small) == [f"{file}.toml: {named(key)} {sentence}"]
+
+
+def test_map_limits_are_in_km_at_the_latitude_of_the_map(small):
+    """At 60 degrees north a degree of longitude is 55.66 km, half of that at the equator."""
+    small["figures"]["location_map"] |= {
+        "centre_deg": [60.0, 0.0],
+        "window_lon_deg": [-1.0, 13.0],
+        "xlim_km": [-100, 600],
+        "ylim_km": [-6700, 100],
+    }
+    assert schema.comparison_problems(small) == []
+    small["site"]["baseline"]["longitude"] = 12.0
+    assert schema.comparison_problems(small) == [
+        "figures.toml: location_map.xlim_km must hold baseline.longitude of site.toml, which is 667.9 km from centre_deg."
+    ]
 
 
 @pytest.mark.parametrize("search", [[0, 700, 1], [850, 1000, 1]])
@@ -874,6 +998,97 @@ def test_straight_corner_and_inward_corner_of_an_outline(small):
     assert schema.comparison_problems(small) == []
 
 
+def test_several_buildings_with_one_beside_the_screened_stack(small):
+    """AERSCREEN takes a rectangle. The other buildings may have any outline that goes around an area."""
+    buildings = small["site"]["building"]
+    buildings.append({"id": "SHED", "corners_m": [[12, 0], [18, 0], [15, 4]]})
+    assert schema.comparison_problems(small) == []
+    small["site"]["screening"]["building"] = "SHED"
+    assert schema.comparison_problems(small) == [
+        "site.toml: building (item 2).corners_m must be a rectangle along the axes, as AERSCREEN takes it, "
+        "not [[12, 0], [18, 0], [15, 4]]."
+    ]
+    buildings[1] |= {"id": "K", "corners_m": [[12, 0], [18, 0], [12, 0.5], [17, 2]]}
+    assert schema.comparison_problems(small) == [
+        "site.toml: building (item 2).corners_m must go around the outline in order, "
+        "not [[12, 0], [18, 0], [12, 0.5], [17, 2]].",
+        "site.toml: building (item 2).id must differ from generator.unit (item 4).id, not 'K'.",
+    ]
+
+
+def test_buildings_are_told_apart_by_their_ids(files):
+    site = files["site"]
+    site["building"].append(site["building"][0] | {"height_m": 4.0})
+    name = site["building"][0]["id"]
+    assert schema.file_problems("site", site) == [f"site.toml: building must not repeat {name!r}."]
+    site["building"][1]["id"] = "OTHER"
+    site["screening"]["building"] = "NONE"
+    assert schema.reference_problems(files) == [
+        "site.toml: screening.building names 'NONE', which is not in building.id of site.toml."
+    ]
+    site["building"].clear()
+    assert schema.file_problems("site", site) == ["site.toml: building must have 1 or more items, not 0."]
+
+
+def without_boiler_alone(files):
+    """Takes away the scenarios of the boiler alone and the columns that report them."""
+    scenarios, sensitivity = files["site"]["scenarios"], files["sensitivity"]
+    scenarios["run"] = [scenario for scenario in scenarios["run"] if scenario["engines"] != "none"]
+    kept = {scenario["id"] for scenario in scenarios["run"]}
+    if "row_order" in scenarios:
+        scenarios["row_order"] = [name for name in scenarios["row_order"] if name in kept]
+    sensitivity["columns"] = [column for column in sensitivity["columns"] if column["scenario"] in kept]
+
+
+def test_case_without_a_boiler_is_valid(files):
+    """The inventory and the checks file may keep the keys of the boiler, and may leave them out."""
+    del files["site"]["boiler"], files["site"]["scenarios"]["boiler_hours_per_year"]
+    without_boiler_alone(files)
+    keys = [("inventory", "register", "boiler_pollutants")]
+    keys += [("checks", "hand_calculations", "boiler_velocity_range_m_per_s")]
+    for _ in range(2):
+        assert [problem for name, data in files.items() for problem in schema.file_problems(name, data)] == []
+        assert schema.reference_problems(files) == []
+        assert schema.comparison_problems(files) == []
+        for file, table, key in keys:
+            files[file][table].pop(key, None)
+
+
+@pytest.mark.parametrize(
+    ("file", "key"),
+    [
+        ("site", "scenarios.boiler_hours_per_year"),
+        ("inventory", "register.boiler_pollutants"),
+        ("checks", "hand_calculations.boiler_velocity_range_m_per_s"),
+    ],
+)
+def test_boiler_needs_its_settings(files, file, key):
+    table, name = key.split(".")
+    del files[file][table][name]
+    assert schema.file_problems(file, files[file]) == []
+    assert schema.comparison_problems(files) == [
+        f"{file}.toml: {key} is required for the boiler of site.toml, and is missing."
+    ]
+
+
+def test_hours_of_a_boiler_need_a_boiler(small):
+    del small["site"]["boiler"]
+    without_boiler_alone(small)
+    assert schema.comparison_problems(small) == [
+        "site.toml: scenarios.boiler_hours_per_year must be left out, since the site has no boiler."
+    ]
+
+
+def test_pollutant_that_only_the_boiler_emits_is_unknown_without_it(small):
+    small["report"]["annual"]["pollutants"] = ["NOx", "CO"]
+    assert schema.comparison_problems(small) == []
+    del small["site"]["boiler"], small["site"]["scenarios"]["boiler_hours_per_year"]
+    without_boiler_alone(small)
+    assert schema.comparison_problems(small) == [
+        "report.toml: annual.pollutants names 'CO', which the inventory does not have."
+    ]
+
+
 def test_every_land_use_type_has_a_colour_and_a_name_of_its_own(small):
     with_value(small["landcover"], "tables/roughness/swamp", [1, 1, 1, 1])
     with_value(small["landcover"], "tables/roughness/cultivated land", [1, 1, 1, 1])
@@ -910,6 +1125,236 @@ def test_line_break_in_a_pollutant_stays_in_one_line(small):
     ]
 
 
+# ---------------------------------------------------------------- scenarios
+
+RUN = "site.toml: scenarios.run (item "
+PERIOD = {"start_date": "2030-01-10", "start_hour": 10, "length_h": 72}
+
+
+@pytest.mark.parametrize(
+    ("item", "change", "problem"),
+    [
+        (0, {"engines": "two"}, ".engines must be one of 'none', 'one', 'all', not 'two'."),
+        (0, {"hours": "night"}, ".hours must be one of 'every', 'window', 'schedule', not 'night'."),
+        (0, {"load": "full"}, ".load must be one of 'governing', 'emergency', not 'full'."),
+        (0, {"results": []}, ".results must have 1 or more items, not 0."),
+        (0, {"results": ["nox_1h", "nox_1h"]}, ".results must not repeat 'nox_1h'."),
+        (0, {"id": "Test_run"}, ".id must be a name of letters, digits and hyphens, with single blanks inside"),
+        (0, {"label": "{load}"}, ".label uses the field {load}"),
+        (0, {"label": "north | south"}, ".label must be one line without the sign |"),
+        (0, {"page_label": "north\nsouth"}, ".page_label must be one line without the sign |"),
+        (0, {"hours": PERIOD | {"start_hour": 0}}, ".hours.start_hour must be"),
+        (0, {"hours": PERIOD | {"length_h": 0}}, ".hours.length_h must be"),
+        (0, {"hours": PERIOD | {"start_date": "10 January"}}, ".hours.start_date must be a date such as 2030-01-31"),
+        (0, {"hours": {"start_hour": 10, "length_h": 72}}, ".hours.start_date is required and is missing."),
+        (0, {"hours": 5}, ".hours must be a text"),
+    ],
+)
+def test_wrong_value_of_a_scenario_is_reported(files, item, change, problem):
+    files["site"]["scenarios"]["run"][item] |= change
+    (found,) = schema.file_problems("site", files["site"])
+    assert found.startswith(f"{RUN}{item + 1}){problem}")
+
+
+@pytest.mark.parametrize(
+    ("item", "change", "problem"),
+    [
+        (
+            2,
+            {"hours": "window"},
+            "hours must be 'every' when engines is 'none', since the boiler is always on, not 'window'",
+        ),
+        (2, {"load": "governing"}, "load must be left out when engines is 'none'"),
+        (
+            2,
+            {"notes": {"no2_1h_tier_1": "at {load}"}},
+            "notes.no2_1h_tier_1 uses the field {load}, and a scenario without engines has no load",
+        ),
+        (
+            0,
+            {"hours": "schedule"},
+            "hours must not be 'schedule' when engines is 'one', since the schedule says which engine runs",
+        ),
+        (
+            0,
+            {
+                "results": ["nox_1h", "no2_1h", "highest_hour", "pm25"],
+                "fields": ["no2_dv_total_conversion", "no2_dv_arm2", "no2_dv_olm"],
+            },
+            None,
+        ),
+        (
+            1,
+            {"results": ["nox_1h", "no2_1h", "completeness"]},
+            "fields must not hold 'annual_no2_total_conversion' without 'no2_annual' among the results",
+        ),
+        (0, {"label": "{boiler}"}, "label must have words beside {boiler}"),
+        (0, {"page_label": " {boiler:>5} "}, "page_label must have words beside {boiler}"),
+        (0, {"notes": {"pm25": "a"}}, "notes must not hold 'pm25' without 'pm25' among the results"),
+        (
+            0,
+            {"results": ["nox_1h", "no2_1h", "completeness"], "hours": PERIOD},
+            "results must not hold 'completeness' unless hours is 'every' or 'window'",
+        ),
+        (
+            1,
+            {"id": "test fleet"},
+            "id must not start with the word of 'Test run', since it names the columns of the scenario, not 'test fleet'",
+        ),
+        (
+            1,
+            {"id": "Te-st"},
+            "id must not start with the word of 'Test run', since it names the columns of the scenario, not 'Te-st'",
+        ),
+        (0, {"hours": PERIOD}, None),
+        (
+            0,
+            {"hours": PERIOD | {"start_date": "2030-02-30"}},
+            "hours.start_date must be a day of the calendar, not '2030-02-30'",
+        ),
+        (
+            0,
+            {"hours": PERIOD | {"start_date": "2032-01-01"}},
+            "hours.start_date must lie in meteorology.years, not on '2032-01-01'",
+        ),
+        # From hour ending 23 on the last day there are two hours to midnight.
+        (0, {"hours": {"start_date": "2031-12-31", "start_hour": 23, "length_h": 2}}, None),
+        (
+            0,
+            {"hours": {"start_date": "2031-12-31", "start_hour": 23, "length_h": 3}},
+            "hours.length_h must be at most 2 h, from its start to the end of meteorology.years, not 3",
+        ),
+    ],
+)
+def test_parts_of_a_scenario_have_to_fit(small, item, change, problem):
+    small["checks"]["direct_runs"], small["report"]["pages"] = (
+        {},
+        {},
+    )  # so that only the scenario itself is held against the rules
+    small["site"]["scenarios"]["run"][1]["results"].remove("completeness")  # which only one of them can have
+    small["site"]["scenarios"]["run"][item] |= change
+    small["figures"]["map_near"]["scenario"] = small["figures"]["map_domain"]["scenario"] = "Test run"
+    small["sensitivity"]["columns"][1]["scenario"] = small["site"]["scenarios"]["run"][1]["id"]
+    found = [line for line in schema.comparison_problems(small) if line.startswith("site.toml")]
+    assert found == ([f"{RUN}{item + 1}).{problem}."] if problem else [])
+
+
+@pytest.mark.parametrize("results", [["no2_1h", "completeness"], ["no2_1h"]])
+def test_scheduled_scenario_has_no_table_on_months_with_few_data(small, results):
+    fleet = small["site"]["scenarios"]["run"][1]
+    fleet |= {"hours": "schedule", "results": results, "fields": []}
+    small["checks"]["direct_runs"], small["report"]["pages"] = {}, {}
+    found = [line for line in schema.comparison_problems(small) if line.startswith(RUN)]
+    reason = f"{RUN}2).results must not hold 'completeness' unless hours is 'every' or 'window'."
+    assert found == ([reason] if "completeness" in results else [])
+
+
+def test_table_and_column_that_only_one_scenario_can_have(small):
+    first = small["site"]["scenarios"]["run"][0]
+    first |= {"results": ["nox_1h", "no2_1h", "no2_annual", "pm25", "completeness"]}
+    first |= {"fields": [*first["fields"], "annual_no2_total_conversion"]}
+    found = [line for line in schema.comparison_problems(small) if line.startswith(RUN)]
+    assert found == [
+        f"{RUN}2).results must not hold 'completeness', which item 1 has.",
+        f"{RUN}2).fields must not hold 'annual_no2_total_conversion', which item 1 has.",
+    ]
+
+
+def test_worked_scenario_without_a_load_is_reported(files):
+    del files["checks"]["worked_cases"]["scenarios"]["run"][0]["load"]
+    assert schema.file_problems("checks", files["checks"]) == [
+        "checks.toml: worked_cases.scenarios.run (item 1).load is required and is missing."
+    ]
+
+
+def test_scenario_with_engines_needs_a_load(small):
+    del small["site"]["scenarios"]["run"][0]["load"]
+    assert schema.comparison_problems(small) == [
+        f"{RUN}1).load is required for a scenario with engines, and is missing."
+    ]
+
+
+def test_scenario_of_the_boiler_needs_a_boiler(small):
+    del small["site"]["boiler"], small["site"]["scenarios"]["boiler_hours_per_year"]
+    assert schema.comparison_problems(small) == [f"{RUN}3).engines must not be 'none', since the site has no boiler."]
+
+
+@pytest.mark.parametrize(
+    ("file", "key", "value", "problem"),
+    [
+        ("checks", "direct_runs/fleet_scenario", "Test run", "direct_runs.fleet_scenario must name a scenario with all engines in every hour or in the window, not 'Test run'"),
+        ("checks", "direct_runs/unit_scenario", "Fleet", "direct_runs.unit_scenario must name a scenario with engines in the window, not 'Fleet'"),
+        ("figures", "map_near/scenario", "Fleet", "map_near.scenario must name a scenario with 'no2_dv_total_conversion' among its fields, not 'Fleet'"),
+        ("figures", "map_domain/scenario", "Boiler", "map_domain.scenario must name a scenario with 'no2_dv_arm2' among its fields, not 'Boiler'"),
+        ("sensitivity", "columns/1/scenario", "Boiler", "columns (item 2) needs 'nox_1h' among the results of 'Boiler'"),
+        ("sensitivity", "columns", [{"scenario": "Test run", "statistic": "no2_tier1", "name": name, "heading": name} for name in "ab"], "columns (item 2) must not repeat 'no2_tier1' of 'Test run'"),
+        ("report", "pages", {"a.md": ["annual", "results_pm"]}, 'pages."a.md" lists \'results_pm\', and no scenario of site.toml has \'pm25\''),
+        ("report", "pages", {"a.md": ["conditions"]}, 'pages."a.md" lists \'conditions\', and no scenario of site.toml has one of \'design_hours\', \'highest_hour\''),
+    ],
+)  # fmt: skip
+def test_named_scenario_has_what_it_is_named_for(small, file, key, value, problem):
+    with_value(small[file], key, value)
+    assert schema.comparison_problems(small) == [f"{file}.toml: {problem}."]
+
+
+def test_direct_runs_may_name_no_scenario(files):
+    direct = files["checks"]["direct_runs"]
+    del direct["fleet_scenario"], direct["unit"]
+    assert schema.file_problems("checks", files["checks"]) == []
+    assert schema.comparison_problems(files) == [
+        "checks.toml: direct_runs.unit is required with unit_scenario, and is missing."
+    ]
+    del direct["unit_scenario"]
+    assert schema.file_problems("checks", files["checks"]) == []
+    assert schema.reference_problems(files) == schema.comparison_problems(files) == []
+
+
+def test_case_without_saved_fields_has_no_maps(files):
+    for scenario in files["site"]["scenarios"]["run"]:
+        scenario.pop("fields", None)
+    assert [line.split(" must")[0] for line in schema.comparison_problems(files)] == [
+        "figures.toml: map_near.scenario",
+        "figures.toml: map_domain.scenario",
+    ]
+    del files["figures"]["map_near"]["scenario"], files["figures"]["map_domain"]["scenario"]
+    files["figures"]["map_near"]["half_width_m"] = 1  # which a drawn map could not have
+    assert schema.file_problems("site", files["site"]) == schema.file_problems("figures", files["figures"]) == []
+    assert schema.reference_problems(files) == schema.comparison_problems(files) == []
+
+
+def test_order_of_the_rows_has_every_scenario(files):
+    scenarios = files["site"]["scenarios"]
+    scenarios["row_order"] = ["T-bound", "T-sched", "E-bound", "Night"]
+    assert schema.reference_problems(files) == [
+        "site.toml: scenarios.row_order names 'Night', which is not in scenarios.run.id of site.toml.",
+        "site.toml: scenarios.run.id names 'Boiler alone', which is not in scenarios.row_order of site.toml.",
+    ]
+
+
+def test_worked_cases_have_a_scenario_for_each_of_them(small):
+    small["checks"]["worked_cases"]["scenarios"]["run"][1]["engines"] = "all"
+    small["checks"]["worked_cases"]["scenarios"]["run"][2]["load"] = "governing"
+    assert schema.comparison_problems(small) == [
+        f"checks.toml: worked_cases.scenarios.run must have a scenario with {wanted}, which a worked case runs."
+        for wanted in (
+            "engines = 'one', hours = 'window' and load = 'governing'",
+            "engines = 'all', hours = 'every' and load = 'emergency'",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "field", "column"),
+    [
+        ("T-bound", "no2_dv_arm2", "tbound_no2_dv_arm2"),
+        ("Night run", "nox_max_1h", "night_nox_max_1h"),
+        ("T-bound", "annual_no2_total_conversion", "annual_no2_total_conversion"),
+    ],
+)
+def test_column_starts_with_the_first_word_of_the_scenario(name, field, column):
+    assert schema.field_column(name, field) == column
+
+
 def test_two_tests_in_one_hour(small):
     with_value(small["site"], "scenarios/scheduled_hours", {"G": 10, "H": 10, "J": 11, "K": 12})
     assert schema.comparison_problems(small) == [
@@ -936,7 +1381,7 @@ def test_file_is_read_as_the_steps_read_it(tmp_path, monkeypatch, ending):
     (tmp_path / "site.toml").write_bytes(b"schema_version = 1" + ending + b"[project]" + ending)
     monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
     with pytest.raises(tomllib.TOMLDecodeError):
-        config.load.__wrapped__("site")
+        config.load("site")
     (found,) = [problem for problem in schema.folder_problems(tmp_path) if problem.startswith("site.toml")]
     assert found.startswith("site.toml: the file cannot be read as TOML, ")
 

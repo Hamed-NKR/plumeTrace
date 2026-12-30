@@ -179,14 +179,14 @@ def test_download_follows_its_settings(change, tmp_path, monkeypatch):
     assert seen == [(f"{config.site()['project']['name']} test", 3)]
 
 
-def raster(path, code, cell):
-    """A land cover window of one class, with the two position tags that are read from it."""
+def raster(path, code, cell, west, north, height=None):
+    """A land cover window of 40 by 40 cells of one class, with the two position tags that are read from it."""
     tags = TiffImagePlugin.ImageFileDirectory_v2()
-    for tag, values in [(33550, (cell, cell, 0.0)), (33922, (0.0, 0.0, 0.0, 1000.0, 2000.0, 0.0))]:
+    for tag, values in [(33550, (cell, height or cell, 0.0)), (33922, (0.0, 0.0, 0.0, west, north, 0.0))]:
         tags.tagtype[tag] = 12  # double precision
         tags[tag] = values
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.full((3, 3), code, dtype=np.uint8)).save(path, tiffinfo=tags)
+    Image.fromarray(np.full((40, 40), code, dtype=np.uint8)).save(path, tiffinfo=tags)
 
 
 def test_landcover_window_follows_its_settings(change, tmp_path, monkeypatch):
@@ -209,9 +209,28 @@ def test_landcover_window_follows_its_settings(change, tmp_path, monkeypatch):
     edges = [float(edge) for edge in url.split("BoundingBox=")[1].split(",")[:4]]
     assert [edge % 1000 for edge in edges] == [500.0, 250.0, 500.0, 250.0]  # whole cells from the new corner
 
-    raster(tmp_path / "landcover" / "window_other.tif", 17, 1000.0)
+    window = tmp_path / "landcover" / "window_other.tif"
+    raster(window, 17, 1000.0, edges[0], edges[3])
     classes, west, north = landcover.fetch(49.0, 49.1, -123.1, -123.0)
-    assert (classes.shape, west, north) == ((3, 3), 1000.0, 2000.0)
+    assert (classes.shape, west, north) == ((40, 40), edges[0], edges[3])
+    raster(window, 17, 1000.0, edges[0] + 1.0, edges[3] - 1.0)  # the request gives whole metres
+    assert landcover.fetch(49.0, 49.1, -123.1, -123.0)[1] == edges[0] + 1.0
+    # A metre and a half or a cell too far east or south, or an end short of the box on the other two sides.
+    for west, north in [
+        (edges[0] + 1.5, edges[3]),
+        (edges[0] + 1000.0, edges[3]),
+        (edges[0], edges[3] - 1000.0),
+        (edges[2] - 41_000.0, edges[3]),
+        (edges[0], edges[1] + 41_000.0),
+    ]:
+        raster(window, 17, 1000.0, west, north)
+        with pytest.raises(config.DataError, match="does not cover the area asked for"):
+            landcover.fetch(49.0, 49.1, -123.1, -123.0)
+    for height in (500.0, float("nan")):
+        raster(window, 17, 1000.0, edges[0], edges[3], height=height)
+        with pytest.raises(ValueError, match="not on the 1000 m national grid"):
+            landcover.fetch(49.0, 49.1, -123.1, -123.0)
+    raster(window, 17, 1000.0, edges[0], edges[3])
     change("landcover", "grid", "cell_m", value=30.0)
     with pytest.raises(ValueError, match="not on the 30 m national grid"):
         landcover.fetch(49.0, 49.1, -123.1, -123.0)
@@ -393,7 +412,8 @@ def test_report_leaves_out_what_is_below_its_limits(change, results):
 
     names = ("tbound_no2_tier1", "tbound_no2_tier2", "ebound_nox_highest_hour", "boiler_no2_tier1")
     values = {f"{name}_ug_m3": "10" for name in names} | {f"{name}_change_pct": "4" for name in names}
-    config.write_csv(results / "sensitivity.csv", [{"case": "c", "what_changes": "w"} | values])
+    rows = [{"case": name, "what_changes": "w"} | values for name in ("base", "c")]
+    config.write_csv(results / "sensitivity.csv", rows)
     assert "(+4%)" in report.sensitivity()
     change("report", "sensitivity", "min_change_pct_shown", value=5)
     assert "(+4%)" not in report.sensitivity()
@@ -461,9 +481,12 @@ def test_sensitivity_numbers_default_to_the_base_run(change, monkeypatch):
     asked, tags = [], []
     change("aermod", "loads", "governing_percent", "NOx", value=50)
     change("meteorology", "run", "tag", value="other")
-    monkeypatch.setattr(aermod, "load_unit", lambda tag: {"dates": None, "flags": None, "chi": {}})
-    monkeypatch.setattr(post, "Clock", lambda dates, met_tag, flags: tags.append(met_tag))
-    monkeypatch.setattr(sensitivity.inventory, "generator_case", stop)
+    names = [source["id"] for source in aermod.unit_sources()]
+    unit = {"dates": None, "flags": None, "chi": dict.fromkeys(names, np.ones((1, 1), dtype=np.float32))}
+    hours = SimpleNamespace(window=lambda window: np.ones(1, dtype=bool))
+    monkeypatch.setattr(aermod, "load_unit", lambda tag: unit)
+    monkeypatch.setattr(post, "Clock", lambda dates, met_tag, flags: tags.append(met_tag) or hours)
+    monkeypatch.setattr(inventory, "generator_case", stop)
     with pytest.raises(Reached):
         sensitivity.metrics("sens_base")
     assert (asked, tags) == ([50], ["other"])
@@ -479,6 +502,10 @@ def test_aermod_sources_follow_their_settings(change, monkeypatch):
     change("aermod", "sources", "id_format", value="U{number}P{load}")
     assert [source["id"] for source in aermod.unit_sources()[:-1]] == ["U1P75", "U1P25"]
     assert asked == [75, 25]
+
+
+def test_aermod_sources_of_a_case_without_a_boiler_are_the_engines(no_boiler):
+    assert [source["unit"] for source in aermod.unit_sources(loads=(100,))] == ["GEN1", "GEN2", "GEN3", "GEN4"]
 
 
 def test_aermod_receptors_follow_the_edge_tolerance(change):
@@ -680,15 +707,12 @@ def test_scenarios_follow_their_loads_and_rates(change, one_engine):
     assert (value("T-bound", "NOx"), value("E-bound", "PM2.5")) == (25.0, 7.5)
 
 
-def test_notes_name_the_loads_of_the_settings(one_engine, monkeypatch):
-    unit, hours = one_engine
-    notes = []
-    monkeypatch.setattr(post, "_particulate", lambda basis, name, series, note: notes.append(note) or post._Tables())
-    monkeypatch.setattr(post, "scenario_series", lambda *given: None)
-    post._pm_tables(SimpleNamespace(clock=hours), unit, config.site())
-    schedule, bound = notes
+def test_notes_name_the_loads_of_the_settings(one_engine):
+    scenarios = config.scenarios()
+    schedule, bound = (post._note(scenarios[name], "pm25", "PM2.5") for name in ("T-sched", "E-bound"))
     assert schedule.startswith("monthly schedule at 75% load,")
     assert " in every hour at 75% or 25% load," in bound
+    assert post._note(scenarios["T-bound"], "nox_1h").startswith("one engine at 25% load ")
 
 
 def test_sensitivity_numbers_follow_the_loads_of_the_model(one_engine, monkeypatch):
@@ -699,6 +723,41 @@ def test_sensitivity_numbers_follow_the_loads_of_the_model(one_engine, monkeypat
     assert sensitivity.base_load() == 25
     found = sensitivity.metrics("sens_base")
     assert (found["tbound_no2_tier1"], found["ebound_nox_highest_hour"]) == (2.5, 7.5)
+
+
+def test_sensitivity_numbers_are_those_of_its_columns(change, one_engine, monkeypatch):
+    """The changed load goes into the scenario at the governing load, and not into the one of an emergency."""
+    unit, hours = one_engine
+    monkeypatch.setattr(aermod, "load_unit", lambda tag: unit)
+    monkeypatch.setattr(post, "Clock", lambda dates, **given: hours)
+    given = [("E-bound", "nox_highest_hour"), ("T-bound", "nox_highest_hour")]
+    change("sensitivity", "columns", value=[{"scenario": name, "statistic": statistic} for name, statistic in given])
+    change("aermod", "loads", "emergency_percent", value={"NOx": [25], "PM2.5": [25]})
+    names = ["ebound_nox_highest_hour", "tbound_nox_highest_hour"]
+    assert list(sensitivity.metrics("sens_base").items()) == list(zip(names, [2.5, 2.5], strict=True))
+    assert list(sensitivity.metrics("sens_base", load=75).values()) == [2.5, 7.5]
+
+
+def test_change_from_a_base_value_of_zero_is_left_empty(change, results):
+    assert [sensitivity._change(value, base) for value, base in ((3.0, 2.0), (1.0, 0.0), (0.0, 0.0))] == [50.0, "", ""]
+    assert [sensitivity._signed(given) for given in (50.0, "")] == ["+50.0%", "no percentage, base value 0"]
+    column = {"scenario": "Outage", "statistic": "no2_tier1", "name": "outage", "heading": "Outage"}
+    change("sensitivity", "columns", value=[column])
+    path = results / "sensitivity.csv"
+    change("report", "sensitivity", "min_change_pct_shown", value=0)
+    head = "case,what_changes,outage_no2_tier1_ug_m3,outage_no2_tier1_change_pct\n"
+    path.write_text(head + "base,,0.0,\nurban,text,1.0,\nother,text,2.0,0.0\n")
+    assert report.sensitivity().splitlines()[-2:] == ["| urban | text | 1.00 |", "| other | text | 2.00 (+0%) |"]
+    path.write_text(head)
+    with pytest.raises(config.DataError, match=r"does not start with the base case\. Run the sensitivity step again"):
+        report.sensitivity_rows()
+    path.write_text(head.replace("change_pct", "other") + "base,,0.0,\n")
+    with pytest.raises(config.DataError, match="no columns for 'outage'"):
+        report.sensitivity_rows()
+    path.write_text(head + "base,,0.0,\n")
+    change("sensitivity", "columns", value=[column | {"statistic": "nox_highest_hour"}])
+    with pytest.raises(config.DataError, match=r"no columns for 'outage' .* Run the sensitivity step again"):
+        report.sensitivity()
 
 
 def test_generator_rates_follow_the_register_settings(change, monkeypatch):
@@ -740,6 +799,17 @@ def test_evidence_follows_its_settings(change):
     change("inventory", "d2_cycle", "missing_mode_from", value="highest")
     with pytest.raises(ValueError, match="'highest'"):
         inventory.evidence_comparison()
+
+
+def test_sensitivity_numbers_of_a_case_without_a_boiler(one_engine, monkeypatch, no_boiler):
+    unit, hours = one_engine
+    del unit["chi"]["BOIL"]
+    monkeypatch.setattr(aermod, "load_unit", lambda tag: unit)
+    monkeypatch.setattr(post, "Clock", lambda dates, **given: hours)
+    monkeypatch.setattr(post, "design_value_98", lambda series, clock: (series.max(axis=0), {}))
+    found = sensitivity.metrics("sens_base")
+    assert list(found) == ["tbound_no2_tier1", "tbound_no2_tier2", "ebound_nox_highest_hour"]
+    assert (found["tbound_no2_tier1"], found["ebound_nox_highest_hour"]) == (2.5, 7.5)
 
 
 @pytest.fixture
@@ -888,6 +958,56 @@ def test_titles_of_the_maps_follow_the_disclaimer(change, results, monkeypatch):
     change("figures", "common", "disclaimer", value="other words")
     plots.concentration_maps()
     assert [title.endswith(". other words") for title in titles] == [True, True]
+
+
+def test_each_map_shows_the_scenario_that_it_names(change, results, monkeypatch):
+    drawn = []
+    monkeypatch.setattr(plots, "_field_map", lambda column, title, *given: drawn.append((column, title.split(":")[0])))
+    row = {"objective": config.site()["objectives_used"]["no2_1h"], "baseline_ug_m3": "10"}
+    config.write_csv(results / "results_summary.csv", [row])
+    change("figures", "map_near", "scenario", value="E-bound")
+    change("figures", "map_domain", "scenario", value="T-sched")
+    plots.concentration_maps()
+    assert drawn == [
+        ("ebound_no2_dv_total_conversion", "Four engines in every hour (bound)"),
+        ("tsched_no2_dv_arm2", "Tests on the monthly schedule"),
+    ]
+
+
+def test_figures_that_no_scenario_gives_are_not_drawn(change, results, monkeypatch):
+    drawn = []
+    monkeypatch.setattr(plots, "_field_map", lambda column, title, *given: drawn.append(column))
+    monkeypatch.setattr(plots, "save", lambda fig, name: drawn.append(name))
+    monkeypatch.setattr(config, "FIGURES", results)
+    maps = {name: dict(config.load("figures")[name]) for name in ("map_near", "map_domain")}
+    names = [
+        maps["map_near"]["file"],
+        maps["map_domain"]["file"],
+        config.load("figures")["no2_budget"]["file"],
+        "wind_rose",
+    ]
+    for name in names:
+        (results / f"{name}.png").write_text("an older figure")
+    del maps["map_near"]["scenario"]
+    change("figures", "map_near", value=maps["map_near"])
+    row = {"objective": config.site()["objectives_used"]["no2_1h"], "baseline_ug_m3": "10"}
+    config.write_csv(results / "results_summary.csv", [row])
+    plots.concentration_maps()
+    assert drawn == ["tbound_no2_dv_arm2"]
+    assert {path.stem for path in results.glob("*.png")} == set(names[1:])
+    del maps["map_domain"]["scenario"]
+    change("figures", "map_domain", value=maps["map_domain"])
+    change(
+        "site",
+        "scenarios",
+        "run",
+        value=[scenario | {"results": ["pm25"]} for scenario in config.site()["scenarios"]["run"]],
+    )
+    config.write_csv(results / "results_summary.csv", [{"objective": "", "baseline_ug_m3": ""}])
+    plots.concentration_maps()
+    plots.no2_budget()
+    assert drawn == ["tbound_no2_dv_arm2"]
+    assert [path.stem for path in results.glob("*.png")] == ["wind_rose"]
 
 
 def test_bars_follow_the_settings(change, results, figures):
@@ -1107,7 +1227,7 @@ def test_engine_of_the_direct_runs_follows_its_setting(change):
     change("checks", "direct_runs", "unit", value="GEN2")
     change("aermod", "loads", "governing_percent", "NOx", value=50)
     change("aermod", "sources", "id_format", value="E{number}_{load}")
-    assert checks._window_engine() == (2, "E2_50")
+    assert checks._window_engine("T-bound") == (2, "E2_50")
 
 
 def test_checks_read_the_meteorology_of_the_tag_in_the_settings(change, monkeypatch):

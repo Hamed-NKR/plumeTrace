@@ -36,7 +36,8 @@ def test_usage_lists_every_step_and_option(capsys):
     for step, (_, _, text) in cli.STEPS.items():
         assert any(line.split() == [step, *text.split()] for line in lines)
     described = {line.split()[0]: line for line in lines if line.startswith("  --")}
-    assert described.keys() == set().union(*cli.OPTIONS.values())
+    assert described.keys() == cli.EVERY_STEP.union(*cli.OPTIONS.values())
+    assert "(every step)" in described["--case="]
     assert "(check-runs, all)" in described["--rerun"]
     assert all("(record)" in described[option] for option in cli.OPTIONS["record"])
 

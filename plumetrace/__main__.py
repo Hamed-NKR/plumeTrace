@@ -5,8 +5,10 @@ them from the inventory to the check report, except ``fetch``, ``workbook`` (it
 needs Excel), ``calpuff`` (its program is obtained separately), ``validate``,
 which checks existing output and rebuilds nothing, and ``compare`` and
 ``record``, which work with the reference values. Each step is the named
-function of one module, imported only when the step runs. The configuration is
-checked first, so that no step starts with a wrong value.
+function of one module, imported only when the step runs. The configuration of
+the case is checked first, so that no step starts with a wrong value.
+``--case=<name>`` takes the case in ``cases/<name>/`` in place of the one at
+the root.
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ STEPS = {
 ALL = ["inventory", "landcover", "met", "bpip", "aerscreen", "aermod", "baseline", "results", "sensitivity", "figures",
        "tables", "check-runs", "check-report"]
 # Options a step accepts. "all" accepts the options of the steps it runs. A name that ends with = takes a value.
+EVERY_STEP = {"--case="}  # accepted by every step
 OPTIONS = {"check-runs": {"--rerun"}, "record": {"--reason=", "--confirm="}}
 
 
@@ -71,7 +74,8 @@ def usage() -> None:
     for name, (_, _, text) in STEPS.items():
         print(f"  {name:<13} {text}")
     print(f"  {'all':<13} " + ", ".join(ALL))
-    print("\noptions:\n  --rerun       (check-runs, all) repeat the direct AERMOD runs of the checks")
+    print("\noptions:\n  --case=       (every step) the folder in cases/ that holds the case, in place of the case at the root")
+    print("  --rerun       (check-runs, all) repeat the direct AERMOD runs of the checks")
     print("  --reason=     (record) why the reference values change")
     print("  --confirm=    (record) the code that record prints with the differences")
 
@@ -98,11 +102,19 @@ def main(argv: list[str]) -> int:
     if argv[1] not in STEPS and argv[1] != "all":
         return refuse(f"there is no step {argv[1]}")
     steps = ALL if argv[1] == "all" else [argv[1]]
-    allowed = set().union(*(OPTIONS.get(step, set()) for step in steps))
+    allowed = set().union(EVERY_STEP, *(OPTIONS.get(step, set()) for step in steps))
     unknown = [arg for arg in argv[2:] if option_name(arg) not in allowed]
     if unknown:
         # A mistyped option must not fall back silently to the default, such as reusing old check runs.
         return refuse(f"{argv[1]} does not take {' '.join(unknown)}")
+    cases = [arg.partition("=")[2] for arg in argv[2:] if option_name(arg) in EVERY_STEP]
+    if len(cases) > 1 or "" in cases:
+        return refuse("--case takes the name of one case")
+    if cases or config.further():
+        try:
+            config.select(*cases)
+        except config.DataError as error:
+            return refuse(str(error))
     try:
         schema.validate()
     except schema.ConfigError as problems:

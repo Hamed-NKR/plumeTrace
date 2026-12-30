@@ -60,7 +60,7 @@ FUNCTIONS = {
     "wind_rose": [plots.wind_rose],
     "completeness": [plots.completeness],
     "map_near": [plots._field_map, plots.concentration_maps],
-    "map_domain": [plots._field_map],
+    "map_domain": [plots._field_map, plots.concentration_maps],
     "screening_by_load": [plots.screening_by_load],
     "evidence_comparison": [plots.evidence_comparison],
     "no2_budget": [plots.no2_budget],
@@ -127,6 +127,46 @@ def test_stack_markers_follow_the_size_of_the_map(change, small, size):
     plt.close(fig)
     stacks = len(config.site()["generator"]["unit"]) + 1
     assert [line.get_markersize() for line in ax.lines] == [size] * stacks
+
+
+@pytest.fixture
+def yard(monkeypatch, no_boiler):
+    """Two buildings beside one generator, and no boiler."""
+    site = config.site()
+    shed = {"id": "SHED", "height_m": 3.0, "corners_m": [[70.0, 5.0], [90.0, 5.0], [90.0, 25.0], [70.0, 25.0]]}
+    monkeypatch.setitem(site, "building", [*site["building"], shed])
+    monkeypatch.setitem(site["generator"], "unit", site["generator"]["unit"][:1])
+
+
+def test_every_building_is_drawn_and_named(yard, change):
+    change("site_plan/building_label_offset_m", 2)
+    kiosk = {"id": "KIOSK", "height_m": 2.0, "corners_m": [[500.0, 0.0], [510.0, 0.0], [510.0, 3.0], [500.0, 3.0]]}
+    config.site()["building"].append(kiosk)
+    fig, ax = plt.subplots()
+    plots._site_outline(ax)
+    plt.close(fig)
+    outlines = [patch.get_xy()[:-1].tolist() for patch in ax.patches[1:]]  # the first is the property line
+    assert outlines == [building["corners_m"] for building in config.site()["building"]]
+    assert len(ax.lines) == 1  # the stack of the generator
+    labels = [text for text in ax.texts if "building" in text.get_text()]
+    assert [text.get_position() for text in labels] == [(30.0, 2.0), (80.0, 7.0), (505.0, 1.5)]
+    assert all(text.get_clip_on() for text in labels)  # one outside the plan does not widen the figure
+    assert "boiler" not in [text.get_text() for text in ax.texts]
+
+
+def test_site_plan_of_one_generator_and_two_buildings(yard, drawn):
+    plots.site_plan()
+    found = texts(drawn["site_plan"])
+    assert "Site plan: sources, buildings, boundary and near-field receptors" in found
+    assert "generator stack 1, 12 m" in found
+    assert not [text for text in found if "boiler" in text]
+
+
+def test_budget_has_no_row_for_a_boiler_that_is_not_there(yard, drawn):
+    plots.no2_budget()
+    found = texts(drawn["no2_budget"])
+    assert "One engine in every hour (bound)" in " ".join(found)
+    assert "Boiler alone" not in " ".join(found)
 
 
 def test_scale_bar_and_arrow_stand_at_their_fractions_of_the_map(change):

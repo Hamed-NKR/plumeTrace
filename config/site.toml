@@ -22,7 +22,7 @@ base_elevation_m = 3.0
 terrain = "flat"
 utc_offset_h = -8            # Pacific Standard Time, the time base of every run
 
-[building]
+[[building]]
 id = "BLDG"
 height_m = 10.0
 corners_m = [[0.0, 0.0], [60.0, 0.0], [60.0, 40.0], [0.0, 40.0]]
@@ -104,12 +104,112 @@ natural_gas_hhv_btu_per_scf = 1020.0
 [scenarios]
 # Hours are hour-ending, local standard time, as in the model's meteorology.
 test_window_hours = [10, 11, 12, 13, 14, 15, 16, 17]
-# T-sched: one hour per engine on the first Wednesday of every month.
+# The monthly schedule: one hour per engine on the first Wednesday of every month.
 scheduled_weekday = 2                    # Monday is 0
 scheduled_hours = { GEN1 = 10, GEN2 = 11, GEN3 = 13, GEN4 = 14 }
 scheduled_months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]   # one test per unit in each listed month
 emergency_hours_per_year_assumed = 24    # inventory assumption for annual totals
 boiler_hours_per_year = 8760             # bound for the annual mean
+# Every scenario below once, in the order of the rows where their 1-hour NO2 is
+# compared: the headline table, the baseline methods and the NO2 budget figure.
+row_order = ["Boiler alone", "T-sched", "T-bound", "E-bound"]
+
+# One table for each scenario, in the order of the result tables.
+#   id           name in the result tables. Its first word, in small letters and
+#                without marks, starts the names of its columns (tbound_...), so no
+#                two scenarios begin with the same word.
+#   label        name on the figures. page_label is the name in the tables of
+#                the pages, where that is another one.
+#   engines      "none" is the boiler alone, "one" any one engine, where each hour
+#                and receptor takes the one that gives the most, and "all" the
+#                whole fleet. The boiler runs in every hour of each scenario.
+#   hours        "every", "window" for test_window_hours, "schedule" for each engine
+#                in its own hours of the monthly schedule, or a dated period such as
+#                { start_date = "2022-01-10", start_hour = 10, length_h = 72 }.
+#   load         key of [loads] in aermod.toml, "governing" or "emergency", for a
+#                scenario with engines. With several loads, each hour and receptor
+#                takes the load that gives the most.
+#   results      what is calculated, one or more of these kinds.
+#                nox_1h            highest hour of NOx, a diagnostic unless hours is "every"
+#                no2_1h            1-hour NO2 statistic by the three tiers
+#                no2_annual        annual mean of NO2 by Tier 1 and Tier 2
+#                pm25              24-hour and annual PM2.5
+#                baseline_methods  both baseline methods for the no2_1h rows
+#                design_hours      the hour of each year behind the no2_1h statistic
+#                highest_hour      the hour of the nox_1h value
+#                completeness      what the months with too few data could change, for one
+#                                  scenario with hours "every" or "window"
+#   fields       columns that it gives receptor_fields.csv, which are nox_max_1h,
+#                no2_dv_total_conversion, no2_dv_arm2, no2_dv_olm, pm25_rolling_24h and
+#                annual_no2_total_conversion. One scenario may give the last, whose name
+#                stays as it is.
+#   notes        note column of results_summary.csv, by kind of row, which is nox_1h,
+#                no2_1h_tier_1 to _3, no2_annual_tier_1 and _2, or pm25. {engines} is
+#                the number of engines in words, {load} their load, {test_hours}
+#                the test hours of one engine in a year. {boiler} reads ", boiler on"
+#                and {boiler_always} ", boiler on in every hour". Both are empty
+#                without a boiler. A label can hold {engines} and {boiler}.
+[[scenarios.run]]
+id = "T-bound"
+label = "Test in any window hour (bound)"
+page_label = "A test in any window hour on any day (bound){boiler}"
+engines = "one"
+hours = "window"
+load = "governing"
+results = ["nox_1h", "no2_1h", "baseline_methods", "design_hours", "highest_hour", "completeness"]
+fields = ["nox_max_1h", "no2_dv_total_conversion", "no2_dv_arm2", "no2_dv_olm"]
+
+[scenarios.run.notes]
+nox_1h = "one engine at {load} in any window hour{boiler}; each hour takes the engine that gives the most at the receptor"
+no2_1h_tier_1 = "any engine may be the one on test"
+no2_1h_tier_2 = "each engine's hour converted on its total NOx, the highest kept, baseline added after"
+no2_1h_tier_3 = "the highest in-stack ratio of the sources, ozone by month and hour from the baseline station, baseline added after"
+
+[[scenarios.run]]
+id = "T-sched"
+label = "Tests on the monthly schedule"
+page_label = "Tests on the monthly schedule{boiler}"
+engines = "all"
+hours = "schedule"
+load = "governing"
+results = ["nox_1h", "no2_1h", "baseline_methods", "no2_annual", "pm25"]
+fields = ["no2_dv_total_conversion", "no2_dv_arm2", "annual_no2_total_conversion", "pm25_rolling_24h"]
+
+[scenarios.run.notes]
+nox_1h = "monthly schedule, {test_hours} hours per engine and year{boiler}"
+no2_1h_tier_3 = "the highest in-stack ratio of the sources, ozone by month and hour from the baseline station, baseline added after"
+no2_annual_tier_1 = "monthly schedule{boiler_always}"
+no2_annual_tier_2 = "conversion applied to each hour before averaging"
+pm25 = "monthly schedule at {load}, the load with the highest PM rate{boiler}"
+
+[[scenarios.run]]
+id = "E-bound"
+label = "{engines} in every hour (bound)"
+page_label = "{engines} in every hour (bound){boiler}"
+engines = "all"
+hours = "every"
+load = "emergency"
+results = ["nox_1h", "no2_1h", "pm25", "highest_hour"]
+fields = ["nox_max_1h", "no2_dv_total_conversion", "pm25_rolling_24h"]
+
+[scenarios.run.notes]
+nox_1h = "{engines} at {load} in every hour, a continuous-operation bound"
+no2_1h_tier_1 = "bound only: an emergency does not run in every hour"
+no2_1h_tier_2 = "bound only"
+no2_1h_tier_3 = "bound only"
+pm25 = "{engines} in every hour at {load}, whichever gives more, a continuous-operation bound"
+
+[[scenarios.run]]
+id = "Boiler alone"
+label = "Boiler alone"
+engines = "none"
+hours = "every"
+results = ["no2_1h", "baseline_methods"]
+
+[scenarios.run.notes]
+no2_1h_tier_1 = "for scale"
+no2_1h_tier_2 = "for scale"
+no2_1h_tier_3 = "for scale"
 
 # ---------------------------------------------------------------- objectives
 
@@ -203,6 +303,7 @@ station_category_for_arm2 = "urban"
 
 [screening]
 unit = "GEN2"                            # the generator screened, second of the row
+building = "BLDG"                        # the building beside it, since AERSCREEN takes one, an id of [[building]]
 # Temperature range: lowest and highest hourly value in the airport record of
 # 2021 to 2023. The meteorology step checks these against the processed data.
 min_temperature_k = 259.15

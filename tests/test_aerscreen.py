@@ -1,4 +1,4 @@
-"""The reader of AERSCREEN's output, on the kept output of the case."""
+"""The reader of AERSCREEN's output, on the kept output of the case, and the building it is given."""
 
 import pytest
 
@@ -86,3 +86,20 @@ def test_lines_lost_beyond_the_title_of_the_next_block_are_noticed(text, first):
     end = second if first == header else text.index("  48.63 ", second)
     with pytest.raises(runs.RunError, match="the meteorology of the overall maximum"):
         aerscreen.parse(text[:start] + text[end:])
+
+
+def test_building_is_the_one_that_the_screening_names(monkeypatch):
+    shed = {"id": "SHED", "height_m": 4.0, "corners_m": [[100.0, 0.0], [110.0, 0.0], [110.0, 30.0], [100.0, 30.0]]}
+    monkeypatch.setitem(config.site(), "building", [*config.site()["building"], shed])
+    first = aerscreen.building_geometry([105.0, 40.0])
+    assert (first["height"], first["max_dim"], first["min_dim"], first["orientation"]) == (10.0, 60.0, 40.0, 90.0)
+    monkeypatch.setitem(config.site()["screening"], "building", "SHED")
+    # The stack is 25 m north of the middle of the shed, whose long side runs north to south.
+    assert aerscreen.building_geometry([105.0, 40.0]) == {
+        "height": 4.0,
+        "max_dim": 30.0,
+        "min_dim": 10.0,
+        "orientation": 0.0,
+        "stack_direction": 0.0,
+        "stack_distance": 25.0,
+    }

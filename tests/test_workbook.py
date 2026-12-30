@@ -107,6 +107,23 @@ def test_places_follow_the_loads_and_the_pollutants(built, monkeypatch):
     assert {cell for sheet, cell in expected if sheet == "Annual"} == {f"G{r}" for r in range(2, 2 + len(cells))}
 
 
+def test_workbook_of_one_generator_without_a_boiler(built, monkeypatch, no_boiler):
+    monkeypatch.setitem(config.site()["generator"], "unit", config.site()["generator"]["unit"][:1])
+    book, expected = built()
+    assert book.sheetnames == ["Read me", "Constants", "Generator", "Annual", "Evidence", "Documents"]
+    lines = [row[0].value for row in book["Read me"]]
+    assert lines[1] == "Hypothetical site: one standby diesel generator set."
+    assert lines[4] == "Sheets: Constants, Generator (by load), Annual, Evidence, Documents."
+    written = [str(cell.value) for name in book.sheetnames[:4] for row in book[name] for cell in row]
+    assert not [text for text in written if "boiler" in text.lower()]
+    assert {row[0].value for row in book["Annual"].iter_rows(min_row=2)} == {"generator"}
+    activities = len(inventory.generator_activities())
+    assert [sheet for sheet, _ in expected].count("Annual") == (len(inventory.generator_pollutants()) + 1) * activities
+    for (sheet, cell), value in expected.items():
+        near = {"abs": 5.1e-6} if sheet == "Annual" else {"rel": 1e-9}
+        assert worked_out(book, sheet, cell) == pytest.approx(value, **near), (sheet, cell)
+
+
 def test_sulphur_balance_has_its_own_row_beside_a_factor_for_so2(monkeypatch):
     monkeypatch.setattr(inventory, "generator_pollutants", lambda: ["NOx", "SO2"])
     sheet, rows = workbook.Workbook().active, workbook._GeneratorRows(["NOx", "SO2"])

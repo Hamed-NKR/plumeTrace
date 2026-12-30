@@ -7,6 +7,12 @@ example ``config/aermod.toml`` or ``config/calpuff.toml``, and is read with
 ``load("aermod")``. Physical constants and unit conversions stay in
 ``units.py``.
 
+A further case lives in ``cases/<name>/``. Its site is in ``case.toml``, and
+its inventory, results, figures and model files are beside it. ``select()``
+turns every path of this module that belongs to a case to that folder, so
+other modules read the paths when they need them and keep no copy. The model
+programs and the downloads are shared by all cases.
+
 Folders whose names start with an underscore hold downloads, executables and
 bulky model output. They are not tracked and are rebuilt by the fetch and run
 steps.
@@ -18,6 +24,7 @@ import contextlib
 import csv
 import io
 import os
+import re
 import time
 import tomllib
 from functools import lru_cache
@@ -25,37 +32,86 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = ROOT / "config"
-CONFIG = CONFIG_DIR / "site.toml"
+CASES = ROOT / "cases"
+TOOLS = ROOT / "_tools"
+RAW = ROOT / "_raw"
+
+# The folders of the selected case, which is the one at the root until select() names another.
+CASE = ROOT
 INVENTORY = ROOT / "inventory"
 RESULTS = ROOT / "results"
 FIGURES = ROOT / "figures"
 MET = ROOT / "met"
 MODELS = ROOT / "models"
-TOOLS = ROOT / "_tools"
-RAW = ROOT / "_raw"
 WORK = ROOT / "_work"
+
+CASE_FILE = "case.toml"
 
 
 class DataError(ValueError):
     """Input data that cannot be used, such as a station file with a stamp that occurs twice."""
 
 
-@lru_cache(maxsize=None)
-def load(name: str) -> dict:
-    """One configuration file, ``config/<name>.toml``, as a dictionary.
+def select(name: str = "") -> None:
+    """Take ``cases/<name>`` as the case of every later step, or the case at the root when no name is given."""
+    global CASE, INVENTORY, RESULTS, FIGURES, MET, MODELS, WORK
+    folder = CASES / name if name else ROOT
+    if name and not re.fullmatch("[a-z][a-z0-9_-]*", name):
+        raise DataError(
+            f"{name} cannot be the name of a case, which starts with a small letter and has only small letters, digits, hyphens and underscores"
+        )
+    if name and not (folder / CASE_FILE).is_file():
+        raise DataError(f"there is no case {name}, because cases/ has no folder of that name with a {CASE_FILE}")
+    CASE = folder
+    INVENTORY, RESULTS, FIGURES = folder / "inventory", folder / "results", folder / "figures"
+    MET, MODELS, WORK = folder / "met", folder / "models", folder / "_work"
 
-    Files are read once per run and cached, so every module sees the same
-    values. A missing file is an error rather than an empty default, so that a
-    setting can never fall back silently to a value written in the code.
+
+def further() -> bool:
+    """Whether the selected case is one of those in ``cases/``, and not the one at the root."""
+    return CASE.parent == CASES
+
+
+def source(name: str) -> Path:
+    """The file that gives one part of the configuration of the selected case.
+
+    The case at the root has every part in ``config/``. Any other case has its
+    site in ``case.toml``, which lists under ``own_settings`` the topics that
+    the case keeps in a ``config/`` folder of its own. The remaining topics are
+    shared with the case at the root.
     """
-    path = CONFIG_DIR / f"{name}.toml"
+    if not further():
+        return CONFIG_DIR / f"{name}.toml"
+    if name == "site":
+        return CASE / CASE_FILE
+    own = name in _read(CASE / CASE_FILE)["own_settings"]
+    return (CASE / "config" if own else CONFIG_DIR) / f"{name}.toml"
+
+
+@lru_cache(maxsize=None)
+def _read(path: Path) -> dict:
     with path.open("rb") as handle:
         return tomllib.load(handle)
 
 
+def load(name: str) -> dict:
+    """One part of the configuration of the selected case, such as ``aermod``, as a dictionary.
+
+    A file is read once per run and cached, so every module sees the same
+    values. A missing file is an error rather than an empty default, so that a
+    setting can never fall back silently to a value written in the code.
+    """
+    return _read(source(name))
+
+
 def site() -> dict:
-    """The case definition, ``config/site.toml``, as a dictionary."""
+    """The case definition as a dictionary, from ``config/site.toml`` or the ``case.toml`` of a further case."""
     return load("site")
+
+
+def scenarios() -> dict[str, dict]:
+    """The scenarios of the case by id, in the order of the result tables."""
+    return {scenario["id"]: scenario for scenario in site()["scenarios"]["run"]}
 
 
 def write_whole(path: Path, content: bytes) -> None:

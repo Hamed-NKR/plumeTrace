@@ -75,7 +75,7 @@ def without_boiler(name, *args, **options):
 
 
 def only(scenario, change):
-    """The production function with one scenario changed."""
+    """The production function with one scenario of the worked cases changed."""
     return lambda name, *args, **options: (change if name == scenario else SERIES)(name, *args, **options)
 
 
@@ -101,8 +101,8 @@ def last_value_changed(want):
     return changed
 
 
-def highest_nox_converted(unit, clock, category):
-    return post.no2_arm2(SERIES("T-bound", "NOx", unit, clock), category)
+def highest_nox_converted(name, unit, clock, category):
+    return post.no2_arm2(SERIES(name, "NOx", unit, clock), category)
 
 
 @pytest.mark.parametrize(
@@ -157,14 +157,14 @@ def test_wrong_function_fails_its_statistic(rows, monkeypatch, module, name, wro
 @pytest.mark.parametrize(
     ("module", "name", "wrong", "failing"),
     [
-        (post, "scenario_series", only("T-sched", one_hour_late), [SCHEDULE]),
-        (post, "scenario_series", only("T-bound", one_hour_late), [WINDOW, CONVERTED]),
-        (post, "scenario_series", only("T-bound", without_boiler), [WINDOW]),
-        (post, "scenario_series", only("T-bound", first_engine_by_default), [WINDOW, COMBINED]),
-        (post, "scenario_series", only("E-bound", one_hour_late), [FLEET]),
+        (post, "scenario_series", only("schedule", one_hour_late), [SCHEDULE]),
+        (post, "scenario_series", only("test bound", one_hour_late), [WINDOW, CONVERTED]),
+        (post, "scenario_series", only("test bound", without_boiler), [WINDOW]),
+        (post, "scenario_series", only("test bound", first_engine_by_default), [WINDOW, COMBINED]),
+        (post, "scenario_series", only("emergency bound", one_hour_late), [FLEET]),
         (post, "p98_rank", lambda days: 13, [COMBINED]),
         (post, "nth_highest", lambda values, n: values.max(axis=0), [COMBINED]),
-        (post, "test_bound_no2", highest_nox_converted, [CONVERTED]),
+        (post, "arm2_series", highest_nox_converted, [CONVERTED]),
         (post, "no2_arm2", scaled_conversion, [CONVERTED]),
         (post, "arm2_floor_from", lambda category: 3000.0, [FLOOR]),
     ],
@@ -339,7 +339,7 @@ def test_scenario_row_compares_every_hour(rows, plant, change, telling, result):
     unit["chi"][plant.boiler][:] = 1.0
     want = plant.hours() + plant.boiler_rates["NOx"]
     detail = lambda got: f"{got.shape[0]} hours"  # noqa: E731
-    checks._scenario_row(plant, "the boiler", ("BOILER", "NOx"), unit, change(want), detail, telling=telling)
+    checks._scenario_row(plant, "the boiler", ("schedule", "NOx"), unit, change(want), detail, telling=telling)
     assert rows == [{"group": "worked cases", "check": "the boiler", "result": result, "detail": "8760 hours"}]
 
 
@@ -430,6 +430,15 @@ def test_boiler_velocity_is_read_from_the_boiler(rows):
     checks._boiler_velocity({"velocity_m_per_s": 1000.0, "flow_m3_per_s": 2.0, "temperature_k": 400.0})
     assert rows[0]["detail"] == "1000.0 m/s from 2.000 m3/s wet at 400 K"
     assert rows[0]["result"] == "FAIL"
+
+
+def test_case_without_a_boiler_has_the_hand_calculations_of_the_engine(rows, no_boiler):
+    returned = checks.hand_calculations()
+    assert rows == [row for row in saved_rows("hand calculations") if "boiler" not in row["check"].lower()]
+    assert returned == [row for row in config.read_csv(SAVED / "hand_checks.csv") if "oiler" not in row["check"]]
+    assert (len(rows), len(returned)) == (5, 5)
+    assert checks._window_case(2) == "engine 2 in the test window"
+    assert checks._in_stack_ratio() == 0.083
 
 
 def test_register_value_keeps_the_text_of_the_register():

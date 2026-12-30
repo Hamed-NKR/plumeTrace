@@ -17,7 +17,8 @@ import re
 from itertools import pairwise
 from pathlib import Path
 
-from . import config
+from . import config, inventory
+from .schema import column_prefix
 from .schema import load_text as load_text  # for the modules that take their words from here
 
 CHECK_FILES = ("hand_checks.csv", "check_report.csv")      # result files that the check-report step writes
@@ -30,6 +31,16 @@ _ORDINAL_WORDS = ["", "first", "second", "third", "fourth", "fifth", "sixth", "s
 def count_word(n: int) -> str:
     """A small count in words ("four"), or in figures from 13 on."""
     return _COUNT_WORDS[n] if 0 <= n < len(_COUNT_WORDS) else str(n)
+
+
+def engines_text(count: int) -> str:
+    """A number of generators in words, such as "four engines"."""
+    return f"{count_word(count)} {'engine' if count == 1 else 'engines'}"
+
+
+def boiler_on() -> str:
+    """The end of a note on a scenario in which the boiler runs. It is empty for a case without a boiler."""
+    return ", boiler on" if inventory.has_boiler() else ""
 
 
 def factor_text(factor: float) -> str:
@@ -75,7 +86,7 @@ def _n(value, digits: int = 3) -> str:
 
 
 def rates() -> str:
-    """Generator rates and exhaust by load, then the boiler."""
+    """Generator rates and exhaust by load, then the boiler if the case has one."""
     site = config.site()
     rows = config.read_csv(config.RESULTS / "emission_rates.csv")
     stacks = {r["case"]: r for r in config.read_csv(config.RESULTS / "stack_parameters.csv")}
@@ -86,6 +97,8 @@ def rates() -> str:
         out.append([case.replace(" load", ""), _n(r["NOx"]["g_per_s"]), _n(r["NOx"]["kg_per_h"]), _n(r["CO"]["g_per_s"]),
                     _n(r["PM"]["g_per_s"]), _n(r["SO2"]["g_per_s"], 2), f"{float(s['temperature_k']):.0f}", f"{float(s['velocity_m_per_s']):.1f}"])
     text = _table(["Load", "NOx (g/s)", "NOx (kg/h)", "CO (g/s)", "PM (g/s)", "SO2 (g/s)", "Exhaust (K)", "Exit velocity (m/s)"], out)
+    if not inventory.has_boiler():
+        return text
     boiler = {x["pollutant"]: x for x in rows if x["source"] == site["boiler"]["id"]}
     s = next(v for k, v in stacks.items() if k == "full firing")
     text += "\n\n" + _table(["Source", "NOx (g/s)", "CO (g/s)", "PM (g/s)", "SO2 (g/s)", "Exhaust (K)", "Exit velocity (m/s)"], [
@@ -180,17 +193,26 @@ def results(pollutant: str) -> str:
     return _table(["Scenario", "Statistic", "Method", "Increment", "Baseline", "Total", "Objective", "Total as share of objective", "Where"], out, "lllrrrrrl")
 
 
+def scenario_labels(key: str = "label") -> dict[str, str]:
+    """The labels of the scenarios by id, in the ``row_order`` of ``config/site.toml``.
+
+    ``key`` is ``label`` for the figures or ``page_label`` for the pages, which
+    a scenario leaves out when both read the same.
+    """
+    site, scenarios = config.site(), config.scenarios()
+    engines = engines_text(len(site["generator"]["unit"]))
+    return {name: _cap(scenarios[name].get(key, scenarios[name]["label"]).format(engines=engines, boiler=boiler_on()))
+            for name in site["scenarios"]["row_order"]}
+
+
 def headline() -> str:
     """The 1-hour NO2 rows shown in the README."""
     site = config.site()
     rows = [r for r in config.read_csv(config.RESULTS / "results_summary.csv") if r["objective"] == site["objectives_used"]["no2_1h"]]
-    engines = count_word(len(site["generator"]["unit"])).capitalize()
-    names = {"Boiler alone": "Boiler alone", "T-sched": "Tests on the monthly schedule, boiler on",
-             "T-bound": "A test in any window hour on any day (bound), boiler on", "E-bound": f"{engines} engines in every hour (bound), boiler on"}
     out = []
-    for scenario in ["Boiler alone", "T-sched", "T-bound", "E-bound"]:
+    for scenario, name in scenario_labels("page_label").items():
         for r in [x for x in rows if x["scenario"] == scenario]:
-            out.append([names[scenario], METHODS[r["method"][:6]],             # "Tier 1" to "Tier 3"
+            out.append([name, METHODS[r["method"][:6]],             # "Tier 1" to "Tier 3"
                         _n(r["increment_ug_m3"]), _n(r["baseline_ug_m3"]), _n(r["total_ug_m3"]), f"{float(r['total_pct_of_objective']):,.0f}%"])
     return _table(["Case", "NO2 method", "Increment (µg/m³)", "Baseline (µg/m³)", "Total (µg/m³)", "Share of the objective"], out, "llrrrr")
 
@@ -225,9 +247,7 @@ def direct_checks() -> str:
 
 def baseline_methods() -> str:
     """The 1-hour NO2 totals by the fixed and the hour-of-day baseline methods."""
-    names = {"Boiler alone": "Boiler alone", "T-sched": "Tests on the monthly schedule, boiler on",
-             "T-bound": "A test in any window hour on any day (bound), boiler on"}
-    tiers = METHODS
+    names, tiers = scenario_labels("page_label"), METHODS
     rows = config.read_csv(config.RESULTS / "no2_baseline_methods.csv")
     return _table(["Case", "NO2 method", "Total, fixed baseline (µg/m³)", "Share of objective", "Total, hour-of-day baseline (µg/m³)", "Share of objective"],
                   [[names[r["scenario"]], tiers[r["no2_method"]], _n(r["total_fixed_baseline_ug_m3"]), f"{float(r['fixed_pct_of_objective']):,.0f}%",
@@ -320,6 +340,23 @@ def completeness() -> str:
                                           for r in rows], "lr")
 
 
+def sensitivity_column(column: dict) -> str:
+    """The start of the column names of one number in ``sensitivity.csv``, from its entry in ``config/sensitivity.toml``."""
+    return f"{column_prefix(column['scenario'])}_{column['statistic']}"
+
+
+def sensitivity_rows() -> list[dict]:
+    """The saved sensitivity cases, the base case first. Stops when the table was made for other columns than those of the configuration."""
+    path = config.RESULTS / "sensitivity.csv"
+    rows = config.read_csv(path)
+    if not rows or rows[0]["case"] != "base":
+        raise config.DataError(f"{path} does not start with the base case. Run the sensitivity step again")
+    for column in config.load("sensitivity")["columns"]:
+        if not {f"{sensitivity_column(column)}_ug_m3", f"{sensitivity_column(column)}_change_pct"} <= rows[0].keys():
+            raise config.DataError(f"{path} has no columns for {column['name']!r} of config/sensitivity.toml. Run the sensitivity step again")
+    return rows
+
+
 def sensitivity() -> str:
     """The sensitivity cases, each value with its change from the base case."""
     path = config.RESULTS / "sensitivity.csv"
@@ -327,14 +364,13 @@ def sensitivity() -> str:
         return "_Not run._"
 
     def cell(r, key):
-        change = float(r[f"{key}_change_pct"])
-        shown = r["case"] != "base" and abs(change) >= config.load("report")["sensitivity"]["min_change_pct_shown"]
-        return _n(r[f"{key}_ug_m3"]) + (f" ({change:+.0f}%)" if shown else "")
+        change = r[f"{key}_change_pct"]                         # empty when the base value is zero
+        shown = change and r["case"] != "base" and abs(float(change)) >= config.load("report")["sensitivity"]["min_change_pct_shown"]
+        return _n(r[f"{key}_ug_m3"]) + (f" ({float(change):+.0f}%)" if shown else "")
 
-    rows = config.read_csv(path)
-    return _table(["Case", "What changes", "Test bound, total conversion", "Test bound, ARM2", "Emergency bound, highest hour of NOx", "Boiler alone"],
-                  [[r["case"], r["what_changes"], cell(r, "tbound_no2_tier1"), cell(r, "tbound_no2_tier2"),
-                    cell(r, "ebound_nox_highest_hour"), cell(r, "boiler_no2_tier1")] for r in rows], "llrrrr")
+    columns = {sensitivity_column(column): column["heading"] for column in config.load("sensitivity")["columns"]}
+    return _table(["Case", "What changes", *columns.values()],
+                  [[r["case"], r["what_changes"], *(cell(r, key) for key in columns)] for r in sensitivity_rows()], "ll" + "r" * len(columns))
 
 
 # Unit spelling in the pages, the NO2 method labels by tier, and the table function of each marker name.
@@ -350,23 +386,36 @@ MARK = re.compile(r"(<!-- table:(\w+) -->\n)(.*?)(<!-- /table -->)", re.S)
 MARKER = re.compile(r"(?P<opens><!-- table:(?P<name>\w+) -->\n)|(?P<closes><!-- /table -->)|<!--\s*(?:/\s*table|table\s*:\s*\S+?)\s*-->")
 
 
+def _filled(block: re.Match) -> str | None:
+    """One table block filled from the result files, or None when ``check-report`` has yet to write its file.
+
+    Any other missing result file is an error.
+    """
+    try:
+        return block.group(1) + BLOCKS[block.group(2)]() + "\n" + block.group(4)
+    except FileNotFoundError as error:
+        if Path(error.filename).name not in CHECK_FILES:
+            raise
+        return None
+
+
 def render(text: str) -> str:
-    """The text with every table block filled from the result files; the text between blocks is kept."""
-    return MARK.sub(lambda m: m.group(1) + BLOCKS[m.group(2)]() + "\n" + m.group(4), text)
+    """The text with every table block filled from the result files. The text between blocks is kept.
+
+    A table of the checks stays as it is until ``check-report`` has written
+    its file, so that the steps of a new case can run in order.
+    """
+    return MARK.sub(lambda m: _filled(m) or m.group(), text)
 
 
 def _block_is_current(block: re.Match) -> bool:
     """True when one table block equals its result files.
 
-    It is stale when a file saved by the checks is missing, since
-    ``check-report`` writes it again. Any other missing result file is an error.
+    While a file saved by the checks is missing, an empty block waits for
+    ``check-report`` and a filled one is stale.
     """
-    try:
-        return render(block.group()) == block.group()
-    except FileNotFoundError as error:
-        if Path(error.filename).name not in CHECK_FILES:
-            raise
-        return False
+    filled = _filled(block)
+    return not block.group(3) if filled is None else filled == block.group()
 
 
 def _wrong_blocks(text: str, tables: list[str]) -> str:
@@ -400,7 +449,7 @@ def _is_current(path: Path, tables: list[str]) -> bool:
 
 def stale() -> list[str]:
     """Pages that are missing, that lack a table or whose tables differ from the result files."""
-    return [page for page, tables in config.load("report")["pages"].items() if not _is_current(config.ROOT / page, tables)]
+    return [page for page, tables in config.load("report")["pages"].items() if not _is_current(config.CASE / page, tables)]
 
 
 def build() -> None:
@@ -412,7 +461,7 @@ def build() -> None:
     still lists that page.
     """
     for page, tables in config.load("report")["pages"].items():
-        path = config.ROOT / page
+        path = config.CASE / page
         if not path.exists():
             print(f"tables: PROBLEM: {page} is missing")
             continue
@@ -424,4 +473,6 @@ def build() -> None:
         new = render(text)
         if new != text:
             config.write_whole(path, new.encode("utf-8"))
-        print(f"tables: {page}: {len(MARK.findall(text))} table block(s) {'updated' if new != text else 'current'}")
+        blocks = list(MARK.finditer(text))
+        waiting = ", those of the checks wait for check-report" if None in map(_filled, blocks) else ""
+        print(f"tables: {page}: {len(blocks)} table block(s) {'updated' if new != text else 'current'}{waiting}")

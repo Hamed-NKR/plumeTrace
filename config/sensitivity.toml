@@ -6,6 +6,34 @@
 [receptors]
 near_grids = 2           # innermost grids of receptors.grids in site.toml modelled with the property line and the discrete receptors
 
+# The numbers reported for every case, in the order of the columns of
+# results/sensitivity.csv. A column is named by the first word of the scenario
+# and the statistic. The changed test load goes into the scenarios at the
+# governing load, and the changed test window into those that run in the window.
+[[columns]]
+scenario = "T-bound"                         # an id of [[scenarios.run]] in site.toml
+statistic = "no2_tier1"                      # no2_tier1 and no2_tier2 are the 1-hour NO2 statistic, nox_highest_hour the highest hour of NOx
+name = "test bound, Tier 1"                  # in the log and in the check against the full run
+heading = "Test bound, total conversion"     # in the table of the pages
+
+[[columns]]
+scenario = "T-bound"
+statistic = "no2_tier2"
+name = "test bound, Tier 2"
+heading = "Test bound, ARM2"
+
+[[columns]]
+scenario = "E-bound"
+statistic = "nox_highest_hour"
+name = "emergency bound, highest hour"
+heading = "Emergency bound, highest hour of NOx"
+
+[[columns]]
+scenario = "Boiler alone"
+statistic = "no2_tier1"
+name = "boiler alone"
+heading = "Boiler alone"
+
 [cases.base]
 name = "base"
 description = "Base case on the inner receptors"

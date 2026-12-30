@@ -19,7 +19,7 @@ fonts = ["Segoe UI", "DejaVu Sans"]   # the first one that the computer has is u
 
 [style.colours]
 surface = "#fcfcfb"                 # background of every figure
-building = "#e9e8e2"                # fill of the building on the maps
+building = "#e9e8e2"                # fill of the buildings on the maps
 ink = "#0b0b0b"                     # main text and marks
 soft_ink = "#52514e"                # labels, outlines and pointers
 muted = "#898781"                   # ticks and reference lines
@@ -50,10 +50,10 @@ outline = [4, 2]                    # property line and averaging box
 dots = [1, 2]                       # total conversion
 band = [4, 3]                       # band about the 1 to 1 line
 
-[style.site_marks]                  # stacks, building and property line on the plan and the maps, sizes and widths in points
+[style.site_marks]                  # stacks, buildings and property line on the plan and the maps, sizes and widths in points
 marker_pt = 6
 small_marker_pt = 3.5               # on the maps with small_markers
-edge_width_pt = 0.8                 # edge of the building and of the stack markers
+edge_width_pt = 0.8                 # edge of a building and of the stack markers
 property_width_pt = 1.0
 label_gap_m = 5                     # from a stack to its label, m
 
@@ -85,7 +85,7 @@ figure_size_in = [6.4, 5.6]         # width and height, inches, as in every figu
 window_half_m = [150.0, 140.0]      # receptors drawn within this distance of the receptor centre, m east and north
 xlim_m = [-115.0, 175.0]            # plot extent, m east of the building's south-west corner
 ylim_m = [-108.0, 164.0]            # plot extent, m north of the same corner
-building_label_offset_m = 7.0       # building label, m north of the building's south wall
+building_label_offset_m = 7.0       # label of a building, m north of its south wall
 scale_bar_m = 50.0
 
 [wind_rose]
@@ -107,6 +107,7 @@ tick_months = [1, 7]                # months of the year with a label on the axi
 # Concentration maps around the receptor centre. The domain map spans the
 # outer receptor grid of site.toml, so it has no width of its own here.
 [map_near]
+scenario = "T-bound"                # an id of [[scenarios.run]] in site.toml, whose fields hold no2_dv_total_conversion, or left out for a case without this map
 file = "map_no2_test_bound_near"
 figure_size_in = [6.6, 5.6]
 half_width_m = 300.0
@@ -116,6 +117,7 @@ mask_property = true                # blank the area inside the property line, w
 small_markers = false
 
 [map_domain]
+scenario = "T-bound"                # an id of [[scenarios.run]] in site.toml, whose fields hold no2_dv_arm2, or left out for a case without this map
 file = "map_no2_test_bound_domain"
 figure_size_in = [6.6, 5.6]
 levels_ug_m3 = [0, 2, 5, 10, 20, 40, 80, 150]

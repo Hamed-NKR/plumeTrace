@@ -756,7 +756,7 @@ def test_recovery_after_an_interruption_before_the_manifest(tmp_path, monkeypatc
 
 def test_compare_step_fails_on_a_difference(tmp_path, monkeypatch, capsys):
     root = make(tmp_path)
-    monkeypatch.setattr(ref, "ROOT", root)
+    monkeypatch.setattr(ref.config, "CASE", root)
     ref.print_differences()
     assert "the outputs match" in capsys.readouterr().out
     put(root, "results/t.csv", TABLE.replace("100.0", "101.0"))
@@ -767,7 +767,7 @@ def test_compare_step_fails_on_a_difference(tmp_path, monkeypatch, capsys):
 
 def test_record_step_accepts_only_with_the_printed_code(tmp_path, monkeypatch, capsys):
     root = make(tmp_path)
-    monkeypatch.setattr(ref, "ROOT", root)
+    monkeypatch.setattr(ref.config, "CASE", root)
     put(root, "results/t.csv", TABLE.replace("100.0", "101.0"))
     with pytest.raises(SystemExit, match="needs a reason"):
         ref.accept()
@@ -780,7 +780,7 @@ def test_record_step_accepts_only_with_the_printed_code(tmp_path, monkeypatch, c
 
 
 def test_steps_report_a_missing_reference_in_words(tmp_path, monkeypatch):
-    monkeypatch.setattr(ref, "ROOT", tmp_path)
+    monkeypatch.setattr(ref.config, "CASE", tmp_path)
     for step in (ref.print_differences, ref.accept):
         with pytest.raises(SystemExit, match=r"settings\.toml is missing"):
             step()

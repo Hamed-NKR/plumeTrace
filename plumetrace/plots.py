@@ -27,14 +27,12 @@ import numpy as np
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Polygon, Rectangle
 
-from . import config, landcover, met, post, units
-from .schema import ConfigError
+from . import config, inventory, landcover, met, post, units
+from .report import scenario_labels
+from .schema import ConfigError, field_column
 
 # ------------------------------------------------------------------- style
 
-# Plain-language names of the scenario ids in results_summary.csv.
-SCENARIO_LABELS = {"Boiler alone": "Boiler alone", "T-sched": "Tests on the monthly schedule",
-                   "T-bound": "Test in any window hour (bound)", "E-bound": "{engines} engines in every hour (bound)"}
 CONCENTRATION_UNIT = "µg/m³"
 
 _WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
@@ -71,6 +69,11 @@ def save(fig, name: str) -> None:
     print(f"figure: {name}.png")
 
 
+def _leave_out(name: str) -> None:
+    """Remove a figure that the case no longer has, so that an old one does not stand for the present settings."""
+    (config.FIGURES / f"{name}.png").unlink(missing_ok=True)
+
+
 def _settings(figure: str) -> dict:
     """The table of one figure in ``config/figures.toml``."""
     return config.load("figures")[figure]
@@ -92,7 +95,7 @@ def _map(name: str) -> float:
 
 
 def _mark(name: str) -> float:
-    """One size or width of the stacks, the building and the property line, in the unit that the configuration states."""
+    """One size or width of the stacks, the buildings and the property line, in the unit that the configuration states."""
     return _settings("style")["site_marks"][name]
 
 
@@ -142,7 +145,7 @@ def _north_and_scale(ax, length: float, label: str) -> None:
 
 
 def _site_outline(ax, labels: bool = True, small: bool = False, mask: bool = False) -> None:
-    """Draw the property line, the building and the stacks in local metres.
+    """Draw the property line, the buildings and the stacks in local metres.
 
     ``small`` draws smaller stack markers for the wide maps, and ``mask`` blanks the
     inside of the property, where there are no receptors.
@@ -154,8 +157,8 @@ def _site_outline(ax, labels: bool = True, small: bool = False, mask: bool = Fal
         ax.add_patch(Polygon(site["boundary"]["corners_m"], closed=True, facecolor=_colour("surface"), edgecolor="none", zorder=2))
     ax.add_patch(Polygon(site["boundary"]["corners_m"], closed=True, fill=False, edgecolor=_colour("soft_ink"), linewidth=_mark("property_width_pt"),
                          linestyle=_dashes("outline"), zorder=3))
-    building = site["building"]
-    ax.add_patch(Polygon(building["corners_m"], closed=True, facecolor=_colour("building"), edgecolor=_colour("soft_ink"), linewidth=edge, zorder=4))
+    for building in site["building"]:
+        ax.add_patch(Polygon(building["corners_m"], closed=True, facecolor=_colour("building"), edgecolor=_colour("soft_ink"), linewidth=edge, zorder=4))
 
     # Generator stacks, numbered in the order of site.toml (G1 to G4 in the tables).
     for number, u in enumerate(site["generator"]["unit"], start=1):
@@ -163,23 +166,26 @@ def _site_outline(ax, labels: bool = True, small: bool = False, mask: bool = Fal
                 markeredgewidth=edge, linestyle="none", zorder=5)
         if labels:
             ax.text(u["xy_m"][0], u["xy_m"][1] + gap, str(number), ha="center", va="bottom", fontsize=_size("label"), color=_colour("soft_ink"), zorder=6)
-    b = site["boiler"]
-    ax.plot(*b["xy_m"], marker="s", markersize=size, color=_colour("blue"), markeredgecolor=_colour("surface"),
-            markeredgewidth=edge, linestyle="none", zorder=5)
+    if inventory.has_boiler():
+        x, y = site["boiler"]["xy_m"]
+        ax.plot(x, y, marker="s", markersize=size, color=_colour("blue"), markeredgecolor=_colour("surface"),
+                markeredgewidth=edge, linestyle="none", zorder=5)
+        if labels:
+            ax.text(x + gap, y, "boiler", ha="left", va="center", fontsize=_size("label"), color=_colour("soft_ink"), zorder=6)
 
-    # The building label sits on the building's centre line, inside its south wall and clear of the boiler.
-    if labels:
-        ax.text(b["xy_m"][0] + gap, b["xy_m"][1], "boiler", ha="left", va="center", fontsize=_size("label"), color=_colour("soft_ink"), zorder=6)
+    # The label of a building sits on its centre line, north of its south wall by the offset or, in a shallow one, half its depth.
+    for building in site["building"] if labels else []:
         xs = [c[0] for c in building["corners_m"]]
         ys = [c[1] for c in building["corners_m"]]
-        ax.text(sum(xs) / len(xs), min(ys) + _settings("site_plan")["building_label_offset_m"],
-                f"building, {building['height_m']:g} m high", ha="center", va="center", fontsize=_size("label"), color=_colour("soft_ink"), zorder=6)
+        offset = min(_settings("site_plan")["building_label_offset_m"], (max(ys) - min(ys)) / 2)
+        ax.text(sum(xs) / len(xs), min(ys) + offset, f"building, {building['height_m']:g} m high", ha="center", va="center",
+                fontsize=_size("label"), color=_colour("soft_ink"), zorder=6, clip_on=True)
 
 
 # ------------------------------------------------------------------- site plan
 
 def site_plan() -> None:
-    """Plan of the sources, the building, the property line and the receptors near them."""
+    """Plan of the sources, the buildings, the property line and the receptors near them."""
     site = config.site()
     cfg = _settings("site_plan")
     rows = config.read_csv(config.RESULTS / "receptors.csv")
@@ -201,11 +207,12 @@ def site_plan() -> None:
     _site_outline(ax)
 
     # Legend entries for the outline, which is drawn as patches and markers without labels.
-    units_n = len(site["generator"]["unit"])
+    units_n, height = len(site["generator"]["unit"]), site["generator"]["stack_height_m"]
     ax.plot([], [], marker="o", color=_colour("orange"), linestyle="none", markersize=_mark("marker_pt"),
-            label=f"generator stacks 1 to {units_n}, {site['generator']['stack_height_m']:g} m")
-    ax.plot([], [], marker="s", color=_colour("blue"), linestyle="none", markersize=_mark("marker_pt"),
-            label=f"boiler stack, {site['boiler']['stack_height_m']:g} m")
+            label=f"generator {'stack 1' if units_n == 1 else f'stacks 1 to {units_n}'}, {height:g} m")
+    if inventory.has_boiler():
+        ax.plot([], [], marker="s", color=_colour("blue"), linestyle="none", markersize=_mark("marker_pt"),
+                label=f"boiler stack, {site['boiler']['stack_height_m']:g} m")
     ax.plot([], [], color=_colour("soft_ink"), linewidth=_mark("property_width_pt"), linestyle=_dashes("outline"), label="property boundary")
     ax.set_xlim(*cfg["xlim_m"])
     ax.set_ylim(*cfg["ylim_m"])
@@ -213,7 +220,7 @@ def site_plan() -> None:
     ax.grid(False)
     ax.set_xlabel("east (m)")
     ax.set_ylabel("north (m)")
-    ax.set_title("Site plan: sources, building, boundary and near-field receptors")
+    ax.set_title(f"Site plan: sources, {'building' if len(site['building']) == 1 else 'buildings'}, boundary and near-field receptors")
     ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1.0))
     _north_and_scale(ax, cfg["scale_bar_m"], _length(cfg["scale_bar_m"]))
     save(fig, cfg["file"])
@@ -376,24 +383,32 @@ def _field_map(column: str, title: str, cfg: dict, half: float, objective: float
 
 
 def concentration_maps() -> None:
-    """Maps of the test bound's 1-hour NO2 design value: near field by total conversion, domain by ARM2."""
-    site = config.site()
+    """Maps of the 1-hour NO2 design value of the scenario that each map names: near field by total conversion, domain by ARM2.
+
+    A map whose settings name no scenario is not drawn.
+    """
+    site, near, domain = config.site(), _settings("map_near"), _settings("map_domain")
+    for unused in (cfg for cfg in (near, domain) if "scenario" not in cfg):
+        _leave_out(unused["file"])
+    if "scenario" not in near and "scenario" not in domain:
+        return
     objective = _objective("no2_1h")
     quantity = f"{objective['period']} {objective['pollutant']}"         # "1-hour NO2"
     summary = config.read_csv(config.RESULTS / "results_summary.csv")
     baseline = float(next(r["baseline_ug_m3"] for r in summary if r["objective"] == objective["id"]))
     category = site["baseline"]["station_category_for_arm2"]
     outer = max(g[0] for g in site["receptors"]["grids"])               # half-width of the outer grid, m
-    near, domain = _settings("map_near"), _settings("map_domain")
-    disclaimer = _settings("common")["disclaimer"]
-    _field_map("tbound_no2_dv_total_conversion",
-               f"{SCENARIO_LABELS['T-bound']}: {quantity} in the objective's form, total conversion\n"
-               f"Modelled increment near the site. {disclaimer}",
-               near, near["half_width_m"])
-    _field_map("tbound_no2_dv_arm2",
-               f"{SCENARIO_LABELS['T-bound']}: {quantity} in the objective's form, BC ARM2 {category} curve\n"
-               f"Modelled increment over the {2 * outer / units.M_PER_KM:g} km domain. {disclaimer}",
-               domain, outer, objective["value_ug_m3"], baseline)
+    labels, disclaimer = scenario_labels(), _settings("common")["disclaimer"]
+    if "scenario" in near:
+        _field_map(field_column(near["scenario"], "no2_dv_total_conversion"),
+                   f"{labels[near['scenario']]}: {quantity} in the objective's form, total conversion\n"
+                   f"Modelled increment near the site. {disclaimer}",
+                   near, near["half_width_m"])
+    if "scenario" in domain:
+        _field_map(field_column(domain["scenario"], "no2_dv_arm2"),
+                   f"{labels[domain['scenario']]}: {quantity} in the objective's form, BC ARM2 {category} curve\n"
+                   f"Modelled increment over the {2 * outer / units.M_PER_KM:g} km domain. {disclaimer}",
+                   domain, outer, objective["value_ug_m3"], baseline)
 
 
 # --------------------------------------------------------------------- charts
@@ -474,20 +489,23 @@ def no2_budget() -> None:
     """Baseline plus increment at the highest receptor, per scenario and NO2 tier, against the objective.
 
     The title states how much of the objective the baseline takes, worked out
-    from the baseline and the objective value.
+    from the baseline and the objective value. A case in which no scenario has
+    the 1-hour statistic has no such figure.
     """
     cfg = _settings("no2_budget")
-    site = config.site()
     objective = _objective("no2_1h")
     value = objective["value_ug_m3"]
     quantity = f"{objective['period']} {objective['pollutant']}"
     summary = config.read_csv(config.RESULTS / "results_summary.csv")
 
-    # One row per scenario and tier, in reading order. The tier names are the
-    # leading words of the method labels in results_summary.csv.
-    picks = [(scenario, tier) for scenario in ("Boiler alone", "T-sched", "T-bound", "E-bound") for tier in ("Tier 3", "Tier 2", "Tier 1")]
+    # One row per tier for each scenario with this statistic, in reading order. The
+    # tier names are the leading words of the method labels in results_summary.csv.
+    labels = {name: label for name, label in scenario_labels().items() if "no2_1h" in config.scenarios()[name]["results"]}
+    picks = [(scenario, tier) for scenario in labels for tier in ("Tier 3", "Tier 2", "Tier 1")]
     tiers = {"Tier 1": "total conversion", "Tier 2": "ARM2", "Tier 3": "ozone-limiting"}
-    labels = {k: v.format(engines=_count(len(site["generator"]["unit"])).capitalize()) for k, v in SCENARIO_LABELS.items()}
+    if not picks:
+        _leave_out(cfg["file"])
+        return
     rows = []
     for scenario, tier in picks:
         r = next(r for r in summary if r["scenario"] == scenario and r["objective"] == objective["id"] and r["method"].startswith(tier))
